@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sondhan — Design system</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/8f9de7f6753fc7830c1f8d7aaffcc8c0.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;family=Hind+Siliguri:wght@600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1440px; height: 1560px; box-sizing: border-box; padding: 64px 72px; background: #F8FAFC; font-family: Inter, sans-serif; color: #1F2937; display: flex; flex-direction: column; gap: 48px">
+<header class="between" style="align-items: flex-end">
+<div class="row" style="gap: 20px"><svg width="72" height="72" viewBox="0 0 48 48" role="img" aria-label="Sondhan logo"><path d="M24 3C24 3 8 20 8 30.5a16 16 0 0 0 32 0C40 20 24 3 24 3z" fill="#D62839"></path><circle cx="22.5" cy="30" r="6.5" fill="none" stroke="#fff" stroke-width="3.2"></circle><path d="m27.3 34.8 4.2 4.2" stroke="#fff" stroke-width="3.2" stroke-linecap="round"></path></svg>
+<div><h1 class="h-display" style="font-size: 48px; line-height: 54px">Sondhan <span style="font-family: 'Hind Siliguri', sans-serif; color: #D62839; font-size: 32px">সন্ধান</span></h1><p class="p" style="font-size: 18px; color: #172B4D">Find blood. Save lives. — Design system v1</p></div></div>
+<p class="sm" style="max-width: 420px">Compassionate, calm, trustworthy. Red is reserved for blood-related actions, emergencies and primary CTAs; everything else stays light and quiet.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<section class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<p class="ov">Colour</p>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px">
+<div class="col"><span style="height: 72px; border-radius: 14px; background: #D62839"></span><b style="font-size: 13px">Primary</b><span class="xs">#D62839</span></div>
+<div class="col"><span style="height: 72px; border-radius: 14px; background: #172B4D"></span><b style="font-size: 13px">Secondary</b><span class="xs">#172B4D</span></div>
+<div class="col"><span style="height: 72px; border-radius: 14px; background: #FF6B6B"></span><b style="font-size: 13px">Accent</b><span class="xs">#FF6B6B · decor</span></div>
+<div class="col"><span style="height: 72px; border-radius: 14px; background: #2E9D65"></span><b style="font-size: 13px">Success</b><span class="xs">#2E9D65</span></div>
+<div class="col"><span style="height: 72px; border-radius: 14px; background: #F4A623"></span><b style="font-size: 13px">Warning</b><span class="xs">#F4A623</span></div>
+<div class="col"><span style="height: 44px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E5E7EB"></span><span class="xs">BG #F8FAFC</span></div>
+<div class="col"><span style="height: 44px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E5E7EB"></span><span class="xs">Surface #FFF</span></div>
+<div class="col"><span style="height: 44px; border-radius: 12px; background: #1F2937"></span><span class="xs">Text #1F2937</span></div>
+<div class="col"><span style="height: 44px; border-radius: 12px; background: #64748B"></span><span class="xs">Muted #64748B</span></div>
+<div class="col"><span style="height: 44px; border-radius: 12px; background: #E5E7EB"></span><span class="xs">Border #E5E7EB</span></div>
+</div>
+<p class="xs">Text on tints uses darker shades (#B01E2E, #1E7A4C, #8A5A06) to keep 4.5:1 contrast. Coral is decorative only.</p>
+</section>
+<section class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<p class="ov">Type · Manrope display, Inter text</p>
+<div class="between"><span class="h-display">Need blood urgently?</span><span class="xs">Display 30/36 · 800</span></div>
+<div class="between"><span class="h1">Request is live</span><span class="xs">H1 24/30 · 800</span></div>
+<div class="between"><span class="h2">Available donors nearby</span><span class="xs">H2 18/24 · 700</span></div>
+<div class="between"><span class="h3">2 units · Square Hospital</span><span class="xs">H3 15/20 · 600</span></div>
+<div class="between"><span class="p">Your contact stays private until you share it.</span><span class="xs">Body 15/22</span></div>
+<div class="between"><span class="sm">~1.2 km · Dhanmondi · Active today</span><span class="xs">Small 13/18</span></div>
+<div class="between"><span class="ov">Section label</span><span class="xs">Overline 12 · 600</span></div>
+</section>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+<section class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<p class="ov">Buttons · 52 / 40 px</p>
+<span class="btn p">Request blood</span>
+<span class="btn n">Open chat</span>
+<span class="btn s">Secondary</span>
+<div class="row"><span class="btn ok sm">Confirm</span><span class="btn g sm" style="color: #D62839">Text</span><span class="btn dis sm">Disabled</span></div>
+</section>
+<section class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<p class="ov">Blood group chips &amp; badges</p>
+<div class="chips"><span class="chip">A+</span><span class="chip">A−</span><span class="chip on">B+</span><span class="chip">B−</span><span class="chip">O+</span><span class="chip">O−</span><span class="chip">AB+</span><span class="chip">AB−</span></div>
+<div class="row"><span class="bg lg">O−</span><span class="bg">B+</span><span class="bg sm">A+</span><span class="vf"><svg class="i" viewBox="0 0 24 24" style="width: 14px; height: 14px" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg>Verified</span></div>
+</section>
+<section class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<p class="ov">Controls</p>
+<div class="stepper"><button type="button" aria-label="Fewer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button><b style="font-family: Manrope; font-size: 20px; color: #172B4D">2 units</b><button type="button" aria-label="More"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+<div class="seg"><span class="on">Current location</span><span>Choose area</span></div>
+<div class="row"><span class="toggle on" role="img" aria-label="On"></span><span class="toggle" role="img" aria-label="Off"></span><span class="check on"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width: 3"><path d="M5 12l5 5L20 7"></path></svg></span><span class="pill on">10 km</span><span class="pill">25 km</span></div>
+<div class="range"><div class="tr"></div><div class="fl" style="width: 30%"></div><div class="th" style="left: 30%"></div></div>
+</section>
+</div>
+
+<section class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<p class="ov">Status system — request lifecycle and donation completion</p>
+<div class="row" style="flex-wrap: wrap; gap: 10px"><span class="b gray">Draft</span><span class="b navy">Submitted</span><span class="b navy">Searching for donors</span><span class="b navy">Donor contacted</span><span class="b ok">Donor accepted</span><span class="b navy">Donation scheduled</span><span class="b ok">Donation completed</span><span class="b warn">Awaiting requester confirmation</span><span class="b ok">Verified completed</span><span class="b gray">Cancelled</span><span class="b gray">Expired</span></div>
+<div class="row" style="flex-wrap: wrap; gap: 10px"><span class="b navy">Submitted by donor</span><span class="b warn">Awaiting requester confirmation</span><span class="b ok">Confirmed by requester</span><span class="b warn">Disputed</span><span class="b ok">Verified</span><span class="b red">Rejected</span><span class="b red">Urgent</span><span class="b warn">Within 24 h</span></div>
+<p class="xs">Every status pairs a colour with a text label. Navy = in progress, amber = needs someone's action, green = done, grey = closed, red = urgency or rejection.</p>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+<section style="display: flex; flex-direction: column; gap: 12px">
+<p class="ov">Donor card (privacy-safe)</p>
+<article class="card" style="display: flex; flex-direction: column; gap: 14px">
+<div class="row" style="align-items: flex-start"><span class="av">TA</span><div class="grow" style="display: flex; flex-direction: column; gap: 3px"><div class="row" style="gap: 6px"><b style="font-size: 16px">Tanvir A.</b><span class="vf">Verified</span></div><span class="sm">~1.2 km · Dhanmondi</span><div class="row" style="gap: 6px; margin-top: 4px"><span class="b ok">Available now</span><span class="b gray nd">8 verified</span></div></div><span class="bg">O−</span></div>
+<div class="between" style="border-top: 1px solid #E5E7EB; padding-top: 12px"><span class="xs">Active today</span><div class="row" style="gap: 8px"><span class="btn s sm">View</span><span class="btn p sm">Send request</span></div></div>
+</article>
+</section>
+<section style="display: flex; flex-direction: column; gap: 12px">
+<p class="ov">Request card + timeline</p>
+<article class="card" style="display: flex; flex-direction: column; gap: 12px">
+<div class="row"><span class="bg">O−</span><div class="grow"><p class="h3">2 units · Square Hospital</p><p class="xs">Panthapath · 2.4 km</p></div><span class="b red">Urgent</span></div>
+<div class="tl">
+<div class="tli done"><span class="tdot"><svg class="i" viewBox="0 0 24 24" style="width: 13px; height: 13px; stroke-width: 3" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></span><p class="sm" style="color: #1F2937">Searching for donors</p></div>
+<div class="tli now"><span class="tdot"></span><p class="sm" style="color: #1F2937">Donor accepted</p></div>
+<div class="tli"><span class="tdot"></span><p class="sm">Donation completed</p></div>
+</div>
+</article>
+</section>
+<section style="display: flex; flex-direction: column; gap: 12px">
+<p class="ov">Chat, notification &amp; form</p>
+<div class="card" style="display: flex; flex-direction: column; gap: 8px; background: #F8FAFC">
+<span class="sysmsg">Phone numbers stay private unless shared</span>
+<div class="bubble in">Which floor should I go to?</div>
+<div class="bubble out">ICU, 6th floor. Thank you!</div>
+</div>
+<div class="li card" style="padding: 12px"><span class="icn warn" style="width: 40px; height: 40px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></span><span class="grow" style="font-size: 14px; font-weight: 600">Rakib H. marked the donation complete</span><span style="width: 9px; height: 9px; border-radius: 99px; background: #D62839"></span></div>
+<label class="fld"><span class="lbl">Hospital <span class="req">*</span></span><span class="inp err">Required</span><span class="errt">Choose a hospital so donors know where to go.</span></label>
+</section>
+</div>
+
+<section style="display: flex; gap: 32px; align-items: flex-end">
+<div style="width: 390px; height: 80px; position: relative; border-radius: 16px; overflow: hidden; border: 1px solid #E5E7EB; flex: none">
+<nav class="nav" aria-label="Bottom navigation sample">
+<span class="on" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: #D62839"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</span>
+<span style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: #64748B"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Find Donors</span>
+<span style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: #64748B"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>Requests</span>
+<span style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: #64748B"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>Activity</span>
+<span style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: #64748B"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>Profile</span>
+</nav></div>
+<p class="sm" style="max-width: 640px">Spacing on a 4 px base (4 · 8 · 12 · 16 · 20 · 24 · 32). Radii 10 / 14 / 16 / 20 px. Touch targets ≥ 44 px. Shadows stay subtle: 0 1 2 + 0 4 14 at 5% navy. Icons are 1.8 px stroke, rounded.</p>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

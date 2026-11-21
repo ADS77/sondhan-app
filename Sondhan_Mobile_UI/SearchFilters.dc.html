@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sondhan — Search filters</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/8f9de7f6753fc7830c1f8d7aaffcc8c0.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr" style="height: 844px">
+<div class="bar"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></span><p class="t">O− donors · 10 km</p></div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 20px">
+<div class="card" style="height: 96px"></div><div class="card" style="height: 96px"></div><div class="card" style="height: 96px"></div>
+</div>
+<a href="SearchResults.dc.html" class="scrim" aria-label="Close filters"></a>
+<div class="sheet" role="dialog" aria-label="Filters">
+<div class="grab"></div>
+<div class="between"><h2 class="h2">Sort &amp; filter</h2><button type="button" class="btn g sm" onClick="{{reset}}" style="color: #D62839">Reset</button></div>
+<div class="fld"><span class="lbl">Sort by</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{sorts}}" as="o" hint-placeholder-count="3"><button type="button" class="{{o.cls}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></div>
+<hr class="divider">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{toggles}}" as="t" hint-placeholder-count="4">
+<button type="button" class="between" onClick="{{t.flip}}" style="border: 0; background: transparent; padding: 10px 0; text-align: left; min-height: 52px"><span><span style="display: block; font-size: 15px; font-weight: 500">{{t.label}}</span><span class="xs">{{t.help}}</span></span><span class="{{t.cls}}"></span></button>
+</sc-for>
+</div>
+<hr class="divider">
+<div class="fld"><span class="lbl">Last active</span>
+<div class="seg"><button type="button" class="on">Any time</button><button type="button">This week</button><button type="button">Today</button></div></div>
+<a href="SearchResults.dc.html" class="btn p w">Show {{count}} donors</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = this.init(); }
+  init() { return { sort: 'Distance', t: { avail: true, elig: true, ver: false, compat: false } }; }
+  renderVals() {
+    const s = this.state;
+    const sorts = ['Distance', 'Availability', 'Verified first'].map((l) => ({ label: l, cls: s.sort === l ? 'pill on' : 'pill', pick: () => this.setState({ sort: l }) }));
+    const defs = [
+      ['avail', 'Available now', 'Donors who turned availability on'],
+      ['elig', 'Likely eligible', 'Self-reported last donation 4+ months ago'],
+      ['ver', 'Verified donors only', 'Phone + ID verified by Sondhan'],
+      ['compat', 'Include compatible groups', 'Confirm compatibility with the hospital']
+    ];
+    const toggles = defs.map(([k, label, help]) => ({ label, help, cls: s.t[k] ? 'toggle on' : 'toggle', flip: () => this.setState({ t: { ...s.t, [k]: !s.t[k] } }) }));
+    let count = 9; if (!s.t.avail) count += 5; if (!s.t.elig) count += 3; if (s.t.ver) count -= 5; if (s.t.compat) count += 4;
+    return { sorts, toggles, count, reset: () => this.setState(this.init()) };
+  }
+}
+</script>
+</body>
+</html>

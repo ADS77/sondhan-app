@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sondhan — Notifications</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/8f9de7f6753fc7830c1f8d7aaffcc8c0.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr" style="height: 1060px">
+<div class="bar"><a href="Home.dc.html" class="ib" aria-label="Back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a><p class="t">Notifications</p><button type="button" class="btn g sm" onClick="{{readAll}}" style="color: #D62839">Mark all read</button></div>
+<div style="display: flex; gap: 8px; padding: 0 20px 8px; flex-wrap: wrap"><sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button type="button" class="{{f.cls}}" onClick="{{f.pick}}">{{f.label}}</button></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 8px 20px 32px">
+<sc-for list="{{groups}}" as="grp" hint-placeholder-count="2">
+<p class="ov" style="margin-top: 8px">{{grp.name}}</p>
+<div class="list">
+<sc-for list="{{grp.items}}" as="n" hint-placeholder-count="3">
+<a href="{{n.href}}" class="li" style="{{n.bg}}; align-items: flex-start">
+<span class="{{n.icn}}" style="width: 40px; height: 40px; border-radius: 12px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{n.d}}"></path></svg></span>
+<span class="grow" style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 14px; line-height: 20px; {{n.weight}}">{{n.text}}</span><span class="row" style="gap: 6px"><sc-if value="{{n.g}}" hint-placeholder-val="{{ true }}"><span class="bg sm" style="width: 30px; height: 20px; font-size: 11px; border-radius: 6px">{{n.g}}</span></sc-if><span class="xs">{{n.time}}</span></span></span>
+<sc-if value="{{n.unread}}" hint-placeholder-val="{{ false }}"><span style="width: 9px; height: 9px; border-radius: 99px; background: #D62839; margin-top: 6px; flex: none" aria-label="Unread"></span></sc-if>
+</a>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1060}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { read: false, f: 'All' }; }
+  renderVals() {
+    const s = this.state;
+    const I = {
+      drop: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z', check: 'M5 12l5 5L20 7', chat: 'M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z',
+      x: 'M18 6 6 18M6 6l12 12', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2', alert: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z', shield: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4'
+    };
+    const N = [
+      { day: 'Today', k: 'Donations', icn: 'icn warn', d: I.check, text: 'Rakib H. marked the donation as completed. Please confirm whether it was completed.', g: 'B+', time: '1:40 PM', href: 'ConfirmDonation.dc.html', unread: true },
+      { day: 'Today', k: 'Chats', icn: 'icn navy', d: I.chat, text: 'Tanvir A.: “I have arrived at the hospital.”', g: 'O−', time: '2:48 PM', href: 'Chat.dc.html', unread: true },
+      { day: 'Today', k: 'Requests', icn: 'icn ok', d: I.check, text: 'Tanvir A. accepted your request SDN-1874. Chat is now open.', g: 'O−', time: '2:31 PM', href: 'RequestDetails.dc.html', unread: true },
+      { day: 'Today', k: 'Requests', icn: 'icn red', d: I.drop, text: 'New B+ request near you — Labaid Hospital, 3.1 km. 1 unit needed by tomorrow.', g: 'B+', time: '1:15 PM', href: 'IncomingRequest.dc.html', unread: false },
+      { day: 'Today', k: 'Requests', icn: 'icn gray', d: I.x, text: 'Mehedi R. declined your request — not available before 6 PM.', g: 'O−', time: '2:20 PM', href: 'RequestDetails.dc.html', unread: false },
+      { day: 'Earlier', k: 'Donations', icn: 'icn ok', d: I.shield, text: 'Your donation at Ibn Sina Hospital was confirmed by the requester. Thank you!', g: 'B+', time: '2 Aug', href: 'DonationHistory.dc.html', unread: false },
+      { day: 'Earlier', k: 'Donations', icn: 'icn warn', d: I.alert, text: 'A donation completion for SDN-1502 was disputed. Add your clarification.', g: 'O+', time: '12 Jun', href: 'Dispute.dc.html', unread: false },
+      { day: 'Earlier', k: 'Requests', icn: 'icn gray', d: I.x, text: 'Request SDN-1502 at BIRDEM was cancelled by the requester.', g: 'O+', time: '11 Jun', href: 'RequestDetails.dc.html', unread: false },
+      { day: 'Earlier', k: 'Reminders', icn: 'icn navy', d: I.clock, text: 'Reminder: it’s been 90 days since your last donation. Update your availability?', g: '', time: '1 Nov', href: 'Availability.dc.html', unread: false }
+    ];
+    const list = N.filter((n) => s.f === 'All' || n.k === s.f).map((n) => {
+      const un = n.unread && !s.read;
+      return { ...n, unread: un, bg: un ? 'background: #FFF7F8' : 'background: #fff', weight: un ? 'font-weight: 600; color: #1F2937' : 'color: #334155' };
+    });
+    const groups = ['Today', 'Earlier'].map((name) => ({ name, items: list.filter((n) => n.day === name) })).filter((g) => g.items.length);
+    const filters = ['All', 'Requests', 'Chats', 'Donations', 'Reminders'].map((l) => ({ label: l, cls: s.f === l ? 'pill on' : 'pill', pick: () => this.setState({ f: l }) }));
+    return { groups, filters, readAll: () => this.setState({ read: true }) };
+  }
+}
+</script>
+</body>
+</html>

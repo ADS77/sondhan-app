@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sondhan — My requests</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/8f9de7f6753fc7830c1f8d7aaffcc8c0.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr" style="height: 980px">
+<div class="bar" style="padding-left: 20px"><p class="t" style="font-size: 22px">My requests</p><a href="CreateRequest.dc.html" class="btn p sm"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New</a></div>
+<div class="tabs" role="tablist"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}} <span class="cnt">{{t.n}}</span></button></sc-for></div>
+<div class="body" style="padding-top: 16px; gap: 12px">
+<sc-for list="{{items}}" as="r" hint-placeholder-count="2">
+<a href="{{r.href}}" class="card" style="display: flex; flex-direction: column; gap: 12px">
+<div class="row"><span class="bg">{{r.g}}</span><div class="grow"><p class="h3">{{r.title}}</p><p class="xs">{{r.sub}}</p></div><svg class="i" viewBox="0 0 24 24" style="color: #94A3B8" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></div>
+<div class="between"><span class="{{r.bcls}}">{{r.status}}</span><span class="xs" style="font-weight: 600; color: #1F2937">{{r.meta}}</span></div>
+<sc-if value="{{r.bar}}" hint-placeholder-val="{{ true }}"><div style="height: 6px; border-radius: 99px; background: #F1F5F9; overflow: hidden"><div style="{{r.barStyle}}"></div></div></sc-if>
+</a>
+</sc-for>
+<p class="xs" style="text-align: center; margin-top: 8px">Requests expire automatically 24 h after the needed time.</p>
+</div>
+<nav class="nav" aria-label="Main">
+<a href="Home.dc.html"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<a href="FindDonors.dc.html"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Find Donors</a>
+<a href="MyRequests.dc.html" class="on" aria-current="page"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>Requests</a>
+<a href="Activity.dc.html"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>Activity</a>
+<a href="Profile.dc.html"><svg class="i i-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>Profile</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'Active' }; }
+  renderVals() {
+    const t = this.state.tab;
+    const D = {
+      Active: [
+        { href: 'RequestDetails.dc.html', g: 'O−', title: '2 units · Square Hospital', sub: 'SDN-24-01874 · Emergency · today 6:00 PM', status: 'Donor accepted', bcls: 'b ok', meta: '1 of 2 units covered', bar: true, barStyle: 'width: 50%; height: 100%; background: #2E9D65; border-radius: 99px' },
+        { href: 'ConfirmDonation.dc.html', g: 'B+', title: '1 unit · Dhaka Medical College Hospital', sub: 'SDN-24-01873 · yesterday', status: 'Awaiting your confirmation', bcls: 'b warn', meta: 'Action needed', bar: false },
+        { href: 'RequestDetails.dc.html', g: 'A+', title: '1 unit · Labaid Hospital', sub: 'SDN-24-01880 · Scheduled · 24 Nov', status: 'Searching for donors', bcls: 'b navy', meta: '9 notified · 0 replies', bar: true, barStyle: 'width: 8%; height: 100%; background: #172B4D; border-radius: 99px' }
+      ],
+      Drafts: [ { href: 'CreateRequest.dc.html', g: 'AB+', title: '1 unit · hospital not set', sub: 'Draft saved 18 Nov', status: 'Draft', bcls: 'b gray', meta: 'Continue editing', bar: false } ],
+      Past: [
+        { href: 'DonationHistory.dc.html', g: 'B+', title: '1 unit · Ibn Sina Hospital', sub: 'SDN-24-01611 · 2 Aug 2026', status: 'Verified completed', bcls: 'b ok', meta: 'Donor: Rakib H.', bar: false },
+        { href: 'RequestDetails.dc.html', g: 'O+', title: '3 units · BIRDEM', sub: 'SDN-24-01502 · 11 Jun 2026', status: 'Cancelled', bcls: 'b gray', meta: 'by you', bar: false },
+        { href: 'RequestDetails.dc.html', g: 'A−', title: '1 unit · Evercare Hospital', sub: 'SDN-24-01390 · 3 May 2026', status: 'Expired', bcls: 'b gray', meta: 'No match', bar: false }
+      ]
+    };
+    const tabs = ['Active', 'Drafts', 'Past'].map((l) => ({ label: l, n: D[l].length, cls: t === l ? 'on' : '', pick: () => this.setState({ tab: l }) }));
+    return { tabs, items: D[t] };
+  }
+}
+</script>
+</body>
+</html>

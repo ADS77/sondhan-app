@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sondhan — Create blood request</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/8f9de7f6753fc7830c1f8d7aaffcc8c0.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr" style="height: 1640px">
+<div class="bar"><a href="Home.dc.html" class="ib" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></a><p class="t">Request blood</p><button type="button" class="btn g sm" onClick="{{saveDraft}}" style="color: #D62839">{{draftLabel}}</button></div>
+<div style="display: flex; flex-direction: column; gap: 22px; padding: 4px 20px 32px">
+<p class="sm"><span style="color: #D62839; font-weight: 700">*</span> Required. Patient details are optional and only shared with donors who accept.</p>
+<section class="fld"><span class="lbl">How urgent is it? <span class="req">*</span></span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{urg}}" as="u" hint-placeholder-count="3"><button type="button" class="{{u.cls}}" onClick="{{u.pick}}" style="{{u.style}}"><b style="font-size: 14px">{{u.label}}</b><span class="xs" style="color: inherit; opacity: .8">{{u.sub}}</span></button></sc-for></div></section>
+<section class="card" style="display: flex; flex-direction: column; gap: 16px">
+<div class="row" style="gap: 10px"><span class="cnt" style="background: #172B4D; color: #fff">1</span><h2 class="h2" style="font-size: 16px">Blood needed</h2></div>
+<div class="fld"><span class="lbl">Blood group <span class="req">*</span></span><div class="chips"><sc-for list="{{groups}}" as="g" hint-placeholder-count="8"><button type="button" class="{{g.cls}}" onClick="{{g.pick}}">{{g.label}}</button></sc-for></div></div>
+<div class="fld"><span class="lbl">Units (bags) <span class="req">*</span></span><div class="stepper"><button type="button" onClick="{{dec}}" aria-label="Fewer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button><b style="font-family: Manrope; font-size: 20px; color: #172B4D">{{units}}</b><button type="button" onClick="{{inc}}" aria-label="More"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div></div>
+<label class="fld"><span class="lbl">Patient name <span class="opt">(optional)</span></span><input class="inp" placeholder="e.g. Mr. Karim" aria-label="Patient name"><span class="help">Hidden until a donor accepts.</span></label>
+</section>
+<section class="card" style="display: flex; flex-direction: column; gap: 16px">
+<div class="row" style="gap: 10px"><span class="cnt" style="background: #172B4D; color: #fff">2</span><h2 class="h2" style="font-size: 16px">When</h2></div>
+<div class="g2"><div class="fld"><span class="lbl">Date <span class="req">*</span></span><span class="inp">Today, 20 Nov</span></div><div class="fld"><span class="lbl">Time <span class="req">*</span></span><span class="inp">6:00 PM</span></div></div>
+</section>
+<section class="card" style="display: flex; flex-direction: column; gap: 16px">
+<div class="row" style="gap: 10px"><span class="cnt" style="background: #172B4D; color: #fff">3</span><h2 class="h2" style="font-size: 16px">Hospital &amp; location</h2></div>
+<div class="fld"><span class="lbl">Hospital <span class="req">*</span></span><span class="inp focus"><svg class="i" viewBox="0 0 24 24" style="color: #64748B" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M12 7v6M9 10h6M10 21v-4h4v4"></path></svg><span class="grow">Square Hospital Ltd.</span><svg class="i" viewBox="0 0 24 24" style="color: #2E9D65" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></span><span class="help">18/F Bir Uttam Qazi Nuruzzaman Sarak, Panthapath</span></div>
+<div style="height: 132px; border-radius: 14px; background: #EEF2F6; position: relative; overflow: hidden; border: 1px solid #E5E7EB">
+<div style="position: absolute; inset: 0; background-image: linear-gradient(#E2E8F0 1.5px, transparent 1.5px), linear-gradient(90deg, #E2E8F0 1.5px, transparent 1.5px); background-size: 36px 36px"></div>
+<div style="position: absolute; left: 50%; top: 40px; transform: translateX(-50%); color: #D62839"><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 15.8 12 22 12 22z" fill="#D62839"></path><circle cx="12" cy="10.5" r="2.6" fill="#fff"></circle></svg></div>
+<span class="b nd" style="position: absolute; right: 10px; bottom: 10px; background: #fff; color: #172B4D">Adjust pin</span>
+</div>
+<div class="g2"><button type="button" class="btn s sm"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2.5"></circle></svg>Use current</button><button type="button" class="btn s sm"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"></path></svg>Pick on map</button></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><div class="fld"><span class="lbl" style="font-size: 13px">District <span class="req">*</span></span><span class="inp" style="padding: 0 10px; font-size: 14px">Dhaka</span></div><div class="fld"><span class="lbl" style="font-size: 13px">City <span class="req">*</span></span><span class="inp" style="padding: 0 10px; font-size: 14px">Dhaka</span></div><div class="fld"><span class="lbl" style="font-size: 13px">Area</span><span class="inp" style="padding: 0 10px; font-size: 14px">Panthapath</span></div></div>
+<label class="fld"><span class="lbl">Ward / floor / instructions <span class="opt">(optional)</span></span><input class="inp" value="ICU, 6th floor — ask at blood bank desk" aria-label="Instructions"></label>
+</section>
+<section class="card" style="display: flex; flex-direction: column; gap: 16px">
+<div class="row" style="gap: 10px"><span class="cnt" style="background: #172B4D; color: #fff">4</span><h2 class="h2" style="font-size: 16px">Message &amp; privacy</h2></div>
+<label class="fld"><span class="lbl">Message to donors <span class="opt">(optional)</span></span><textarea class="inp" aria-label="Message to donors">My father is having surgery this evening. Any help is deeply appreciated. Transport can be arranged.</textarea><span class="help" style="text-align: right">96 / 300</span></label>
+<div class="fld"><span class="lbl">Who can see this request?</span>
+<div class="seg"><button type="button" class="{{visAll}}" onClick="{{setAll}}">Nearby donors</button><button type="button" class="{{visSel}}" onClick="{{setSel}}">Only donors I pick</button></div></div>
+<div class="fld"><span class="lbl">Contact preference</span><span class="inp"><span class="grow">In-app chat first</span><svg class="i" viewBox="0 0 24 24" style="color: #64748B" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></div>
+</section>
+<a href="RequestReview.dc.html" class="btn p w">Review request</a>
+</div>
+<sc-if value="{{saved}}" hint-placeholder-val="{{ false }}"><div class="toast" style="bottom: 24px"><svg class="i" viewBox="0 0 24 24" style="color: #7FD6A8" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Draft saved</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1640}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { u: 'Emergency', g: 'O−', units: 2, all: true, saved: false }; }
+  renderVals() {
+    const s = this.state;
+    const urg = [['Emergency', 'Within hours'], ['Within 24 h', 'Today/tomorrow'], ['Scheduled', 'Planned date']].map(([l, sub]) => {
+      const on = s.u === l;
+      const emer = l === 'Emergency';
+      return { label: l, sub, cls: 'chip', pick: () => this.setState({ u: l }),
+        style: 'height: 64px; flex-direction: column; gap: 2px; font-family: Inter; ' + (on ? (emer ? 'background: #D62839; border-color: #D62839; color: #fff' : 'background: #172B4D; border-color: #172B4D; color: #fff') : '') };
+    });
+    const groups = ['A+','A−','B+','B−','O+','O−','AB+','AB−'].map((l) => ({ label: l, cls: s.g === l ? 'chip on' : 'chip', pick: () => this.setState({ g: l }) }));
+    return {
+      urg, groups, units: s.units,
+      dec: () => this.setState({ units: Math.max(1, s.units - 1) }), inc: () => this.setState({ units: Math.min(10, s.units + 1) }),
+      visAll: s.all ? 'on' : '', visSel: s.all ? '' : 'on', setAll: () => this.setState({ all: true }), setSel: () => this.setState({ all: false }),
+      saved: s.saved, draftLabel: s.saved ? 'Saved' : 'Save draft',
+      saveDraft: () => { this.setState({ saved: true }); setTimeout(() => this.setState({ saved: false }), 2200); }
+    };
+  }
+}
+</script>
+</body>
+</html>

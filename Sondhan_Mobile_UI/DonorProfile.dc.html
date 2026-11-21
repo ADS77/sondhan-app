@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sondhan — Donor profile</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/8f9de7f6753fc7830c1f8d7aaffcc8c0.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr" style="height: 980px">
+<div class="bar"><a href="SearchResults.dc.html" class="ib" aria-label="Back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a><p class="t">Donor profile</p></div>
+<div style="display: flex; flex-direction: column; gap: 18px; padding: 4px 20px 32px; flex: 1">
+<section class="card" style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 16px; text-align: center">
+<div style="position: relative"><span class="av lg">TA</span><span class="bg sm" style="position: absolute; right: -8px; bottom: -4px; border: 3px solid #fff; background: #D62839; color: #fff">O−</span></div>
+<div><div class="row" style="gap: 6px; justify-content: center"><h1 class="h1">Tanvir A.</h1><span class="vf"><svg class="i" viewBox="0 0 24 24" style="width: 16px; height: 16px" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg>Verified</span></div>
+<p class="sm" style="margin-top: 4px">~1.2 km away · Dhanmondi, Dhaka · Member since 2023</p></div>
+<span class="b ok">Available to donate</span>
+</section>
+<section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<div class="card" style="padding: 12px; text-align: center"><p class="stat" style="align-items: center"><span class="n" style="font-size: 22px">8</span><span class="xs">Verified donations</span></p></div>
+<div class="card" style="padding: 12px; text-align: center"><p class="stat" style="align-items: center"><span class="n" style="font-size: 22px">96%</span><span class="xs">Response rate</span></p></div>
+<div class="card" style="padding: 12px; text-align: center"><p class="stat" style="align-items: center"><span class="n" style="font-size: 22px">~1 h</span><span class="xs">Typical reply</span></p></div>
+</section>
+<section class="card" style="display: flex; flex-direction: column; gap: 12px">
+<h2 class="h2" style="font-size: 16px">Badges</h2>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="b red nd">5+ donations</span><span class="b navy nd">Quick responder</span><span class="b ok nd">Phone &amp; ID verified</span></div>
+</section>
+<section class="card flat" style="display: flex; flex-direction: column; gap: 12px; background: #F8FAFC">
+<div class="row" style="gap: 10px"><svg class="i" viewBox="0 0 24 24" style="color: #172B4D" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><h2 class="h3">Contact details are private</h2></div>
+<div class="row" style="gap: 10px"><span class="sk" style="height: 12px; width: 120px"></span><span class="sk" style="height: 12px; width: 80px"></span></div>
+<p class="sm">If Tanvir accepts your request, a private chat opens. Phone numbers are shared only if either of you chooses.</p>
+</section>
+<p class="xs">Last donation, eligibility and health details are not shown publicly. The hospital will confirm donor suitability.</p>
+<div style="flex: 1"></div>
+<sc-if value="{{notSent}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn p w" onClick="{{send}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"></path></svg>Send blood request</button></sc-if>
+<sc-if value="{{sent}}" hint-placeholder-val="{{ false }}"><div class="note ok" style="align-items: center"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg><span class="grow"><b>Request SDN-1874 sent.</b> Status: Donor contacted.</span><a href="RequestDetails.dc.html" class="lnk" style="font-size: 13px">Track</a></div></sc-if>
+<div class="row" style="justify-content: center; gap: 8px"><button type="button" class="btn g sm" style="color: #64748B"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"></path></svg>Report profile</button><button type="button" class="btn g sm" style="color: #64748B"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m5.6 5.6 12.8 12.8"></path></svg>Block user</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sent: false }; }
+  renderVals() { return { sent: this.state.sent, notSent: !this.state.sent, send: () => this.setState({ sent: true }) }; }
+}
+</script>
+</body>
+</html>

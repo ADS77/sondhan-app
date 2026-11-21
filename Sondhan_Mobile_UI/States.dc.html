@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sondhan — Empty, loading and error states</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/8f9de7f6753fc7830c1f8d7aaffcc8c0.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1720px; height: 960px; box-sizing: border-box; padding: 20px; background: #EEF2F6; display: flex; gap: 40px; font-family: Inter, sans-serif">
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<p class="ov" style="color: #172B4D">Empty · no donors found</p>
+<div class="scr" style="height: 844px; border-radius: 32px">
+<div class="bar"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></span><div class="grow"><p class="t" style="font-size: 17px">AB− donors near Uttara</p><p class="xs">0 found · within 5 km</p></div></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 40px 28px; text-align: center">
+<div style="width: 140px; height: 140px; border-radius: 999px; background: #fff; border: 1.5px dashed #CBD5E1; display: flex; align-items: center; justify-content: center; position: relative"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span class="bg sm" style="position: absolute; right: 6px; top: 10px">AB−</span></div>
+<h2 class="h2">No AB− donors nearby yet</h2>
+<p class="sm">AB− is one of the rarest groups in Bangladesh. Try one of these:</p>
+<div class="list" style="width: 100%; text-align: left">
+<a href="FindDonors.dc.html" class="li"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg></span><span class="grow"><b style="display: block; font-size: 14px">Expand to 25 km</b><span class="xs">3 AB− donors in range</span></span></a>
+<a href="FindDonors.dc.html" class="li"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span><span class="grow"><b style="display: block; font-size: 14px">Change location</b><span class="xs">Search near the hospital instead</span></span></a>
+<a href="OrgProfile.dc.html" class="li"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M12 7v6M9 10h6"></path></svg></span><span class="grow"><b style="display: block; font-size: 14px">Contact nearby blood banks</b><span class="xs">2 verified organisations</span></span></a>
+</div>
+<a href="CreateRequest.dc.html" class="btn p w">Post a request instead</a>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<p class="ov" style="color: #172B4D">Loading · skeletons</p>
+<div class="scr" style="height: 844px; border-radius: 32px" aria-busy="true">
+<div class="bar"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></span><div class="grow"><p class="t" style="font-size: 17px">O− donors near Dhanmondi</p><p class="xs">Searching within 10 km…</p></div></div>
+<div style="padding: 4px 20px; display: flex; flex-direction: column; gap: 12px">
+<div class="sk" style="height: 48px; border-radius: 12px"></div>
+<div class="card" style="display: flex; flex-direction: column; gap: 14px"><div class="row"><span class="sk" style="width: 44px; height: 44px; border-radius: 99px"></span><div class="grow" style="display: flex; flex-direction: column; gap: 8px"><span class="sk" style="height: 14px; width: 60%"></span><span class="sk" style="height: 12px; width: 80%"></span><span class="sk" style="height: 20px; width: 40%; border-radius: 99px"></span></div><span class="sk" style="width: 44px; height: 44px; border-radius: 12px"></span></div><div class="between"><span class="sk" style="height: 12px; width: 30%"></span><span class="sk" style="height: 40px; width: 50%; border-radius: 12px"></span></div></div>
+<div class="card" style="display: flex; flex-direction: column; gap: 14px"><div class="row"><span class="sk" style="width: 44px; height: 44px; border-radius: 99px"></span><div class="grow" style="display: flex; flex-direction: column; gap: 8px"><span class="sk" style="height: 14px; width: 50%"></span><span class="sk" style="height: 12px; width: 70%"></span><span class="sk" style="height: 20px; width: 35%; border-radius: 99px"></span></div><span class="sk" style="width: 44px; height: 44px; border-radius: 12px"></span></div><div class="between"><span class="sk" style="height: 12px; width: 30%"></span><span class="sk" style="height: 40px; width: 50%; border-radius: 12px"></span></div></div>
+<div class="card" style="display: flex; flex-direction: column; gap: 14px"><div class="row"><span class="sk" style="width: 44px; height: 44px; border-radius: 99px"></span><div class="grow" style="display: flex; flex-direction: column; gap: 8px"><span class="sk" style="height: 14px; width: 55%"></span><span class="sk" style="height: 12px; width: 75%"></span><span class="sk" style="height: 20px; width: 40%; border-radius: 99px"></span></div><span class="sk" style="width: 44px; height: 44px; border-radius: 12px"></span></div><div class="between"><span class="sk" style="height: 12px; width: 30%"></span><span class="sk" style="height: 40px; width: 50%; border-radius: 12px"></span></div></div>
+<div class="row" style="justify-content: center; gap: 8px; margin-top: 8px"><span style="width: 8px; height: 8px; border-radius: 99px; background: #D62839"></span><span style="width: 8px; height: 8px; border-radius: 99px; background: #F3B5BC"></span><span style="width: 8px; height: 8px; border-radius: 99px; background: #FDECEE"></span><span class="xs" style="margin-left: 6px">Checking donor availability</span></div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<p class="ov" style="color: #172B4D">Error · search failed / offline</p>
+<div class="scr" style="height: 844px; border-radius: 32px">
+<div style="background: #172B4D; color: #fff; padding: 10px 20px; font-size: 13px; display: flex; gap: 8px; align-items: center"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18"></path></svg>You're offline · showing saved data</div>
+<div class="bar"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></span><p class="t">Find donors</p></div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 28px; text-align: center">
+<div style="width: 120px; height: 120px; border-radius: 999px; background: #FEF4E2; display: flex; align-items: center; justify-content: center; color: #8A5A06"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg></div>
+<h2 class="h2">We couldn't reach donors</h2>
+<p class="sm">Your connection dropped while searching. Your filters are saved — try again when you're back online.</p>
+<button type="button" class="btn p w">Try again</button>
+<button type="button" class="btn s w">Call a blood bank</button>
+<p class="xs">Error code SRCH-503 · share this with support if it continues</p>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<p class="ov" style="color: #172B4D">Error · rate limit &amp; empty filters</p>
+<div class="scr" style="height: 844px; border-radius: 32px">
+<div class="bar"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></span><div class="grow"><p class="t" style="font-size: 17px">B− donors near Mirpur</p><p class="xs">Verified only · Available today</p></div></div>
+<div style="padding: 4px 20px; display: flex; flex-direction: column; gap: 14px">
+<div class="card flat" style="text-align: center; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px">
+<span class="icn gray" style="border-radius: 999px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"></path></svg></span>
+<h2 class="h3">No donors match these filters</h2>
+<p class="sm">7 donors are nearby without “Verified only”.</p>
+<div class="row" style="gap: 8px"><span class="pill">Verified only ✕</span><span class="pill">Today ✕</span></div>
+<button type="button" class="btn s sm">Clear filters</button>
+</div>
+<div class="toast" style="position: static; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px">
+<div class="row" style="gap: 10px"><svg class="i" viewBox="0 0 24 24" style="color: #FFB4BB" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><b style="font-size: 15px">Request limit reached</b></div>
+<span style="font-size: 13px; line-height: 19px; color: #CBD5E1">To protect donors from spam, you can send up to 10 direct requests per hour. You can send more at 4:15 PM — or post one public request now.</span>
+</div>
+<div class="sheet" style="position: static; border-radius: 20px; border: 1px solid #E5E7EB; padding: 20px">
+<span class="icn red" style="border-radius: 999px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"></path></svg></span>
+<h2 class="h3">Report this profile?</h2>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="pill on">Asked for money</span><span class="pill">Fake profile</span><span class="pill">Harassment</span></div>
+<div class="g2"><button type="button" class="btn s sm">Cancel</button><button type="button" class="btn p sm">Report &amp; block</button></div>
+</div>
+</div>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1720,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

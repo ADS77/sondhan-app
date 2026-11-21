@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sondhan — Donor setup</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/8f9de7f6753fc7830c1f8d7aaffcc8c0.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr" style="height: 1060px">
+<div class="bar"><a href="LocationPermission.dc.html" class="ib" aria-label="Back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a><p class="t">Donor profile</p><a href="Home.dc.html" class="btn g sm" style="color: #D62839">Skip for now</a></div>
+<div style="height: 4px; margin: 0 20px; background: #E5E7EB; border-radius: 99px"><div style="width: 100%; height: 100%; background: #D62839; border-radius: 99px"></div></div>
+<div style="display: flex; flex-direction: column; gap: 16px; padding: 20px 20px 32px">
+<div><p class="h1">Almost done, Farhana</p><p class="p" style="margin-top: 6px">Help requesters find you. Everything here can be changed later.</p></div>
+<div class="card" style="display: flex; align-items: center; gap: 14px">
+<span class="bg lg">B+</span>
+<div class="grow"><p class="h3">Blood group</p><p class="sm">Self-reported · unverified</p></div>
+<a href="EditProfile.dc.html" class="lnk">Change</a>
+</div>
+<div class="card" style="display: flex; flex-direction: column; gap: 14px">
+<div class="between"><div class="grow"><p class="h3">Available to donate</p><p class="sm">{{availText}}</p></div><button type="button" class="{{togCls}}" onClick="{{toggle}}" aria-label="Available to donate" aria-pressed="{{avail}}"></button></div>
+<hr class="divider">
+<div class="fld"><span class="lbl">Last donation date <span class="opt">(optional)</span></span><span class="inp"><span style="flex: 1">02 Aug 2026</span><svg class="i" viewBox="0 0 24 24" style="color: #64748B" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></span></div>
+<div class="note"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span>Guidance only: many donors wait about 3–4 months between whole-blood donations. Your doctor or the blood bank decides eligibility.</span></div>
+</div>
+<div class="fld"><span class="lbl">Preferred donation radius</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{radii}}" as="r" hint-placeholder-count="4"><button type="button" class="{{r.cls}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for></div></div>
+<div class="fld"><span class="lbl">Preferred contact after you accept</span>
+<div class="list">
+<button type="button" class="li" onClick="{{pickChat}}" style="width: 100%; border-left: 0; border-right: 0; border-top: 0; background: #fff; text-align: left"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z"></path></svg></span><span class="grow">In-app chat only</span><span class="{{radChat}}"></span></button>
+<button type="button" class="li" onClick="{{pickPhone}}" style="width: 100%; border: 0; background: #fff; text-align: left"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></span><span class="grow">Chat, then I may share my phone</span><span class="{{radPhone}}"></span></button>
+</div></div>
+<div class="list">
+<div class="li"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span><span class="grow"><span style="display: block">Location</span><span class="xs">Dhanmondi, Dhaka</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></div>
+<div class="li"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span><span class="grow"><span style="display: block">Add past donations</span><span class="xs">Optional · shown as unverified</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></div>
+</div>
+<a href="Home.dc.html" class="btn p w" style="margin-top: 4px">Finish setup</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1060}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { avail: true, r: '10 km', contact: 'chat' }; }
+  renderVals() {
+    const s = this.state;
+    const radii = ['5 km','10 km','25 km','50 km'].map((l) => ({ label: l, cls: s.r === l ? 'pill on' : 'pill', pick: () => this.setState({ r: l }) }));
+    const rad = (on) => on ? 'check on' : 'check';
+    return {
+      avail: s.avail, togCls: s.avail ? 'toggle on' : 'toggle', toggle: () => this.setState({ avail: !s.avail }),
+      availText: s.avail ? 'You appear in nearby donor searches' : 'Hidden from donor searches',
+      radii,
+      radChat: s.contact === 'chat' ? 'check on' : 'check', radPhone: s.contact === 'phone' ? 'check on' : 'check',
+      pickChat: () => this.setState({ contact: 'chat' }), pickPhone: () => this.setState({ contact: 'phone' })
+    };
+  }
+}
+</script>
+</body>
+</html>

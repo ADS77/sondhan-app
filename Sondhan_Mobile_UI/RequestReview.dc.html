@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sondhan — Review request</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="./assets/8f9de7f6753fc7830c1f8d7aaffcc8c0.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr" style="height: 900px">
+<div class="bar"><a href="CreateRequest.dc.html" class="ib" aria-label="Back to edit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a><p class="t">Review request</p></div>
+<div style="display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 32px; flex: 1">
+<section class="card" style="display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden">
+<div class="row" style="padding: 18px 16px; background: #FDECEE"><span class="bg lg" style="background: #D62839; color: #fff">O−</span><div class="grow"><p class="h2">2 units of O−</p><p class="sm" style="color: #8E1824">Emergency · Today by 6:00 PM</p></div><a href="CreateRequest.dc.html" class="lnk" style="font-size: 13px">Edit</a></div>
+<div class="li" style="align-items: flex-start"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M12 7v6M9 10h6M10 21v-4h4v4"></path></svg></span><span class="grow"><b style="display: block; font-size: 15px">Square Hospital Ltd.</b><span class="xs">Panthapath, Dhaka · ICU, 6th floor — ask at blood bank desk</span></span></div>
+<div class="li" style="align-items: flex-start"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z"></path></svg></span><span class="grow"><b style="display: block; font-size: 15px">Message</b><span class="xs">My father is having surgery this evening. Any help is deeply appreciated. Transport can be arranged.</span></span></div>
+<div class="li"><span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></span><span class="grow"><b style="display: block; font-size: 15px">Visible to nearby O− donors</b><span class="xs">Within 10 km · contact via in-app chat first</span></span></div>
+</section>
+<section class="card flat" style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="h3">What happens next</h2>
+<div class="row" style="align-items: flex-start"><span class="cnt">1</span><span class="sm" style="color: #1F2937">We notify about 14 available O− donors near the hospital.</span></div>
+<div class="row" style="align-items: flex-start"><span class="cnt">2</span><span class="sm" style="color: #1F2937">Donors accept or decline — you'll get a notification for each reply.</span></div>
+<div class="row" style="align-items: flex-start"><span class="cnt">3</span><span class="sm" style="color: #1F2937">A private chat opens with every donor who accepts.</span></div>
+</section>
+<div class="note warn"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 2px"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg><span>Please also inform the hospital blood bank. Sondhan helps you find donors but does not replace hospital screening.</span></div>
+<div style="flex: 1"></div>
+<button type="button" class="btn p w" onClick="{{open}}">Submit request</button>
+</div>
+<sc-if value="{{modal}}" hint-placeholder-val="{{ false }}">
+<button type="button" class="scrim" onClick="{{close}}" aria-label="Cancel" style="border: 0"></button>
+<div class="modal" role="dialog" aria-label="Confirm request">
+<span class="icn red" style="border-radius: 999px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"></path></svg></span>
+<h2 class="h2">Notify 14 donors now?</h2>
+<p class="sm">Nearby O− donors will get a push notification for this emergency request. You can cancel it anytime.</p>
+<div style="display: flex; gap: 10px"><button type="button" class="btn s" onClick="{{close}}" style="flex: 1">Not yet</button><a href="RequestSuccess.dc.html" class="btn p" style="flex: 1">Yes, notify</a></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { modal: false }; }
+  renderVals() { return { modal: this.state.modal, open: () => this.setState({ modal: true }), close: () => this.setState({ modal: false }) }; }
+}
+</script>
+</body>
+</html>
