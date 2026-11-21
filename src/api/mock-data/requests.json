@@ -1,0 +1,73 @@
+{
+  "requests": [
+    {
+      "id": "req-1",
+      "userId": "user-1",
+      "bloodGroup": "A_POSITIVE",
+      "units": 2,
+      "urgency": "emergency",
+      "status": "active",
+      "hospital": "Dhaka Medical College Hospital",
+      "location": {
+        "address": "Secretariat Road",
+        "city": "Dhaka",
+        "district": "Dhaka",
+        "latitude": 23.7261,
+        "longitude": 90.3980
+      },
+      "requiredBy": "2024-12-25T18:00:00Z",
+      "message": "Urgent requirement for accident victim. Please contact immediately.",
+      "contactPreference": "both",
+      "isPublic": true,
+      "responseCount": 3,
+      "createdAt": "2024-12-24T10:30:00Z",
+      "updatedAt": "2024-12-24T14:20:00Z"
+    },
+    {
+      "id": "req-2",
+      "userId": "user-2",
+      "bloodGroup": "O_NEGATIVE",
+      "units": 1,
+      "urgency": "within-24h",
+      "status": "active",
+      "hospital": "Square Hospital",
+      "location": {
+        "address": "18/F Bir Uttam Qazi Nuruzzaman Sarak",
+        "city": "Dhaka",
+        "district": "Dhaka",
+        "latitude": 23.7549,
+        "longitude": 90.3773
+      },
+      "requiredBy": "2024-12-26T12:00:00Z",
+      "message": "Needed for surgery scheduled tomorrow morning.",
+      "contactPreference": "message",
+      "isPublic": true,
+      "responseCount": 1,
+      "createdAt": "2024-12-24T08:15:00Z",
+      "updatedAt": null
+    },
+    {
+      "id": "req-3",
+      "userId": "user-1",
+      "bloodGroup": "B_POSITIVE",
+      "units": 3,
+      "urgency": "scheduled",
+      "status": "fulfilled",
+      "hospital": "United Hospital",
+      "location": {
+        "address": "Plot-15, Road-71, Gulshan",
+        "city": "Dhaka",
+        "district": "Dhaka",
+        "latitude": 23.7925,
+        "longitude": 90.4078
+      },
+      "requiredBy": "2024-12-28T09:00:00Z",
+      "message": "Scheduled for planned operation next week.",
+      "contactPreference": "phone",
+      "isPublic": true,
+      "responseCount": 5,
+      "createdAt": "2024-12-20T11:00:00Z",
+      "updatedAt": "2024-12-23T16:45:00Z"
+    }
+  ]
+}
