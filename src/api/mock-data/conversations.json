@@ -1,0 +1,70 @@
+[
+  {
+    "id": "chat-001",
+    "participantId": "donor-001",
+    "participantName": "Ahmed Hassan",
+    "participantBloodGroup": "A_POSITIVE",
+    "participantImageUrl": null,
+    "participantIsVerified": true,
+    "lastMessage": {
+      "text": "I'll be there by 3 PM. See you then!",
+      "senderId": "donor-001",
+      "timestamp": "2024-01-15T14:30:00Z",
+      "isRead": false
+    },
+    "unreadCount": 2,
+    "createdAt": "2024-01-10T09:00:00Z",
+    "updatedAt": "2024-01-15T14:30:00Z"
+  },
+  {
+    "id": "chat-002",
+    "participantId": "donor-002",
+    "participantName": "Fatima Khan",
+    "participantBloodGroup": "O_NEGATIVE",
+    "participantImageUrl": null,
+    "participantIsVerified": false,
+    "lastMessage": {
+      "text": "Thank you so much for your help!",
+      "senderId": "user-001",
+      "timestamp": "2024-01-14T16:20:00Z",
+      "isRead": true
+    },
+    "unreadCount": 0,
+    "createdAt": "2024-01-12T10:15:00Z",
+    "updatedAt": "2024-01-14T16:20:00Z"
+  },
+  {
+    "id": "chat-003",
+    "participantId": "donor-003",
+    "participantName": "Rashid Ali",
+    "participantBloodGroup": "B_POSITIVE",
+    "participantImageUrl": null,
+    "participantIsVerified": true,
+    "lastMessage": {
+      "text": "What time should I come to the hospital?",
+      "senderId": "donor-003",
+      "timestamp": "2024-01-13T11:45:00Z",
+      "isRead": true
+    },
+    "unreadCount": 0,
+    "createdAt": "2024-01-13T08:30:00Z",
+    "updatedAt": "2024-01-13T11:45:00Z"
+  },
+  {
+    "id": "chat-004",
+    "participantId": "donor-004",
+    "participantName": "Sadia Rahman",
+    "participantBloodGroup": "AB_POSITIVE",
+    "participantImageUrl": null,
+    "participantIsVerified": true,
+    "lastMessage": {
+      "text": "I'm available to donate. Which hospital?",
+      "senderId": "donor-004",
+      "timestamp": "2024-01-12T09:15:00Z",
+      "isRead": true
+    },
+    "unreadCount": 0,
+    "createdAt": "2024-01-12T09:00:00Z",
+    "updatedAt": "2024-01-12T09:15:00Z"
+  }
+]

@@ -1,0 +1,138 @@
+{
+  "chat-001": [
+    {
+      "id": "msg-001",
+      "chatId": "chat-001",
+      "senderId": "user-001",
+      "text": "Hi Ahmed! I saw your profile and you're a perfect match for my blood request.",
+      "timestamp": "2024-01-15T10:00:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-002",
+      "chatId": "chat-001",
+      "senderId": "donor-001",
+      "text": "Hello! Yes, I'd be happy to help. When do you need the blood?",
+      "timestamp": "2024-01-15T10:15:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-003",
+      "chatId": "chat-001",
+      "senderId": "user-001",
+      "text": "It's needed today at Dhaka Medical College Hospital by 5 PM. Would that work for you?",
+      "timestamp": "2024-01-15T10:20:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-004",
+      "chatId": "chat-001",
+      "senderId": "donor-001",
+      "text": "Yes, I can make it. What's the exact location in the hospital?",
+      "timestamp": "2024-01-15T10:25:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-005",
+      "chatId": "chat-001",
+      "senderId": "user-001",
+      "text": "It's at the Blood Bank, 2nd floor of the main building. The patient is in ward 3B.",
+      "timestamp": "2024-01-15T10:30:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-006",
+      "chatId": "chat-001",
+      "senderId": "donor-001",
+      "text": "Got it. I'll be there by 3 PM. See you then!",
+      "timestamp": "2024-01-15T14:30:00Z",
+      "isRead": false
+    },
+    {
+      "id": "msg-007",
+      "chatId": "chat-001",
+      "senderId": "user-001",
+      "text": "Thank you so much! You're a lifesaver. I'll meet you at the blood bank.",
+      "timestamp": "2024-01-15T14:35:00Z",
+      "isRead": false
+    }
+  ],
+  "chat-002": [
+    {
+      "id": "msg-101",
+      "chatId": "chat-002",
+      "senderId": "donor-002",
+      "text": "Hi! I saw your blood request. Is it still active?",
+      "timestamp": "2024-01-12T10:15:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-102",
+      "chatId": "chat-002",
+      "senderId": "user-001",
+      "text": "Yes, it is! Are you able to donate?",
+      "timestamp": "2024-01-12T10:20:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-103",
+      "chatId": "chat-002",
+      "senderId": "donor-002",
+      "text": "I would love to help, but I donated 2 months ago. I won't be eligible until next month.",
+      "timestamp": "2024-01-12T10:25:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-104",
+      "chatId": "chat-002",
+      "senderId": "user-001",
+      "text": "No worries! Thank you so much for your willingness to help. That means a lot.",
+      "timestamp": "2024-01-14T16:20:00Z",
+      "isRead": true
+    }
+  ],
+  "chat-003": [
+    {
+      "id": "msg-201",
+      "chatId": "chat-003",
+      "senderId": "user-001",
+      "text": "Hello Rashid! Thank you for accepting my blood request.",
+      "timestamp": "2024-01-13T08:30:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-202",
+      "chatId": "chat-003",
+      "senderId": "donor-003",
+      "text": "You're welcome! Happy to help. What time should I come to the hospital?",
+      "timestamp": "2024-01-13T11:45:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-203",
+      "chatId": "chat-003",
+      "senderId": "user-001",
+      "text": "Anytime between 2-4 PM works. The patient is at Square Hospital.",
+      "timestamp": "2024-01-13T12:00:00Z",
+      "isRead": true
+    }
+  ],
+  "chat-004": [
+    {
+      "id": "msg-301",
+      "chatId": "chat-004",
+      "senderId": "donor-004",
+      "text": "I'm available to donate. Which hospital?",
+      "timestamp": "2024-01-12T09:15:00Z",
+      "isRead": true
+    },
+    {
+      "id": "msg-302",
+      "chatId": "chat-004",
+      "senderId": "user-001",
+      "text": "Thank you! It's at United Hospital. Can you come tomorrow morning?",
+      "timestamp": "2024-01-12T09:30:00Z",
+      "isRead": true
+    }
+  ]
+}
