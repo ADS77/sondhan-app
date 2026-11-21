@@ -1,0 +1,84 @@
+[
+  {
+    "id": "notif-001",
+    "userId": "user-001",
+    "type": "request_response",
+    "title": "New response to your request",
+    "message": "Ahmed Hassan accepted your blood request at Dhaka Medical College Hospital",
+    "data": {
+      "requestId": "req-001",
+      "responderId": "donor-001"
+    },
+    "isRead": false,
+    "createdAt": "2024-01-15T10:30:00Z"
+  },
+  {
+    "id": "notif-002",
+    "userId": "user-001",
+    "type": "donation_reminder",
+    "title": "Eligible to donate again",
+    "message": "It's been 90 days since your last donation. You can now donate blood again.",
+    "data": {},
+    "isRead": false,
+    "createdAt": "2024-01-15T08:00:00Z"
+  },
+  {
+    "id": "notif-003",
+    "userId": "user-001",
+    "type": "request_urgent",
+    "title": "Urgent blood request nearby",
+    "message": "O+ blood needed urgently at Square Hospital, 2km away from you",
+    "data": {
+      "requestId": "req-003"
+    },
+    "isRead": false,
+    "createdAt": "2024-01-14T16:45:00Z"
+  },
+  {
+    "id": "notif-004",
+    "userId": "user-001",
+    "type": "request_fulfilled",
+    "title": "Request fulfilled",
+    "message": "Your blood request at United Hospital has been marked as fulfilled",
+    "data": {
+      "requestId": "req-002"
+    },
+    "isRead": true,
+    "createdAt": "2024-01-13T14:20:00Z"
+  },
+  {
+    "id": "notif-005",
+    "userId": "user-001",
+    "type": "new_message",
+    "title": "New message",
+    "message": "Fatima Khan sent you a message",
+    "data": {
+      "chatId": "chat-001",
+      "senderId": "donor-002"
+    },
+    "isRead": true,
+    "createdAt": "2024-01-13T11:15:00Z"
+  },
+  {
+    "id": "notif-006",
+    "userId": "user-001",
+    "type": "verification_approved",
+    "title": "Account verified",
+    "message": "Your donor account has been verified successfully",
+    "data": {},
+    "isRead": true,
+    "createdAt": "2024-01-12T09:00:00Z"
+  },
+  {
+    "id": "notif-007",
+    "userId": "user-001",
+    "type": "donation_confirmed",
+    "title": "Donation confirmed",
+    "message": "Your donation at Dhaka Medical College Hospital has been confirmed. Thank you for saving lives!",
+    "data": {
+      "donationId": "donation-001"
+    },
+    "isRead": true,
+    "createdAt": "2024-01-10T15:30:00Z"
+  }
+]
