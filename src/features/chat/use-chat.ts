@@ -1,93 +1,74 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
-  createConversation,
-  getConversation,
-  getConversations,
-  getChatMessages,
-  getUnreadMessageCount,
-  markMessagesAsRead,
-  sendMessage,
+  chatApi,
+  type ChatMessage,
+  type ChatMessagesResponse,
+  type ChatSummary,
 } from '@/api/chat-api';
-import type { SendMessageRequest } from '@/api/schemas';
 
 /** Query keys for chat */
 export const chatKeys = {
   all: ['chat'] as const,
   conversations: () => [...chatKeys.all, 'conversations'] as const,
-  conversation: (chatId: string) => [...chatKeys.all, 'conversation', chatId] as const,
   messages: (chatId: string) => [...chatKeys.all, 'messages', chatId] as const,
   unreadCount: () => [...chatKeys.all, 'unreadCount'] as const,
 };
 
 /**
- * Hook to fetch all conversations with polling
+ * Hook to fetch all conversations with polling.
  *
  * @param enablePolling - If true, poll for new messages every 5s
  */
 export function useConversations(enablePolling = true) {
   return useQuery({
     queryKey: chatKeys.conversations(),
-    queryFn: getConversations,
-    // Poll every 5 seconds for new messages when in conversation list
+    queryFn: chatApi.getConversations,
     refetchInterval: enablePolling ? 5000 : false,
     refetchOnWindowFocus: true,
   });
 }
 
 /**
- * Hook to fetch a single conversation
+ * Hook to fetch messages for a conversation with polling.
  *
- * @param chatId - Conversation ID
- */
-export function useConversation(chatId: string) {
-  return useQuery({
-    queryKey: chatKeys.conversation(chatId),
-    queryFn: () => getConversation(chatId),
-    enabled: !!chatId,
-  });
-}
-
-/**
- * Hook to fetch messages for a conversation with polling
- *
- * @param chatId - Conversation ID
+ * @param chatId - Chat ID
  * @param enablePolling - If true, poll for new messages every 5s
  */
 export function useChatMessages(chatId: string, enablePolling = true) {
   return useQuery({
     queryKey: chatKeys.messages(chatId),
-    queryFn: () => getChatMessages(chatId),
+    queryFn: () => chatApi.getMessages(chatId),
     enabled: !!chatId,
-    // Poll every 5 seconds for new messages when in a conversation
     refetchInterval: enablePolling ? 5000 : false,
     refetchOnWindowFocus: true,
+    select: (data: ChatMessagesResponse) => data.messages,
   });
 }
 
 /**
- * Hook to get total unread message count
- *
- * Polls every 30 seconds to keep the badge updated
+ * Hook to get total unread message count.
+ * Polls every 30 seconds to keep the badge updated.
  */
 export function useUnreadMessageCount(enablePolling = true) {
   return useQuery({
     queryKey: chatKeys.unreadCount(),
-    queryFn: getUnreadMessageCount,
+    queryFn: chatApi.getUnreadCount,
     refetchInterval: enablePolling ? 30000 : false,
     refetchOnWindowFocus: true,
   });
 }
 
 /**
- * Hook to send a message in a conversation
+ * Hook to send a message in a conversation.
  */
 export function useSendMessage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (request: SendMessageRequest) => sendMessage(request),
-    onSuccess: (data) => {
+    mutationFn: ({ chatId, body }: { chatId: string; body: string }) =>
+      chatApi.sendMessage(chatId, body),
+    onSuccess: (data: ChatMessage) => {
       // Invalidate messages for this conversation
       queryClient.invalidateQueries({ queryKey: chatKeys.messages(data.chatId) });
       // Invalidate conversations list (to update last message)
@@ -97,16 +78,16 @@ export function useSendMessage() {
 }
 
 /**
- * Hook to mark messages as read
+ * Hook to mark messages as read.
  */
-export function useMarkMessagesAsRead() {
+export function useMarkAsRead() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (chatId: string) => markMessagesAsRead(chatId),
+    mutationFn: (chatId: string) => chatApi.markAsRead(chatId),
     onSuccess: (_, chatId) => {
-      // Invalidate the conversation and conversations list
-      queryClient.invalidateQueries({ queryKey: chatKeys.conversation(chatId) });
+      // Invalidate messages and conversations
+      queryClient.invalidateQueries({ queryKey: chatKeys.messages(chatId) });
       queryClient.invalidateQueries({ queryKey: chatKeys.conversations() });
       queryClient.invalidateQueries({ queryKey: chatKeys.unreadCount() });
     },
@@ -114,16 +95,19 @@ export function useMarkMessagesAsRead() {
 }
 
 /**
- * Hook to create a new conversation
+ * Hook to open a chat for a blood request.
  */
-export function useCreateConversation() {
+export function useOpenChat() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (participantId: string) => createConversation(participantId),
+    mutationFn: (requestId: string) => chatApi.openChat(requestId),
     onSuccess: () => {
       // Invalidate conversations list
       queryClient.invalidateQueries({ queryKey: chatKeys.conversations() });
     },
   });
 }
+
+// Re-export types for convenience
+export type { ChatSummary, ChatMessage, ChatMessagesResponse };
