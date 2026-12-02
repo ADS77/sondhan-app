@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
+import { useLocation, formatLocationDisplay } from '@/hooks/use-location';
 import { BLOOD_GROUPS } from '@/types/domain';
 import { colors } from '@/theme';
 
@@ -27,6 +28,16 @@ export default function FindDonorsScreen() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [compatibleGroups, setCompatibleGroups] = useState(false);
 
+  // Location hook - auto-request on mount when in current location mode
+  const { location, status: locationStatus, error: locationError, requestLocation, isLoading: isLoadingLocation } = useLocation();
+
+  // Request location when switching to current location mode
+  useEffect(() => {
+    if (locationMode === 'current' && !location && locationStatus === 'idle') {
+      void requestLocation();
+    }
+  }, [locationMode, location, locationStatus, requestLocation]);
+
   const radii = ['5 km', '10 km', '25 km', '50 km', 'Custom'];
 
   const handleIncrement = () => {
@@ -38,6 +49,12 @@ export default function FindDonorsScreen() {
   };
 
   const handleSearch = () => {
+    // Require location for search
+    if (!location) {
+      void requestLocation();
+      return;
+    }
+
     // Parse radius value to number
     const radiusKm = selectedRadius === 'Custom' ? 15 : parseInt(selectedRadius.replace(' km', ''), 10);
 
@@ -50,10 +67,9 @@ export default function FindDonorsScreen() {
         radiusKm: radiusKm.toString(),
         isAvailable: availableOnly ? 'true' : 'false',
         isVerified: verifiedOnly ? 'true' : 'false',
-        // TODO: Get actual location from device or manual input
-        latitude: '23.7465',  // Dhanmondi, Dhaka (placeholder)
-        longitude: '90.3760',
-        locationName: locationMode === 'current' ? 'Dhanmondi, Dhaka' : 'Custom location',
+        latitude: location.latitude.toString(),
+        longitude: location.longitude.toString(),
+        locationName: formatLocationDisplay(location),
       },
     } as any);
   };
@@ -180,22 +196,60 @@ export default function FindDonorsScreen() {
           {locationMode === 'current' && (
             <View style={styles.locationCard}>
               <View style={styles.locationIcon}>
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={1.8}>
-                  <Path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
-                  <Circle cx="12" cy="10" r="2.5" />
-                </Svg>
+                {isLoadingLocation ? (
+                  <ActivityIndicator size="small" color="#D62839" />
+                ) : (
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={1.8}>
+                    <Path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
+                    <Circle cx="12" cy="10" r="2.5" />
+                  </Svg>
+                )}
               </View>
               <View style={styles.locationInfo}>
-                <AppText style={styles.locationTitle}>Dhanmondi, Dhaka</AppText>
-                <AppText style={styles.locationSubtext}>Detected just now</AppText>
+                {isLoadingLocation ? (
+                  <>
+                    <AppText style={styles.locationTitle}>Getting location...</AppText>
+                    <AppText style={styles.locationSubtext}>Please wait</AppText>
+                  </>
+                ) : locationStatus === 'denied' ? (
+                  <>
+                    <AppText style={styles.locationTitle}>Location denied</AppText>
+                    <AppText style={styles.locationSubtext}>Enable in settings</AppText>
+                  </>
+                ) : locationError ? (
+                  <>
+                    <AppText style={styles.locationTitle}>Location unavailable</AppText>
+                    <AppText style={styles.locationSubtext}>Tap to retry</AppText>
+                  </>
+                ) : location ? (
+                  <>
+                    <AppText style={styles.locationTitle}>{formatLocationDisplay(location)}</AppText>
+                    <AppText style={styles.locationSubtext}>Detected just now</AppText>
+                  </>
+                ) : (
+                  <>
+                    <AppText style={styles.locationTitle}>Tap to detect</AppText>
+                    <AppText style={styles.locationSubtext}>Location required</AppText>
+                  </>
+                )}
               </View>
-              <Pressable
-                style={styles.changeButton}
-                onPress={() => setLocationMode('manual')}
-                accessibilityRole="button"
-              >
-                <AppText style={styles.changeButtonText}>Change</AppText>
-              </Pressable>
+              {location ? (
+                <Pressable
+                  style={styles.changeButton}
+                  onPress={() => setLocationMode('manual')}
+                  accessibilityRole="button"
+                >
+                  <AppText style={styles.changeButtonText}>Change</AppText>
+                </Pressable>
+              ) : !isLoadingLocation ? (
+                <Pressable
+                  style={styles.changeButton}
+                  onPress={() => void requestLocation()}
+                  accessibilityRole="button"
+                >
+                  <AppText style={styles.changeButtonText}>Detect</AppText>
+                </Pressable>
+              ) : null}
             </View>
           )}
 
@@ -381,17 +435,26 @@ export default function FindDonorsScreen() {
             <AppText style={styles.resetButtonText}>Reset</AppText>
           </Pressable>
           <Pressable
-            style={styles.searchButton}
+            style={[styles.searchButton, (!location && locationMode === 'current') && styles.searchButtonDisabled]}
             onPress={handleSearch}
+            disabled={isLoadingLocation}
             accessibilityRole="button"
           >
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
-              <Circle cx="11" cy="11" r="7" />
-              <Path d="m20 20-3.5-3.5" />
-            </Svg>
-            <AppText style={styles.searchButtonText}>
-              Find {formatBloodGroup(selectedBloodGroup)} donors
-            </AppText>
+            {isLoadingLocation ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <>
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
+                  <Circle cx="11" cy="11" r="7" />
+                  <Path d="m20 20-3.5-3.5" />
+                </Svg>
+                <AppText style={styles.searchButtonText}>
+                  {!location && locationMode === 'current'
+                    ? 'Get location first'
+                    : `Find ${formatBloodGroup(selectedBloodGroup)} donors`}
+                </AppText>
+              </>
+            )}
           </Pressable>
         </View>
 
@@ -842,6 +905,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+  },
+  searchButtonDisabled: {
+    opacity: 0.6,
   },
   searchButtonText: {
     fontSize: 16,

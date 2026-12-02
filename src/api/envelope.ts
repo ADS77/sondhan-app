@@ -32,10 +32,12 @@ export function unwrapEnvelope<T>(body: unknown): T {
 export function parsePayload<T>(payload: unknown, schema: ZodType<T>): T {
   const result = schema.safeParse(payload);
   if (!result.success) {
-    console.error('Schema validation failed:', {
-      payload: JSON.stringify(payload, null, 2),
-      errors: result.error.issues,
-    });
+    if (__DEV__) {
+      console.error('Schema validation failed:', {
+        payload: JSON.stringify(payload, null, 2),
+        errors: result.error.issues,
+      });
+    }
     throw new ApiError('The server returned an unexpected response.', {
       kind: 'parse',
       cause: result.error,

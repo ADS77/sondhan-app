@@ -25,21 +25,9 @@ type VerifyOtpInput = {
 export const authApi = {
   async login(identifier: string, password: string): Promise<TokenPair> {
     const response = await publicClient.post('/api/auth/login', { identifier, password });
-    console.log('Raw login response:', JSON.stringify(response.data, null, 2));
-
     const unwrapped = unwrapEnvelope(response.data);
-    console.log('Unwrapped data:', JSON.stringify(unwrapped, null, 2));
-
     const payload = parsePayload(unwrapped, tokenResponseSchema);
-    console.log('Parsed payload:', JSON.stringify(payload, null, 2));
-
-    const tokenPair = toTokenPair(payload);
-    console.log('Token pair created:', {
-      hasAccessToken: !!tokenPair.accessToken,
-      hasRefreshToken: !!tokenPair.refreshToken,
-    });
-
-    return tokenPair;
+    return toTokenPair(payload);
   },
 
   async register(input: RegisterRequest): Promise<OtpSentResponse> {
