@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   donationsApi,
   type Donation,
+  type DonationStatus,
   type DonorStats,
   type MarkCompleteRequest,
   type ApprovalRequest,
@@ -106,6 +107,7 @@ export function useDisputeDonation() {
 // Re-export types
 export type {
   Donation,
+  DonationStatus,
   DonorStats,
   MarkCompleteRequest,
   ApprovalRequest,

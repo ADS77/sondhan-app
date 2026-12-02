@@ -1,17 +1,16 @@
 import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AppText,
   Avatar,
-  BloodGroupBadge,
   EmptyState,
   ErrorState,
   LoadingState,
   ScreenContainer,
 } from '@/components/ui';
-import { useConversations } from '@/features/chat/use-chat';
-import type { Conversation } from '@/api/schemas';
+import { useConversations, type ChatSummary } from '@/features/chat/use-chat';
 import { colors, radii, spacing } from '@/theme';
 
 /**
@@ -27,16 +26,16 @@ import { colors, radii, spacing } from '@/theme';
  * Route: /(activity)/chat/
  */
 export default function ChatListScreen() {
+  const insets = useSafeAreaInsets();
   const {
-    data,
+    data: conversations = [],
     isLoading,
     error,
     refetch,
     isRefetching,
   } = useConversations(true);
 
-  const conversations = data?.conversations ?? [];
-  const totalUnreadCount = data?.totalUnreadCount ?? 0;
+  const totalUnreadCount = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
   if (isLoading && !isRefetching) {
     return (
@@ -62,7 +61,7 @@ export default function ChatListScreen() {
     <ScreenContainer>
       <View style={styles.container}>
         {/* Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
           <Pressable
             onPress={() => router.back()}
             style={styles.backButton}
@@ -94,11 +93,14 @@ export default function ChatListScreen() {
         ) : (
           <FlatList
             data={conversations}
-            keyExtractor={(item) => item.id}
+            keyExtractor={(item) => item.chatId}
             renderItem={({ item }) => (
               <ConversationItem
                 conversation={item}
-                onPress={() => router.push(`/(activity)/chat/${item.id}` as any)}
+                onPress={() => router.push({
+                  pathname: `/(activity)/chat/${item.chatId}`,
+                  params: { counterpartName: item.counterpartName },
+                } as any)}
               />
             )}
             contentContainerStyle={styles.list}
@@ -117,10 +119,12 @@ function ConversationItem({
   conversation,
   onPress,
 }: {
-  conversation: Conversation;
+  conversation: ChatSummary;
   onPress: () => void;
 }) {
-  const timeAgo = formatTimeAgo(conversation.lastMessage.timestamp);
+  const timeAgo = conversation.lastMessageAtEpochMs
+    ? formatTimeAgo(conversation.lastMessageAtEpochMs)
+    : '';
   const isUnread = conversation.unreadCount > 0;
 
   return (
@@ -132,12 +136,10 @@ function ConversationItem({
       ]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Chat with ${conversation.participantName}${isUnread ? `, ${conversation.unreadCount} unread messages` : ''}`}
+      accessibilityLabel={`Chat with ${conversation.counterpartName}${isUnread ? `, ${conversation.unreadCount} unread messages` : ''}`}
     >
       <Avatar
-        name={conversation.participantName}
-        imageUrl={conversation.participantImageUrl ?? undefined}
-        verified={conversation.participantIsVerified}
+        name={conversation.counterpartName}
         size="default"
       />
 
@@ -145,11 +147,8 @@ function ConversationItem({
         <View style={styles.conversationHeader}>
           <View style={styles.nameRow}>
             <AppText variant="body" style={styles.participantName} numberOfLines={1}>
-              {conversation.participantName}
+              {conversation.counterpartName}
             </AppText>
-            {conversation.participantBloodGroup && (
-              <BloodGroupBadge bloodGroup={conversation.participantBloodGroup} size="sm" />
-            )}
           </View>
           <AppText variant="caption" color="textSecondary">
             {timeAgo}
@@ -163,7 +162,7 @@ function ConversationItem({
             numberOfLines={1}
             style={[styles.lastMessage, isUnread && styles.lastMessageUnread]}
           >
-            {conversation.lastMessage.text}
+            {conversation.lastMessagePreview || 'No messages yet'}
           </AppText>
           {isUnread && (
             <View style={styles.unreadCountBadge}>
@@ -179,10 +178,9 @@ function ConversationItem({
 }
 
 /** Format timestamp to relative time */
-function formatTimeAgo(isoString: string): string {
-  const now = new Date();
-  const date = new Date(isoString);
-  const diffMs = now.getTime() - date.getTime();
+function formatTimeAgo(epochMs: number): string {
+  const now = Date.now();
+  const diffMs = now - epochMs;
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
   const diffDays = Math.floor(diffMs / 86400000);
@@ -192,7 +190,7 @@ function formatTimeAgo(isoString: string): string {
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays < 7) return `${diffDays}d`;
 
-  return date.toLocaleDateString('en-GB', {
+  return new Date(epochMs).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
   });

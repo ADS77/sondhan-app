@@ -1,216 +1,557 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
-
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import {
-  AppText,
-  Avatar,
-  BloodGroupBadge,
-  ChatBubble,
-  ErrorState,
-  LoadingState,
-  MessageInput,
-  ScreenContainer,
-} from '@/components/ui';
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
+
+import { AppText, ErrorState, LoadingState, ScreenContainer } from '@/components/ui';
 import {
   useChatMessages,
-  useConversation,
-  useMarkMessagesAsRead,
   useSendMessage,
+  useMarkAsRead,
+  type ChatMessage,
 } from '@/features/chat/use-chat';
 import { useSessionStore } from '@/stores/session-store';
-import { colors, spacing } from '@/theme';
+import { colors } from '@/theme';
 
 /**
- * Chat Screen
+ * 21 Chat Screen
+ * Design reference: Chat.dc.html
  *
- * Individual conversation view with:
- * - Participant header with avatar and blood group
- * - Message list with chat bubbles
- * - Message input for sending new messages
- * - Auto-polling every 5s for new messages
- * - Optimistic updates when sending
- * - Auto-scroll to bottom on new messages
- *
- * Route: /(activity)/chat/[id]
+ * Private chat interface between donor and requester.
  */
-export default function ChatScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const profile = useSessionStore((state) => state.profile);
-  const currentUserId = profile?.id ?? 'user-001';
 
+const QUICK_REPLIES = [
+  'Are you available to donate today?',
+  'Here is the hospital location.',
+  'I have arrived at the hospital.',
+  'Thank you for helping.',
+];
+
+/** Get initials from name */
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+}
+
+/** Format epoch-ms to time string */
+function formatTime(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+export default function ChatScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { id: chatId, counterpartName } = useLocalSearchParams<{ id: string; counterpartName?: string }>();
+  const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList>(null);
 
-  const { data: conversation, isLoading: isLoadingConversation } = useConversation(id ?? '');
+  const profile = useSessionStore((s) => s.profile);
+  const userId = profile?.id;
+
   const {
     data: messages = [],
-    isLoading: isLoadingMessages,
+    isLoading,
     error,
     refetch,
-  } = useChatMessages(id ?? '', true);
+  } = useChatMessages(chatId || '');
+  const sendMutation = useSendMessage();
+  const markAsReadMutation = useMarkAsRead();
 
-  const { mutate: sendMessage, isPending: isSending } = useSendMessage();
-  const { mutate: markAsRead } = useMarkMessagesAsRead();
-
-  // Mark messages as read when opening conversation
+  // Mark messages as read when entering screen
   useEffect(() => {
-    if (id && conversation?.unreadCount && conversation.unreadCount > 0) {
-      markAsRead(id);
+    if (chatId) {
+      markAsReadMutation.mutate(chatId);
     }
-  }, [id, conversation?.unreadCount, markAsRead]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId]);
 
-  // Auto-scroll to bottom when new messages arrive
-  useEffect(() => {
-    if (messages.length > 0) {
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-    }
-  }, [messages.length]);
-
-  const handleSendMessage = (text: string) => {
-    if (!id || isSending) return;
-
-    sendMessage({
-      chat_id: id,
-      text,
-    });
+  const handleQuickReply = (text: string) => {
+    if (!chatId) return;
+    sendMutation.mutate({ chatId, body: text });
   };
 
-  if (isLoadingConversation || isLoadingMessages) {
+  const handleSend = () => {
+    if (inputText.trim() && chatId) {
+      sendMutation.mutate({ chatId, body: inputText.trim() });
+      setInputText('');
+    }
+  };
+
+  const participantName = counterpartName || 'Chat';
+  const initials = getInitials(participantName);
+
+  if (isLoading) {
     return (
       <ScreenContainer>
-        <LoadingState message="Loading conversation..." />
+        <LoadingState message="Loading messages..." />
       </ScreenContainer>
     );
   }
 
-  if (error || !conversation) {
+  if (error) {
     return (
       <ScreenContainer>
         <ErrorState
-          title="Conversation not found"
-          description="Could not load this conversation. Please try again."
+          title="Failed to load messages"
+          description="Could not load the conversation. Please try again."
           onRetry={() => void refetch()}
         />
       </ScreenContainer>
     );
   }
 
-  return (
-    <KeyboardAvoidingView
-      style={styles.keyboardView}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-    >
-      <ScreenContainer>
-        <View style={styles.container}>
-          {/* Header with participant info */}
-          <View style={styles.header}>
-            <Pressable
-              onPress={() => router.back()}
-              style={styles.backButton}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-            >
-              <AppText variant="body" color="textSecondary">
-                ← Back
-              </AppText>
-            </Pressable>
+  // Sort messages by timestamp (oldest first for display)
+  const sortedMessages = [...messages].sort(
+    (a, b) => a.createdAtEpochMs - b.createdAtEpochMs
+  );
 
-            <View style={styles.participantInfo}>
-              <Avatar
-                name={conversation.participantName}
-                imageUrl={conversation.participantImageUrl ?? undefined}
-                verified={conversation.participantIsVerified}
-                size="default"
-              />
-              <View style={styles.participantDetails}>
-                <AppText variant="h3">{conversation.participantName}</AppText>
-                {conversation.participantBloodGroup && (
-                  <BloodGroupBadge bloodGroup={conversation.participantBloodGroup} size="sm" />
-                )}
-              </View>
+  return (
+    <View style={styles.container}>
+      {/* Header section */}
+      <View style={styles.headerSection}>
+        {/* Top bar */}
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+          <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityRole="button">
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+              <Path d="m15 18-6-6 6-6" />
+            </Svg>
+          </Pressable>
+
+          {/* Avatar */}
+          <View style={styles.avatarContainer}>
+            <View style={styles.avatarSmall}>
+              <AppText style={styles.avatarSmallText}>{initials}</AppText>
             </View>
           </View>
 
-          {/* Messages List */}
-          {messages.length === 0 ? (
-            <View style={styles.emptyMessages}>
-              <AppText variant="body" color="textSecondary" style={styles.emptyText}>
-                No messages yet. Start the conversation!
+          {/* Name and status */}
+          <View style={styles.headerInfo}>
+            <AppText style={styles.headerName}>{participantName}</AppText>
+            <AppText style={styles.headerStatus}>{messages.length} messages</AppText>
+          </View>
+
+          {/* Menu button */}
+          <Pressable style={styles.menuButton} accessibilityRole="button" accessibilityLabel="Report or block">
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={2}>
+              <Circle cx="12" cy="5" r="1" />
+              <Circle cx="12" cy="12" r="1" />
+              <Circle cx="12" cy="19" r="1" />
+            </Svg>
+          </Pressable>
+        </View>
+
+      </View>
+
+      {/* Messages area */}
+      <FlatList
+        ref={flatListRef}
+        data={sortedMessages}
+        keyExtractor={(item) => item.id}
+        style={styles.messagesArea}
+        contentContainerStyle={styles.messagesContent}
+        onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
+        renderItem={({ item: message }) => {
+          const isOutgoing = message.senderId === userId;
+          return (
+            <View
+              style={[styles.bubble, isOutgoing ? styles.bubbleOut : styles.bubbleIn]}
+            >
+              <AppText
+                style={[
+                  styles.bubbleText,
+                  isOutgoing ? styles.bubbleTextOut : styles.bubbleTextIn,
+                ]}
+              >
+                {message.body}
+              </AppText>
+              <AppText style={[styles.messageTime, isOutgoing && styles.messageTimeOut]}>
+                {formatTime(message.createdAtEpochMs)}
               </AppText>
             </View>
-          ) : (
-            <FlatList
-              ref={flatListRef}
-              data={messages}
-              keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
-                <ChatBubble
-                  text={item.text}
-                  isSent={item.senderId === currentUserId}
-                  timestamp={item.timestamp}
-                  isRead={item.isRead}
-                />
-              )}
-              contentContainerStyle={styles.messagesList}
-              showsVerticalScrollIndicator={false}
-              onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
-            />
-          )}
+          );
+        }}
+        ListEmptyComponent={
+          <View style={styles.emptyMessages}>
+            <AppText style={styles.emptyMessagesText}>
+              No messages yet. Send a message to start the conversation.
+            </AppText>
+          </View>
+        }
+      />
 
-          {/* Message Input */}
-          <MessageInput onSend={handleSendMessage} disabled={isSending} />
+      {/* Input area */}
+      <View style={styles.inputArea}>
+        {/* Quick replies */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickRepliesScroll}>
+          <View style={styles.quickReplies}>
+            {QUICK_REPLIES.map((text, index) => (
+              <Pressable
+                key={index}
+                style={styles.quickReplyPill}
+                onPress={() => handleQuickReply(text)}
+                accessibilityRole="button"
+              >
+                <AppText style={styles.quickReplyText}>{text}</AppText>
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+
+        {/* Input row */}
+        <View style={styles.inputRow}>
+          <Pressable
+            style={styles.plusButton}
+            onPress={() => router.push('/(activity)/share-sheet' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Share location, contact or mark complete"
+          >
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+              <Path d="M12 5v14M5 12h14" />
+            </Svg>
+          </Pressable>
+          <TextInput
+            style={styles.input}
+            placeholder="Message…"
+            placeholderTextColor="#64748B"
+            value={inputText}
+            onChangeText={setInputText}
+          />
+          <Pressable
+            style={[styles.sendButton, sendMutation.isPending && styles.sendButtonDisabled]}
+            onPress={handleSend}
+            disabled={sendMutation.isPending || !inputText.trim()}
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+          >
+            {sendMutation.isPending ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
+                <Path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" />
+              </Svg>
+            )}
+          </Pressable>
         </View>
-      </ScreenContainer>
-    </KeyboardAvoidingView>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  keyboardView: {
-    flex: 1,
-  },
   container: {
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
+  headerSection: {
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    paddingHorizontal: spacing.base,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-    gap: spacing.sm,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 6,
+    gap: 8,
   },
   backButton: {
-    padding: spacing.xs,
-    marginLeft: -spacing.xs,
-  },
-  participantInfo: {
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
+    borderRadius: 999,
     alignItems: 'center',
-    gap: spacing.sm,
+    justifyContent: 'center',
   },
-  participantDetails: {
+  avatarContainer: {
+    position: 'relative',
+  },
+  avatarSmall: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarSmallText: {
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 13,
+    color: colors.surface,
+  },
+  onlineIndicatorSmall: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 10,
+    height: 10,
+    borderRadius: 999,
+    backgroundColor: '#2E9D65',
+    borderWidth: 2,
+    borderColor: '#fff',
+  },
+  headerInfo: {
     flex: 1,
+    gap: 2,
+  },
+  headerName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.navy,
+  },
+  headerStatus: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  menuButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  requestRefCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    gap: 10,
+  },
+  bloodGroupBadgeSmall: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
+    minWidth: 42,
+    alignItems: 'center',
+  },
+  bloodGroupBadgeSmallText: {
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 13,
+    color: colors.surface,
+  },
+  requestRefContent: {
+    flex: 1,
+    gap: 2,
+  },
+  requestRefTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.navy,
+  },
+  requestRefSubtitle: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  acceptedBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: '#E6F5ED',
+  },
+  acceptedBadgeText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#2E9D65',
+  },
+  messagesArea: {
+    flex: 1,
+  },
+  messagesContent: {
+    padding: 16,
+    gap: 8,
+    justifyContent: 'flex-end',
+    minHeight: '100%',
+  },
+  systemMessage: {
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    alignSelf: 'center',
+    maxWidth: '90%',
+  },
+  systemMessageText: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 16,
+  },
+  bubble: {
+    borderRadius: 16,
+    padding: 14,
+    maxWidth: '80%',
+  },
+  bubbleIn: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 4,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  bubbleOut: {
+    backgroundColor: colors.primary,
+    borderTopRightRadius: 4,
+    alignSelf: 'flex-end',
+  },
+  bubbleText: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  bubbleTextIn: {
+    color: colors.navy,
+  },
+  bubbleTextOut: {
+    color: colors.surface,
+  },
+  locationCard: {
+    alignSelf: 'flex-end',
+    width: 250,
+    padding: 10,
+    borderRadius: 16,
+    backgroundColor: '#172B4D',
+    gap: 8,
+  },
+  locationMap: {
+    height: 84,
+    borderRadius: 10,
+    backgroundColor: '#2A426B',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  locationMapGrid: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'transparent',
+    // Grid pattern using border styling
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  locationPin: {
+    position: 'absolute',
+    left: '50%',
+    top: 26,
+    marginLeft: -13,
+  },
+  locationTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  locationSubtitle: {
+    fontSize: 12,
+    color: '#CBD5E1',
+  },
+  deliveryStatus: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    alignSelf: 'flex-end',
+  },
+  inputArea: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 20,
+    gap: 10,
+  },
+  quickRepliesScroll: {
+    maxHeight: 50,
+  },
+  quickReplies: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  quickReplyPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  quickReplyText: {
+    fontSize: 13,
+    color: colors.navy,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  plusButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  input: {
+    flex: 1,
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    fontSize: 15,
+    color: colors.navy,
+  },
+  sendButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendButtonDisabled: {
+    opacity: 0.6,
+  },
+  messageTime: {
+    fontSize: 10,
+    color: colors.textSecondary,
+    marginTop: 4,
+    alignSelf: 'flex-end',
+  },
+  messageTimeOut: {
+    color: 'rgba(255,255,255,0.7)',
   },
   emptyMessages: {
     flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
-    padding: spacing.xxl,
+    justifyContent: 'center',
+    padding: 32,
   },
-  emptyText: {
+  emptyMessagesText: {
+    fontSize: 14,
+    color: colors.textSecondary,
     textAlign: 'center',
-  },
-  messagesList: {
-    paddingVertical: spacing.base,
-    flexGrow: 1,
   },
 });
