@@ -219,15 +219,15 @@ export default function LoginScreen() {
 
         {/* Footer */}
         <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-          <AppText style={styles.footerText}>
-            New to Sondhan?{' '}
+          <View style={styles.footerRow}>
+            <AppText style={styles.footerText}>New to Sondhan? </AppText>
             <Pressable
               onPress={() => router.push('/register' as any)}
               accessibilityRole="link"
             >
               <AppText style={styles.linkText}>Create an account</AppText>
             </Pressable>
-          </AppText>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -382,9 +382,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 24,
   },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   footerText: {
     fontSize: 13,
     color: colors.textSecondary,
-    textAlign: 'center',
   },
 });
