@@ -18,6 +18,8 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { AppText } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useRegister } from '@/features/auth/use-register';
+import { DEFAULT_COUNTRY, type SelectedCountry } from '@/features/auth/phone';
+import { PhoneNumberInput } from '@/features/auth/phone-number-input';
 import { useLocation } from '@/hooks/use-location';
 import { getDistrictNames, getCitiesByDistrict, GENDERS, type Gender } from '@/data/bangladesh-locations';
 import { BLOOD_GROUPS } from '@/types/domain';
@@ -34,7 +36,8 @@ const districts = getDistrictNames();
 
 export default function RegisterScreen() {
   const insets = useSafeAreaInsets();
-  const { form, onSubmit, submitting, submitError, clearSubmitError } = useRegister();
+  const [country, setCountry] = useState<SelectedCountry>(DEFAULT_COUNTRY);
+  const { form, onSubmit, submitting, submitError, clearSubmitError } = useRegister(country.code);
   const { location, requestLocation, isLoading: isLocationLoading } = useLocation(false);
 
   const [showPassword, setShowPassword] = useState(false);
@@ -220,23 +223,17 @@ export default function RegisterScreen() {
               <AppText style={styles.label}>
                 Phone number <AppText style={styles.required}>*</AppText>
               </AppText>
-              <View style={[styles.phoneInput, errors.phone && styles.inputError]}>
-                <AppText style={styles.phonePrefix}>+880</AppText>
-                <View style={styles.phoneSeparator} />
-                <TextInput
-                  style={styles.phoneInputText}
-                  placeholder="1712-345678"
-                  placeholderTextColor="#9CA3AF"
-                  value={value}
-                  onChangeText={(text) => {
-                    clearSubmitError();
-                    onChange(text);
-                  }}
-                  onBlur={onBlur}
-                  keyboardType="phone-pad"
-                  returnKeyType="next"
-                />
-              </View>
+              <PhoneNumberInput
+                value={value}
+                onChangeText={(text) => {
+                  clearSubmitError();
+                  onChange(text);
+                }}
+                onBlur={onBlur}
+                country={country}
+                onCountryChange={setCountry}
+                error={Boolean(errors.phone)}
+              />
               <AppText style={styles.helpText}>
                 We'll send a one-time code to verify this number.
               </AppText>
@@ -880,33 +877,6 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: '#D62839',
-  },
-  phoneInput: {
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  phonePrefix: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#172B4D',
-  },
-  phoneSeparator: {
-    width: 1,
-    height: 24,
-    backgroundColor: '#E5E7EB',
-  },
-  phoneInputText: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.textPrimary,
-    fontFamily: 'Inter_400Regular',
   },
   twoColumnGrid: {
     flexDirection: 'row',
