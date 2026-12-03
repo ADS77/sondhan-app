@@ -7,6 +7,7 @@ export const BLOOD_GROUPS = [
   'AB_NEGATIVE',
   'O_POSITIVE',
   'O_NEGATIVE',
+  'UNKNOWN',
 ] as const;
 
 export type BloodGroup = (typeof BLOOD_GROUPS)[number];
