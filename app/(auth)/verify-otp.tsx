@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Controller } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { OtpPurpose } from '@/api/auth-api';
 import {
@@ -27,6 +28,7 @@ function firstValue(value: string | string[] | undefined): string | undefined {
 }
 
 export default function VerifyOtpScreen() {
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<OtpParams>();
   const userId = firstValue(params.userId) ?? '';
   const rawPurpose = firstValue(params.purpose);
@@ -80,7 +82,7 @@ export default function VerifyOtpScreen() {
         </AppText>
       </Pressable>
 
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <AppText variant="h1">Enter your code</AppText>
         <AppText variant="body" color="textSecondary">
           We sent a {OTP_LENGTH}-digit code to the contact you registered with.

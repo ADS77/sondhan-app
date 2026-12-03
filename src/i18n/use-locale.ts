@@ -31,7 +31,8 @@ export function useLocale() {
     // Update state if locale changes externally
     const currentLocale = getLocale() as Locale;
     if (currentLocale !== locale) {
-      setLocaleState(currentLocale);
+      // Use queueMicrotask to defer state update
+      queueMicrotask(() => setLocaleState(currentLocale));
     }
   }, [locale]);
 
