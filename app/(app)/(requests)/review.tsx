@@ -61,7 +61,7 @@ export default function RequestReviewScreen() {
 
   const handleConfirm = async () => {
     try {
-      await createRequest.mutateAsync({
+      const result = await createRequest.mutateAsync({
         neededBloodGroup: bloodGroup,
         quantity: units,
         urgency,
@@ -75,7 +75,11 @@ export default function RequestReviewScreen() {
         message: message || undefined,
       });
       setShowModal(false);
-      router.push('/(requests)/success' as any);
+      // Navigate to success screen with created request data
+      router.push({
+        pathname: '/(requests)/success',
+        params: { requestId: result.id },
+      } as any);
     } catch (error) {
       setShowModal(false);
       // TODO: Show error toast

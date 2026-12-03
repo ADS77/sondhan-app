@@ -1,519 +1,379 @@
-import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
-import {
-  AppCard,
-  AppText,
-  Avatar,
-  BloodGroupBadge,
-  ScreenContainer,
-  StatCard,
-  StatusBadge,
-} from '@/components/ui';
-import { useSessionStore } from '@/stores/session-store';
-import { colors, radii, spacing } from '@/theme';
+import { AppText } from '@/components/ui';
+import { useDonorActivity, useRequesterActivity, type ActivityItem } from '@/features/activity/use-activity';
+import { colors } from '@/theme';
 
 /**
- * Activity/Dashboard Screen
+ * 19 Activity Screen
+ * Design reference: Activity.dc.html
  *
- * Shows user's impact statistics and recent activity:
- * - Availability status
- * - Impact metrics (donations, lives saved, requests)
- * - Pending actions
- * - Recent activity timeline
- * - Quick links to key sections
- *
- * Route: /(activity)/
+ * Main activity feed with role toggle (as donor/as requester) and filter pills.
  */
+
+type Role = 'donor' | 'requester';
+type FilterType = 'All' | 'Pending' | 'Accepted' | 'Verification' | 'Completed' | 'Closed';
+
 export default function ActivityScreen() {
-  const profile = useSessionStore((state) => state.profile);
-  const isAvailable = profile?.isAvailable ?? false;
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [role, setRole] = useState<Role>('donor');
+  const [filter, setFilter] = useState<FilterType>('All');
+
+  const donorQuery = useDonorActivity();
+  const requesterQuery = useRequesterActivity();
+
+  const isLoading = role === 'donor' ? donorQuery.isLoading : requesterQuery.isLoading;
+  const isRefetching = role === 'donor' ? donorQuery.isRefetching : requesterQuery.isRefetching;
+  const activities = role === 'donor' ? (donorQuery.data ?? []) : (requesterQuery.data ?? []);
+
+  const filters: FilterType[] = ['All', 'Pending', 'Accepted', 'Verification', 'Completed', 'Closed'];
+
+  const filteredActivities = useMemo(() => {
+    if (filter === 'All') return activities;
+    return activities.filter((a) => a.filterKey === filter);
+  }, [activities, filter]);
+
+  const getFilterCount = (f: FilterType) => {
+    if (f === 'All') return activities.length;
+    return activities.filter((a) => a.filterKey === f).length;
+  };
+
+  const getStatusStyle = (statusColor: string) => {
+    switch (statusColor) {
+      case 'success':
+        return { backgroundColor: '#E6F5ED', color: '#2E9D65' };
+      case 'warning':
+        return { backgroundColor: '#FEF3E6', color: '#D97706' };
+      case 'info':
+        return { backgroundColor: '#E8EBF0', color: colors.navy };
+      case 'neutral':
+        return { backgroundColor: '#F1F5F9', color: '#64748B' };
+      default:
+        return { backgroundColor: '#F1F5F9', color: '#64748B' };
+    }
+  };
+
+  const handleRefresh = () => {
+    if (role === 'donor') {
+      donorQuery.refetch();
+    } else {
+      requesterQuery.refetch();
+    }
+  };
 
   return (
-    <ScreenContainer scroll contentContainerStyle={styles.content}>
+    <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <AppText variant="h1">Dashboard</AppText>
-        <StatusBadge
-          label={isAvailable ? 'Available' : 'Not available'}
-          tone={isAvailable ? 'success' : 'neutral'}
-        />
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <AppText style={styles.headerTitle}>Activity</AppText>
+        <Pressable
+          style={styles.chatButton}
+          onPress={() => router.push('/(activity)/chat-list' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Chats"
+        >
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+            <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
+          </Svg>
+        </Pressable>
       </View>
 
-      {/* Impact Stats Grid */}
-      <View style={styles.statsSection}>
-        <AppText variant="h2" style={styles.sectionTitle}>
-          Your Impact
-        </AppText>
-        <View style={styles.statsGrid}>
-          <StatCard
-            value={String(profile?.totalDonations ?? 0)}
-            label="Total Donations"
-            icon={<AppText style={styles.statIcon}>🩸</AppText>}
-            trend="up"
-            trendValue="+2 this year"
-          />
-          <StatCard
-            value={String((profile?.totalDonations ?? 0) * 3)}
-            label="Lives Saved"
-            icon={<AppText style={styles.statIcon}>❤️</AppText>}
-            trend="up"
-            trendValue="Estimated"
-          />
-          <StatCard
-            value="12"
-            label="Requests Created"
-            icon={<AppText style={styles.statIcon}>📋</AppText>}
-            trend="neutral"
-          />
-          <StatCard
-            value="8"
-            label="People Helped"
-            icon={<AppText style={styles.statIcon}>🤝</AppText>}
-            trend="up"
-            trendValue="+3 this month"
-          />
-          <StatCard
-            value="45"
-            label="Days Since Last"
-            icon={<AppText style={styles.statIcon}>📅</AppText>}
-            trend="neutral"
-          />
-          <StatCard
-            value="156"
-            label="Community Rank"
-            icon={<AppText style={styles.statIcon}>🏆</AppText>}
-            trend="up"
-            trendValue="Top 5%"
-          />
-        </View>
-      </View>
-
-      {/* Pending Actions */}
-      <View style={styles.pendingSection}>
-        <View style={styles.sectionHeader}>
-          <AppText variant="h2">Pending Actions</AppText>
-          <View style={styles.badge}>
-            <AppText variant="bodySmall" style={styles.badgeText}>
-              3
+      {/* Role toggle */}
+      <View style={styles.segmentContainer}>
+        <View style={styles.segmentedControl}>
+          <Pressable
+            style={[styles.segment, role === 'donor' && styles.segmentActive]}
+            onPress={() => setRole('donor')}
+            accessibilityRole="button"
+          >
+            <AppText style={[styles.segmentText, role === 'donor' && styles.segmentTextActive]}>
+              As donor
             </AppText>
-          </View>
-        </View>
-        <AppCard style={styles.pendingCard}>
-          <PendingActionItem
-            icon="📬"
-            title="New blood request invitation"
-            subtitle="2 donors need your help nearby"
-            onPress={() => {
-              /* TODO: Navigate to incoming requests */
-            }}
-          />
-          <PendingActionItem
-            icon="✅"
-            title="Confirm donation completion"
-            subtitle="Request #SDN-24-01874 needs confirmation"
-            onPress={() => {
-              /* TODO: Navigate to confirm donation */
-            }}
-          />
-          <PendingActionItem
-            icon="💬"
-            title="Unread messages"
-            subtitle="3 unread messages in your chats"
-            onPress={() => {
-              /* TODO: Navigate to chat */
-            }}
-          />
-        </AppCard>
-      </View>
-
-      {/* Recent Activity Timeline */}
-      <View style={styles.activitySection}>
-        <AppText variant="h2" style={styles.sectionTitle}>
-          Recent Activity
-        </AppText>
-        <View style={styles.timeline}>
-          {MOCK_ACTIVITY.map((activity, index) => (
-            <ActivityTimelineItem key={index} activity={activity} isLast={index === MOCK_ACTIVITY.length - 1} />
-          ))}
+          </Pressable>
+          <Pressable
+            style={[styles.segment, role === 'requester' && styles.segmentActive]}
+            onPress={() => setRole('requester')}
+            accessibilityRole="button"
+          >
+            <AppText style={[styles.segmentText, role === 'requester' && styles.segmentTextActive]}>
+              As requester
+            </AppText>
+          </Pressable>
         </View>
       </View>
 
-      {/* Quick Links */}
-      <View style={styles.quickLinksSection}>
-        <AppText variant="h2" style={styles.sectionTitle}>
-          Quick Links
-        </AppText>
-        <View style={styles.quickLinksGrid}>
-          <QuickLinkTile
-            icon="📋"
-            label="My Requests"
-            count="12"
-            onPress={() => router.push('/(requests)')}
-          />
-          <QuickLinkTile
-            icon="🩸"
-            label="Donation History"
-            count={String(profile?.totalDonations ?? 0)}
-            onPress={() => {
-              /* TODO: Navigate to donation history */
-            }}
-          />
-          <QuickLinkTile
-            icon="💬"
-            label="Messages"
-            count="3"
-            onPress={() => {
-              /* TODO: Navigate to chat */
-            }}
-          />
-          <QuickLinkTile
-            icon="🔍"
-            label="Find Donors"
-            onPress={() => router.push('/(donors)')}
-          />
-        </View>
-      </View>
-    </ScreenContainer>
-  );
-}
+      {/* Filter pills */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filtersScrollView}
+        contentContainerStyle={styles.filters}
+      >
+        {filters.map((f) => (
+          <Pressable
+            key={f}
+            style={[styles.filterPill, filter === f && styles.filterPillActive]}
+            onPress={() => setFilter(f)}
+            accessibilityRole="button"
+          >
+            <AppText style={[styles.filterPillText, filter === f && styles.filterPillTextActive]}>
+              {f} <AppText style={styles.filterCount}>{getFilterCount(f)}</AppText>
+            </AppText>
+          </Pressable>
+        ))}
+      </ScrollView>
 
-/** Pending Action Item Component */
-function PendingActionItem({
-  icon,
-  title,
-  subtitle,
-  onPress,
-}: {
-  icon: string;
-  title: string;
-  subtitle: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.pendingItem, pressed && styles.pendingItemPressed]}
-      onPress={onPress}
-      accessibilityRole="button"
-    >
-      <AppText style={styles.pendingIcon}>{icon}</AppText>
-      <View style={styles.pendingContent}>
-        <AppText variant="body" style={styles.pendingTitle}>
-          {title}
-        </AppText>
-        <AppText variant="bodySmall" color="textSecondary">
-          {subtitle}
-        </AppText>
-      </View>
-      <AppText style={styles.chevron}>›</AppText>
-    </Pressable>
-  );
-}
-
-/** Activity Timeline Item Component */
-function ActivityTimelineItem({ activity, isLast }: { activity: Activity; isLast: boolean }) {
-  return (
-    <View style={styles.timelineItem}>
-      <View style={styles.timelineDot}>
-        <View style={[styles.dot, getDotColor(activity.type)]} />
-        {!isLast && <View style={styles.line} />}
-      </View>
-      <Pressable style={styles.activityCard}>
-        <View style={styles.activityHeader}>
-          <BloodGroupBadge bloodGroup={activity.bloodGroup} size="sm" />
-          <StatusBadge label={activity.status} tone={getStatusTone(activity.type)} />
+      {/* Activity list */}
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isRefetching} onRefresh={handleRefresh} colors={[colors.primary]} />
+        }
+      >
+        <View style={styles.body}>
+          {isLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={colors.primary} />
+            </View>
+          ) : filteredActivities.length > 0 ? (
+            filteredActivities.map((activity) => {
+              const statusStyle = getStatusStyle(activity.statusColor);
+              return (
+                <Pressable
+                  key={activity.id}
+                  style={styles.activityCard}
+                  onPress={() => router.push(activity.href as any)}
+                  accessibilityRole="button"
+                >
+                  <View style={styles.bloodGroupBadgeSmall}>
+                    <AppText style={styles.bloodGroupBadgeSmallText}>{activity.bloodGroup}</AppText>
+                  </View>
+                  <View style={styles.activityContent}>
+                    <AppText style={styles.activityTitle} numberOfLines={1}>{activity.title}</AppText>
+                    <AppText style={styles.activitySubtitle} numberOfLines={1}>{activity.subtitle}</AppText>
+                    <View style={[styles.statusBadge, { backgroundColor: statusStyle.backgroundColor }]}>
+                      <AppText style={[styles.statusBadgeText, { color: statusStyle.color }]}>
+                        {activity.status}
+                      </AppText>
+                    </View>
+                  </View>
+                  <AppText style={styles.timeText}>{activity.time}</AppText>
+                </Pressable>
+              );
+            })
+          ) : (
+            <View style={styles.emptyCard}>
+              <View style={styles.emptyIcon}>
+                <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth={1.8}>
+                  <Path d="M3 12h4l3-8 4 16 3-8h4" />
+                </Svg>
+              </View>
+              <AppText style={styles.emptyTitle}>Nothing here yet</AppText>
+              <AppText style={styles.emptySubtitle}>
+                {role === 'donor'
+                  ? 'Accept a blood request to see it here.'
+                  : 'Create a blood request to see it here.'}
+              </AppText>
+            </View>
+          )}
         </View>
-        <AppText variant="body" style={styles.activityTitle}>
-          {activity.title}
-        </AppText>
-        <AppText variant="bodySmall" color="textSecondary">
-          {activity.subtitle}
-        </AppText>
-        <AppText variant="bodySmall" color="textSecondary" style={styles.activityTime}>
-          {activity.time}
-        </AppText>
-      </Pressable>
+      </ScrollView>
     </View>
   );
 }
 
-/** Quick Link Tile Component */
-function QuickLinkTile({
-  icon,
-  label,
-  count,
-  onPress,
-}: {
-  icon: string;
-  label: string;
-  count?: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.quickLinkTile, pressed && styles.quickLinkTilePressed]}
-      onPress={onPress}
-      accessibilityRole="button"
-    >
-      <AppText style={styles.quickLinkIcon}>{icon}</AppText>
-      <AppText variant="bodySmall" style={styles.quickLinkLabel}>
-        {label}
-      </AppText>
-      {count && (
-        <View style={styles.countBadge}>
-          <AppText variant="bodySmall" style={styles.countText}>
-            {count}
-          </AppText>
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
-/** Get dot color based on activity type */
-function getDotColor(type: string) {
-  switch (type) {
-    case 'donation':
-      return { backgroundColor: colors.success };
-    case 'request':
-      return { backgroundColor: colors.primary };
-    case 'response':
-      return { backgroundColor: colors.navy };
-    default:
-      return { backgroundColor: colors.textSecondary };
-  }
-}
-
-/** Get status tone */
-function getStatusTone(type: string): 'success' | 'error' | 'info' | 'neutral' {
-  switch (type) {
-    case 'donation':
-      return 'success';
-    case 'request':
-      return 'error';
-    case 'response':
-      return 'info';
-    default:
-      return 'neutral';
-  }
-}
-
-/** Activity type */
-type Activity = {
-  type: 'donation' | 'request' | 'response';
-  bloodGroup: string;
-  status: string;
-  title: string;
-  subtitle: string;
-  time: string;
-};
-
-/** Mock activity data */
-const MOCK_ACTIVITY: Activity[] = [
-  {
-    type: 'donation',
-    bloodGroup: 'A_POSITIVE',
-    status: 'Completed',
-    title: 'Blood donation completed',
-    subtitle: 'Dhaka Medical College Hospital',
-    time: '2 hours ago',
-  },
-  {
-    type: 'request',
-    bloodGroup: 'O_NEGATIVE',
-    status: 'Active',
-    title: 'Blood request created',
-    subtitle: 'Square Hospital - 1 unit needed',
-    time: '5 hours ago',
-  },
-  {
-    type: 'response',
-    bloodGroup: 'B_POSITIVE',
-    status: 'Accepted',
-    title: 'Donation request accepted',
-    subtitle: 'Ahmed Hassan accepted your request',
-    time: 'Yesterday',
-  },
-  {
-    type: 'donation',
-    bloodGroup: 'A_POSITIVE',
-    status: 'Verified',
-    title: 'Donation verified',
-    subtitle: 'United Hospital - Request #SDN-24-01870',
-    time: '3 days ago',
-  },
-];
-
 const styles = StyleSheet.create({
-  content: {
-    gap: spacing.lg,
-    padding: spacing.base,
-    paddingBottom: spacing.xxl,
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    paddingLeft: 20,
+    paddingRight: 12,
+    paddingTop: 12,
+    paddingBottom: 10,
+    minHeight: 64,
+    backgroundColor: colors.surface,
   },
-  statsSection: {
-    gap: spacing.base,
+  headerTitle: {
+    fontSize: 22,
+    fontWeight: '600',
+    color: colors.navy,
   },
-  sectionTitle: {
-    marginBottom: spacing.xs,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  statIcon: {
-    fontSize: 20,
-  },
-  pendingSection: {
-    gap: spacing.base,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  badge: {
-    backgroundColor: colors.error,
-    borderRadius: radii.full,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 6,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  badgeText: {
-    color: colors.textInverse,
-    fontWeight: '700',
-    fontSize: 11,
-  },
-  pendingCard: {
-    padding: 0,
-  },
-  pendingItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.base,
-    padding: spacing.base,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  pendingItemPressed: {
+  chatButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 999,
     backgroundColor: colors.background,
-  },
-  pendingIcon: {
-    fontSize: 24,
-  },
-  pendingContent: {
-    flex: 1,
-    gap: spacing.xs / 2,
-  },
-  pendingTitle: {
-    fontWeight: '600',
-  },
-  chevron: {
-    fontSize: 24,
-    color: colors.textSecondary,
-  },
-  activitySection: {
-    gap: spacing.base,
-  },
-  timeline: {
-    gap: spacing.base,
-  },
-  timelineItem: {
-    flexDirection: 'row',
-    gap: spacing.base,
-  },
-  timelineDot: {
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginTop: spacing.xs,
-  },
-  line: {
-    flex: 1,
-    width: 2,
-    backgroundColor: colors.border,
-  },
-  activityCard: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.base,
-    gap: spacing.xs,
-  },
-  activityHeader: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.xs / 2,
-  },
-  activityTitle: {
-    fontWeight: '600',
-  },
-  activityTime: {
-    marginTop: spacing.xs / 2,
-  },
-  quickLinksSection: {
-    gap: spacing.base,
-  },
-  quickLinksGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  quickLinkTile: {
-    flex: 1,
-    minWidth: '47%',
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.base,
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: 100,
     justifyContent: 'center',
     position: 'relative',
   },
-  quickLinkTilePressed: {
-    opacity: 0.7,
+  segmentContainer: {
+    paddingHorizontal: 20,
+    paddingBottom: 4,
+    backgroundColor: colors.surface,
+  },
+  segmentedControl: {
+    flexDirection: 'row',
     backgroundColor: colors.background,
+    borderRadius: 10,
+    padding: 2,
   },
-  quickLinkIcon: {
-    fontSize: 32,
+  segment: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: 8,
   },
-  quickLinkLabel: {
-    textAlign: 'center',
+  segmentActive: {
+    backgroundColor: colors.surface,
+  },
+  segmentText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: colors.textSecondary,
+  },
+  segmentTextActive: {
     fontWeight: '600',
+    color: colors.navy,
   },
-  countBadge: {
-    position: 'absolute',
-    top: spacing.xs,
-    right: spacing.xs,
-    backgroundColor: colors.primary,
-    borderRadius: radii.full,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 6,
-    justifyContent: 'center',
+  filtersScrollView: {
+    maxHeight: 50,
+  },
+  filters: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  filterPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  filterPillActive: {
+    backgroundColor: colors.navy,
+    borderColor: colors.navy,
+  },
+  filterPillText: {
+    fontSize: 14,
+    color: colors.navy,
+  },
+  filterPillTextActive: {
+    color: colors.surface,
+  },
+  filterCount: {
+    opacity: 0.7,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  body: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 32,
+    gap: 10,
+  },
+  loadingContainer: {
+    padding: 48,
     alignItems: 'center',
   },
-  countText: {
-    color: colors.textInverse,
-    fontWeight: '700',
-    fontSize: 11,
+  activityCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 12,
+  },
+  bloodGroupBadgeSmall: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
+    minWidth: 42,
+    alignItems: 'center',
+  },
+  bloodGroupBadgeSmallText: {
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 13,
+    color: colors.surface,
+  },
+  activityContent: {
+    flex: 1,
+    gap: 4,
+  },
+  activityTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.navy,
+  },
+  activitySubtitle: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    alignSelf: 'flex-start',
+    marginTop: 4,
+  },
+  statusBadgeText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  timeText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  emptyCard: {
+    textAlign: 'center',
+    padding: 32,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    backgroundColor: colors.background,
+    borderWidth: 2,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.navy,
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
 });
-

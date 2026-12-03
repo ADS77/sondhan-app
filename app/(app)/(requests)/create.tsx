@@ -1,12 +1,14 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
-import { formatBloodGroup } from '@/features/profile/blood-group';
-import { BLOOD_GROUPS, type BloodGroup } from '@/types/domain';
+import { formatBloodGroup, BLOOD_GROUP_OPTIONS } from '@/features/profile/blood-group';
+import { useLocation } from '@/hooks/use-location';
+import { useSessionStore } from '@/stores/session-store';
+import type { BloodGroup } from '@/types/domain';
 import { colors } from '@/theme';
 
 /**
@@ -27,22 +29,40 @@ const URGENCIES: { value: UrgencyType; label: string; subtitle: string }[] = [
 export default function CreateRequestScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const profile = useSessionStore((state) => state.profile);
+  const { location, requestLocation, isLoading: isLocationLoading } = useLocation(false);
 
   // Form state
   const [urgency, setUrgency] = useState<UrgencyType>('CRITICAL');
   const [bloodGroup, setBloodGroup] = useState<BloodGroup>('O_NEGATIVE');
   const [units, setUnits] = useState(2);
   const [patientName, setPatientName] = useState('');
-  const [city, setCity] = useState('Dhaka');
-  const [district, setDistrict] = useState('Dhaka');
+  const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
   const [address, setAddress] = useState('');
   const [message, setMessage] = useState('');
   const [visibility, setVisibility] = useState<'all' | 'selected'>('all');
   const [showDraftSaved, setShowDraftSaved] = useState(false);
 
-  // TODO: Get actual location from device
-  const latitude = 23.7465;
-  const longitude = 90.3760;
+  // Location from device or profile
+  const latitude = location?.latitude ?? profile?.location?.latitude ?? 23.7465;
+  const longitude = location?.longitude ?? profile?.location?.longitude ?? 90.3760;
+
+  // Initialize location from profile
+  useEffect(() => {
+    if (profile?.location) {
+      setCity(profile.location.city ?? '');
+      setDistrict(profile.location.district ?? '');
+    }
+  }, [profile]);
+
+  // Update location when device location changes
+  useEffect(() => {
+    if (location) {
+      setCity(location.city ?? city);
+      setDistrict(location.district ?? district);
+    }
+  }, [location]);
 
   const handleSaveDraft = () => {
     setShowDraftSaved(true);
@@ -113,7 +133,7 @@ export default function CreateRequestScreen() {
                     styles.urgencyChip,
                     urgency === item.value && styles.urgencyChipSelected,
                     urgency === item.value &&
-                      item.value === 'emergency' &&
+                      item.value === 'CRITICAL' &&
                       styles.urgencyChipEmergency,
                   ]}
                   onPress={() => setUrgency(item.value as any)}
@@ -154,15 +174,15 @@ export default function CreateRequestScreen() {
                 Blood group <AppText style={styles.required}>*</AppText>
               </AppText>
               <View style={styles.bloodGroupGrid}>
-                {BLOOD_GROUPS.map((group) => (
+                {BLOOD_GROUP_OPTIONS.map((option) => (
                   <Pressable
-                    key={group}
-                    style={[styles.chip, bloodGroup === group && styles.chipSelected]}
-                    onPress={() => setBloodGroup(group)}
+                    key={option.value}
+                    style={[styles.chip, bloodGroup === option.value && styles.chipSelected]}
+                    onPress={() => setBloodGroup(option.value)}
                     accessibilityRole="button"
                   >
-                    <AppText style={[styles.chipText, bloodGroup === group && styles.chipTextSelected]}>
-                      {formatBloodGroup(group)}
+                    <AppText style={[styles.chipText, bloodGroup === option.value && styles.chipTextSelected]}>
+                      {option.label}
                     </AppText>
                   </Pressable>
                 ))}
@@ -283,12 +303,23 @@ export default function CreateRequestScreen() {
             </View>
 
             <View style={styles.twoColumnGrid}>
-              <Pressable style={styles.secondaryButton} accessibilityRole="button">
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                  <Circle cx="12" cy="12" r="7" />
-                  <Circle cx="12" cy="12" r="2.5" />
-                </Svg>
-                <AppText style={styles.secondaryButtonText}>Use current</AppText>
+              <Pressable
+                style={styles.secondaryButton}
+                onPress={requestLocation}
+                disabled={isLocationLoading}
+                accessibilityRole="button"
+              >
+                {isLocationLoading ? (
+                  <ActivityIndicator size="small" color={colors.navy} />
+                ) : (
+                  <>
+                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                      <Circle cx="12" cy="12" r="7" />
+                      <Circle cx="12" cy="12" r="2.5" />
+                    </Svg>
+                    <AppText style={styles.secondaryButtonText}>Use current</AppText>
+                  </>
+                )}
               </Pressable>
               <Pressable style={styles.secondaryButton} accessibilityRole="button">
                 <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
@@ -303,23 +334,23 @@ export default function CreateRequestScreen() {
                 <AppText style={styles.labelSmall}>
                   District <AppText style={styles.required}>*</AppText>
                 </AppText>
-                <Pressable style={styles.inputSmall} accessibilityRole="button">
-                  <AppText style={styles.inputSmallText}>Dhaka</AppText>
-                </Pressable>
+                <View style={styles.inputSmall}>
+                  <AppText style={styles.inputSmallText}>{district || 'Not set'}</AppText>
+                </View>
               </View>
               <View style={styles.field}>
                 <AppText style={styles.labelSmall}>
                   City <AppText style={styles.required}>*</AppText>
                 </AppText>
-                <Pressable style={styles.inputSmall} accessibilityRole="button">
-                  <AppText style={styles.inputSmallText}>Dhaka</AppText>
-                </Pressable>
+                <View style={styles.inputSmall}>
+                  <AppText style={styles.inputSmallText}>{city || 'Not set'}</AppText>
+                </View>
               </View>
               <View style={styles.field}>
                 <AppText style={styles.labelSmall}>Area</AppText>
-                <Pressable style={styles.inputSmall} accessibilityRole="button">
-                  <AppText style={styles.inputSmallText}>Panthapath</AppText>
-                </Pressable>
+                <View style={styles.inputSmall}>
+                  <AppText style={styles.inputSmallText}>—</AppText>
+                </View>
               </View>
             </View>
 
