@@ -1,15 +1,27 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Controller } from 'react-hook-form';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useRegister } from '@/features/auth/use-register';
+import { useLocation } from '@/hooks/use-location';
+import { getDistrictNames, getCitiesByDistrict, GENDERS, type Gender } from '@/data/bangladesh-locations';
 import { BLOOD_GROUPS } from '@/types/domain';
-import { colors, spacing } from '@/theme';
+import { colors } from '@/theme';
 
 /**
  * 04 Sign Up Screen
@@ -18,19 +30,94 @@ import { colors, spacing } from '@/theme';
  * User registration form with personal details, location, and preferences.
  */
 
+const districts = getDistrictNames();
+
 export default function RegisterScreen() {
   const insets = useSafeAreaInsets();
   const { form, onSubmit, submitting, submitError, clearSubmitError } = useRegister();
+  const { location, requestLocation, isLoading: isLocationLoading } = useLocation(false);
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [locationDetected, setLocationDetected] = useState(false);
   const [userType, setUserType] = useState<'donor' | 'requester'>('donor');
   const [termsAccepted, setTermsAccepted] = useState(false);
+
+  // Date of birth
+  const [dateOfBirth, setDateOfBirth] = useState<Date | null>(null);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  // Gender
+  const [gender, setGender] = useState<Gender | null>(null);
+  const [showGenderPicker, setShowGenderPicker] = useState(false);
+
+  // Location
+  const [district, setDistrict] = useState('');
+  const [city, setCity] = useState('');
+  const [showDistrictPicker, setShowDistrictPicker] = useState(false);
+  const [showCityPicker, setShowCityPicker] = useState(false);
+  const [address, setAddress] = useState('');
+  const [locationDetected, setLocationDetected] = useState(false);
+
+  const cities = district ? getCitiesByDistrict(district) : [];
 
   const {
     control,
     formState: { errors },
+    setValue,
   } = form;
+
+  // Update form when location is detected
+  useEffect(() => {
+    if (location) {
+      setLocationDetected(true);
+      if (location.district) {
+        setDistrict(location.district);
+      }
+      if (location.city) {
+        setCity(location.city);
+        setValue('city', location.city);
+      }
+      if (location.address) {
+        setAddress(location.address);
+      }
+    }
+  }, [location, setValue]);
+
+  // Reset city when district changes
+  useEffect(() => {
+    if (district && cities.length > 0 && !cities.includes(city)) {
+      setCity('');
+      setValue('city', '');
+    }
+  }, [district, cities, city, setValue]);
+
+  const handleDetectLocation = useCallback(async () => {
+    await requestLocation();
+  }, [requestLocation]);
+
+  const handleDateChange = (_event: any, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+    if (selectedDate) {
+      setDateOfBirth(selectedDate);
+    }
+  };
+
+  const formatDate = (date: Date | null): string => {
+    if (!date) return 'Select';
+    return date.toLocaleDateString('en-US', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+
+  const maxDate = new Date();
+  maxDate.setFullYear(maxDate.getFullYear() - 18); // Must be 18+
+
+  const minDate = new Date();
+  minDate.setFullYear(minDate.getFullYear() - 100);
 
   return (
     <View style={styles.container}>
@@ -59,7 +146,7 @@ export default function RegisterScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
         {/* Required fields notice */}
         <AppText style={styles.notice}>
           Fields marked <AppText style={styles.required}>*</AppText> are required. Your phone,
@@ -261,7 +348,7 @@ export default function RegisterScreen() {
                 Blood group <AppText style={styles.required}>*</AppText>
               </AppText>
               <View style={styles.bloodGroupGrid}>
-                {BLOOD_GROUPS.map((group) => {
+                {BLOOD_GROUPS.filter((g) => g !== 'UNKNOWN').map((group) => {
                   const isSelected = value === group;
                   return (
                     <Pressable
@@ -302,8 +389,14 @@ export default function RegisterScreen() {
             <AppText style={styles.label}>
               Date of birth <AppText style={styles.required}>*</AppText>
             </AppText>
-            <Pressable style={styles.selectInput} accessibilityRole="button">
-              <AppText style={styles.selectText}>14 Mar 1996</AppText>
+            <Pressable
+              style={[styles.selectInput, !dateOfBirth && styles.selectInputPlaceholder]}
+              onPress={() => setShowDatePicker(true)}
+              accessibilityRole="button"
+            >
+              <AppText style={[styles.selectText, !dateOfBirth && styles.placeholderText]}>
+                {formatDate(dateOfBirth)}
+              </AppText>
               <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
                 <Rect x="3" y="5" width="18" height="16" rx="2" />
                 <Path d="M3 10h18M8 3v4M16 3v4" />
@@ -315,8 +408,14 @@ export default function RegisterScreen() {
             <AppText style={styles.label}>
               Gender <AppText style={styles.optional}>(optional)</AppText>
             </AppText>
-            <Pressable style={styles.selectInput} accessibilityRole="button">
-              <AppText style={[styles.selectText, { color: '#64748B' }]}>Select</AppText>
+            <Pressable
+              style={styles.selectInput}
+              onPress={() => setShowGenderPicker(true)}
+              accessibilityRole="button"
+            >
+              <AppText style={[styles.selectText, !gender && styles.placeholderText]}>
+                {gender ? GENDERS.find((g) => g.value === gender)?.label : 'Select'}
+              </AppText>
               <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
                 <Path d="m6 9 6 6 6-6" />
               </Svg>
@@ -337,15 +436,22 @@ export default function RegisterScreen() {
         {!locationDetected ? (
           <Pressable
             style={styles.locationButton}
-            onPress={() => setLocationDetected(true)}
+            onPress={handleDetectLocation}
+            disabled={isLocationLoading}
             accessibilityRole="button"
           >
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#B01E2E" strokeWidth={1.8}>
-              <Circle cx="12" cy="12" r="7" />
-              <Circle cx="12" cy="12" r="2.5" />
-              <Path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-            </Svg>
-            <AppText style={styles.locationButtonText}>Use my current location</AppText>
+            {isLocationLoading ? (
+              <ActivityIndicator size="small" color="#B01E2E" />
+            ) : (
+              <>
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#B01E2E" strokeWidth={1.8}>
+                  <Circle cx="12" cy="12" r="7" />
+                  <Circle cx="12" cy="12" r="2.5" />
+                  <Path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </Svg>
+                <AppText style={styles.locationButtonText}>Use my current location</AppText>
+              </>
+            )}
           </Pressable>
         ) : (
           <View style={styles.locationCard}>
@@ -357,9 +463,11 @@ export default function RegisterScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <AppText style={styles.locationCardTitle}>Location detected</AppText>
-              <AppText style={styles.locationCardText}>Road 7, Dhanmondi, Dhaka 1205</AppText>
+              <AppText style={styles.locationCardText}>
+                {[city, district].filter(Boolean).join(', ') || 'Location found'}
+              </AppText>
               <AppText style={styles.locationCardHint}>
-                Accuracy ±40 m · Only your area is shown to others
+                Only your area is shown to others
               </AppText>
             </View>
             <Pressable
@@ -376,56 +484,40 @@ export default function RegisterScreen() {
         <View style={styles.twoColumnGrid}>
           <View style={[styles.fieldContainer, { flex: 1 }]}>
             <AppText style={styles.label}>
-              District <AppText style={styles.optional}>(optional)</AppText>
+              District <AppText style={styles.required}>*</AppText>
             </AppText>
-            <Pressable style={styles.selectInput} accessibilityRole="button">
-              <AppText style={styles.selectText}>Dhaka</AppText>
+            <Pressable
+              style={styles.selectInput}
+              onPress={() => setShowDistrictPicker(true)}
+              accessibilityRole="button"
+            >
+              <AppText style={[styles.selectText, !district && styles.placeholderText]}>
+                {district || 'Select'}
+              </AppText>
               <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
                 <Path d="m6 9 6 6 6-6" />
               </Svg>
             </Pressable>
           </View>
 
-          <Controller
-            control={control}
-            name="city"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <View style={[styles.fieldContainer, { flex: 1 }]}>
-                <AppText style={styles.label}>
-                  City <AppText style={styles.required}>*</AppText>
-                </AppText>
-                <TextInput
-                  style={[styles.input, errors.city && styles.inputError]}
-                  placeholder="Dhaka"
-                  placeholderTextColor="#9CA3AF"
-                  value={value}
-                  onChangeText={(text) => {
-                    clearSubmitError();
-                    onChange(text);
-                  }}
-                  onBlur={onBlur}
-                  autoCapitalize="words"
-                  returnKeyType="next"
-                />
-                {errors.city ? (
-                  <AppText style={styles.errorText}>{errors.city.message}</AppText>
-                ) : null}
-              </View>
-            )}
-          />
-        </View>
-
-        {/* Area */}
-        <View style={styles.fieldContainer}>
-          <AppText style={styles.label}>
-            Area <AppText style={styles.required}>*</AppText>
-          </AppText>
-          <Pressable style={styles.selectInput} accessibilityRole="button">
-            <AppText style={styles.selectText}>Dhanmondi</AppText>
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-              <Path d="m6 9 6 6 6-6" />
-            </Svg>
-          </Pressable>
+          <View style={[styles.fieldContainer, { flex: 1 }]}>
+            <AppText style={styles.label}>
+              City/Upazila <AppText style={styles.required}>*</AppText>
+            </AppText>
+            <Pressable
+              style={[styles.selectInput, !district && styles.selectInputDisabled]}
+              onPress={() => district && setShowCityPicker(true)}
+              disabled={!district}
+              accessibilityRole="button"
+            >
+              <AppText style={[styles.selectText, !city && styles.placeholderText]}>
+                {city || (district ? 'Select' : 'Select district first')}
+              </AppText>
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                <Path d="m6 9 6 6 6-6" />
+              </Svg>
+            </Pressable>
+          </View>
         </View>
 
         {/* Address (optional) */}
@@ -437,6 +529,8 @@ export default function RegisterScreen() {
             style={styles.input}
             placeholder="House, road"
             placeholderTextColor="#9CA3AF"
+            value={address}
+            onChangeText={setAddress}
             returnKeyType="next"
           />
         </View>
@@ -517,7 +611,11 @@ export default function RegisterScreen() {
         {/* Create account button */}
         <Pressable
           style={[styles.primaryButton, (!termsAccepted || submitting) && styles.buttonDisabled]}
-          onPress={onSubmit}
+          onPress={() => {
+            // Set city in form before submit
+            setValue('city', city);
+            onSubmit();
+          }}
           disabled={!termsAccepted || submitting}
           accessibilityRole="button"
           accessibilityLabel="Create account"
@@ -529,17 +627,165 @@ export default function RegisterScreen() {
 
         {/* Footer */}
         <View style={styles.footer}>
-          <AppText style={styles.footerText}>
-            Already registered?{' '}
+          <View style={styles.footerRow}>
+            <AppText style={styles.footerText}>Already registered? </AppText>
             <Pressable
               onPress={() => router.push('/login' as any)}
               accessibilityRole="link"
             >
               <AppText style={styles.linkInline}>Log in</AppText>
             </Pressable>
-          </AppText>
+          </View>
         </View>
       </ScrollView>
+
+      {/* Date Picker Modal */}
+      {showDatePicker && (
+        Platform.OS === 'ios' ? (
+          <Modal visible transparent animationType="slide">
+            <View style={styles.modalOverlay}>
+              <View style={styles.pickerModal}>
+                <View style={styles.pickerHeader}>
+                  <Pressable onPress={() => setShowDatePicker(false)}>
+                    <AppText style={styles.pickerCancel}>Cancel</AppText>
+                  </Pressable>
+                  <AppText style={styles.pickerTitle}>Date of Birth</AppText>
+                  <Pressable onPress={() => setShowDatePicker(false)}>
+                    <AppText style={styles.pickerDone}>Done</AppText>
+                  </Pressable>
+                </View>
+                <DateTimePicker
+                  value={dateOfBirth || maxDate}
+                  mode="date"
+                  display="spinner"
+                  maximumDate={maxDate}
+                  minimumDate={minDate}
+                  onChange={handleDateChange}
+                  style={styles.datePicker}
+                />
+              </View>
+            </View>
+          </Modal>
+        ) : (
+          <DateTimePicker
+            value={dateOfBirth || maxDate}
+            mode="date"
+            display="default"
+            maximumDate={maxDate}
+            minimumDate={minDate}
+            onChange={handleDateChange}
+          />
+        )
+      )}
+
+      {/* Gender Picker Modal */}
+      <Modal visible={showGenderPicker} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.pickerModal}>
+            <View style={styles.pickerHeader}>
+              <Pressable onPress={() => setShowGenderPicker(false)}>
+                <AppText style={styles.pickerCancel}>Cancel</AppText>
+              </Pressable>
+              <AppText style={styles.pickerTitle}>Select Gender</AppText>
+              <View style={{ width: 50 }} />
+            </View>
+            <View style={styles.pickerOptions}>
+              {GENDERS.map((g) => (
+                <Pressable
+                  key={g.value}
+                  style={[styles.pickerOption, gender === g.value && styles.pickerOptionSelected]}
+                  onPress={() => {
+                    setGender(g.value);
+                    setShowGenderPicker(false);
+                  }}
+                >
+                  <AppText style={[styles.pickerOptionText, gender === g.value && styles.pickerOptionTextSelected]}>
+                    {g.label}
+                  </AppText>
+                  {gender === g.value && (
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={2}>
+                      <Path d="M5 12l5 5L20 7" />
+                    </Svg>
+                  )}
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* District Picker Modal */}
+      <Modal visible={showDistrictPicker} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.pickerModal, styles.listPickerModal]}>
+            <View style={styles.pickerHeader}>
+              <Pressable onPress={() => setShowDistrictPicker(false)}>
+                <AppText style={styles.pickerCancel}>Cancel</AppText>
+              </Pressable>
+              <AppText style={styles.pickerTitle}>Select District</AppText>
+              <View style={{ width: 50 }} />
+            </View>
+            <ScrollView style={styles.pickerScrollView}>
+              {districts.map((d) => (
+                <Pressable
+                  key={d}
+                  style={[styles.pickerOption, district === d && styles.pickerOptionSelected]}
+                  onPress={() => {
+                    setDistrict(d);
+                    setShowDistrictPicker(false);
+                  }}
+                >
+                  <AppText style={[styles.pickerOptionText, district === d && styles.pickerOptionTextSelected]}>
+                    {d}
+                  </AppText>
+                  {district === d && (
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={2}>
+                      <Path d="M5 12l5 5L20 7" />
+                    </Svg>
+                  )}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* City Picker Modal */}
+      <Modal visible={showCityPicker} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.pickerModal, styles.listPickerModal]}>
+            <View style={styles.pickerHeader}>
+              <Pressable onPress={() => setShowCityPicker(false)}>
+                <AppText style={styles.pickerCancel}>Cancel</AppText>
+              </Pressable>
+              <AppText style={styles.pickerTitle}>Select City/Upazila</AppText>
+              <View style={{ width: 50 }} />
+            </View>
+            <ScrollView style={styles.pickerScrollView}>
+              {cities.map((c) => (
+                <Pressable
+                  key={c}
+                  style={[styles.pickerOption, city === c && styles.pickerOptionSelected]}
+                  onPress={() => {
+                    setCity(c);
+                    setValue('city', c);
+                    setShowCityPicker(false);
+                  }}
+                >
+                  <AppText style={[styles.pickerOptionText, city === c && styles.pickerOptionTextSelected]}>
+                    {c}
+                  </AppText>
+                  {city === c && (
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={2}>
+                      <Path d="M5 12l5 5L20 7" />
+                    </Svg>
+                  )}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -571,7 +817,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: colors.navy,
     textAlign: 'center',
-    marginLeft: -44, // Offset back button to center title
+    marginLeft: -44,
   },
   stepIndicator: {
     fontSize: 12,
@@ -705,9 +951,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  selectInputPlaceholder: {},
+  selectInputDisabled: {
+    backgroundColor: '#F8FAFC',
+  },
   selectText: {
     fontSize: 15,
     color: colors.textPrimary,
+  },
+  placeholderText: {
+    color: '#9CA3AF',
   },
   divider: {
     height: 1,
@@ -884,9 +1137,78 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: 'center',
   },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   footerText: {
     fontSize: 13,
     color: colors.textSecondary,
-    textAlign: 'center',
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  pickerModal: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingBottom: 34,
+  },
+  listPickerModal: {
+    maxHeight: '60%',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  pickerTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: colors.navy,
+  },
+  pickerCancel: {
+    fontSize: 16,
+    color: colors.textSecondary,
+  },
+  pickerDone: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#D62839',
+  },
+  datePicker: {
+    height: 200,
+  },
+  pickerOptions: {
+    padding: 8,
+  },
+  pickerScrollView: {
+    maxHeight: 400,
+  },
+  pickerOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+  },
+  pickerOptionSelected: {
+    backgroundColor: '#FFF7F8',
+  },
+  pickerOptionText: {
+    fontSize: 16,
+    color: colors.textPrimary,
+  },
+  pickerOptionTextSelected: {
+    fontWeight: '600',
+    color: '#D62839',
   },
 });
