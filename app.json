@@ -7,6 +7,11 @@
     "icon": "./assets/icon.png",
     "scheme": "sondhan",
     "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.sondhan.mobile"
