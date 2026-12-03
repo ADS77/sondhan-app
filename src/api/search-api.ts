@@ -13,7 +13,7 @@ import {
 export async function searchNearbyDonors(
   request: NearbyDonorSearchRequest,
 ): Promise<NearbyDonorSearchResponse> {
-  const response = await publicClient.post<unknown>('/search/donors/nearby', request);
+  const response = await publicClient.post<unknown>('/api/search/donors/nearby', request);
   const unwrapped = unwrapEnvelope(response.data);
   return parsePayload(unwrapped, donorSearchResponseSchema);
 }

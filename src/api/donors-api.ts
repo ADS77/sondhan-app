@@ -1,0 +1,137 @@
+import type { BloodGroup } from '@/types/domain';
+
+import { publicClient } from './public-client';
+import { parsePayload, unwrapEnvelope } from './envelope';
+import { z } from 'zod';
+
+/**
+ * Donor Search API
+ *
+ * Endpoints:
+ * - POST /api/search/donors/nearby - Public search for nearby donors
+ * - GET /api/donors/:id - Get donor detail
+ */
+
+/** Nearby donor search request */
+export type NearbyDonorSearchRequest = {
+  latitude: number;
+  longitude: number;
+  bloodGroup?: BloodGroup;
+  isVerified?: boolean;
+  isAvailable?: boolean;
+  initialRadiusKm?: number;
+  radiusStepKm?: number;
+  maxRadiusKm?: number;
+  maxExpansions?: number;
+  maxLocationAgeDays?: number;
+  length?: number;
+  searchAfter?: unknown[];
+};
+
+/** Donor search document from Elasticsearch */
+const donorSearchDocumentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  bloodGroup: z.enum([
+    'A_POSITIVE',
+    'A_NEGATIVE',
+    'B_POSITIVE',
+    'B_NEGATIVE',
+    'AB_POSITIVE',
+    'AB_NEGATIVE',
+    'O_POSITIVE',
+    'O_NEGATIVE',
+  ]),
+  roles: z.array(z.string()).optional(),
+  isVerified: z.boolean(),
+  isAvailable: z.boolean(),
+  lastDonationDate: z.string().nullish(),
+  location: z.object({
+    address: z.string().optional(),
+    city: z.string(),
+    district: z.string().optional(),
+    latitude: z.number(),
+    longitude: z.number(),
+    zipcode: z.string().optional(),
+  }),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+  geoUpdatedAt: z.number().optional(),
+});
+
+export type DonorSearchDocument = z.infer<typeof donorSearchDocumentSchema>;
+
+/** Nearby donor search response */
+const nearbyDonorSearchResponseSchema = z.object({
+  donors: z.array(donorSearchDocumentSchema),
+  totalHits: z.number(),
+  timeMs: z.number(),
+  latitude: z.number(),
+  longitude: z.number(),
+  searchRadiusKm: z.number(),
+  expansions: z.number(),
+  searchAfter: z.array(z.unknown()).nullish(),
+});
+
+export type NearbyDonorSearchResponse = z.infer<typeof nearbyDonorSearchResponseSchema>;
+
+/** Donor detail schema */
+const donorDetailSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  bloodGroup: z.enum([
+    'A_POSITIVE',
+    'A_NEGATIVE',
+    'B_POSITIVE',
+    'B_NEGATIVE',
+    'AB_POSITIVE',
+    'AB_NEGATIVE',
+    'O_POSITIVE',
+    'O_NEGATIVE',
+  ]),
+  isVerified: z.boolean(),
+  isAvailable: z.boolean(),
+  lastDonationDate: z.string().nullish(),
+  rating: z.number().nullish(),
+  ratingCount: z.number().nullish(),
+  totalDonations: z.number().nullish(),
+  city: z.string(),
+  district: z.string().optional(),
+  country: z.string().optional(),
+  imageUrl: z.string().nullish(),
+  memberSince: z.string().optional(),
+});
+
+export type DonorDetail = z.infer<typeof donorDetailSchema>;
+
+/**
+ * Search for nearby donors (PUBLIC endpoint - no auth required).
+ * Uses expansion walk algorithm to search incrementally larger radii.
+ *
+ * @param request - Search parameters
+ * @returns Nearby donors with search metadata
+ */
+export async function searchNearbyDonors(
+  request: NearbyDonorSearchRequest
+): Promise<NearbyDonorSearchResponse> {
+  const response = await publicClient.post('/api/search/donors/nearby', request);
+  return parsePayload(unwrapEnvelope(response.data), nearbyDonorSearchResponseSchema);
+}
+
+/**
+ * Get donor detail by ID (requires auth).
+ * Returns privacy-safe information (no email/phone, no exact coordinates).
+ *
+ * @param donorId - Donor user ID
+ * @returns Donor detail
+ */
+export async function getDonorDetail(donorId: string): Promise<DonorDetail> {
+  const { apiClient } = await import('./client');
+  const response = await apiClient.get(`/api/donors/${donorId}`);
+  return parsePayload(unwrapEnvelope(response.data), donorDetailSchema);
+}
+
+export const donorsApi = {
+  searchNearbyDonors,
+  getDonorDetail,
+};
