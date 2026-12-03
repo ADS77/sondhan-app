@@ -1,26 +1,32 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import type { CountryCode } from 'react-native-country-picker-modal';
 
 import { authApi } from '@/api/auth-api';
 import type { RegisterRequest } from '@/api/schemas';
 import type { BloodGroup } from '@/types/domain';
 
 import { registerErrorMessage } from './error-messages';
-import { normalizeIdentifier } from './identifier';
-import { registerSchema, type RegisterValues } from './schemas';
+import { DEFAULT_COUNTRY, toE164 } from './phone';
+import { createRegisterSchema, type RegisterValues } from './schemas';
 
 /**
  * Owns the registration form, submission state, and error mapping. The screen
  * only renders fields and feedback.
  */
-export function useRegister() {
+export function useRegister(countryCode: CountryCode = DEFAULT_COUNTRY.code) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const resolver = useMemo(
+    () => zodResolver(createRegisterSchema(countryCode)),
+    [countryCode],
+  );
+
   const form = useForm<RegisterValues>({
-    resolver: zodResolver(registerSchema),
+    resolver,
     defaultValues: {
       firstName: '',
       lastName: '',
@@ -41,11 +47,20 @@ export function useRegister() {
     setSubmitError(null);
 
     try {
+      const phone = toE164(values.phone, countryCode);
+      if (!phone) {
+        form.setError('phone', {
+          type: 'manual',
+          message: 'Enter a valid phone number for the selected country',
+        });
+        return;
+      }
+
       const request: RegisterRequest = {
         first_name: values.firstName.trim(),
         last_name: values.lastName.trim(),
         email: values.email.toLowerCase().trim(),
-        phone: normalizeIdentifier(values.phone),
+        phone,
         password: values.password,
         blood_group: values.bloodGroup as BloodGroup,
         geo_location: {
