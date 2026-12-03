@@ -254,7 +254,7 @@ export const notificationSchema = z.object({
   type: notificationTypeSchema,
   title: z.string().min(1),
   message: z.string().min(1),
-  data: z.record(z.unknown()).default({}),
+  data: z.record(z.string(), z.unknown()).default({}),
   isRead: z.boolean().default(false),
   createdAt: z.string(), // ISO date string
 });

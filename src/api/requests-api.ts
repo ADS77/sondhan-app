@@ -1,225 +1,202 @@
-import {
-  bloodRequestListResponseSchema,
-  bloodRequestSchema,
-  type BloodRequest,
-  type BloodRequestListResponse,
-  type CreateBloodRequestRequest,
-  type UpdateBloodRequestRequest,
-} from './schemas';
-import mockData from './mock-data/requests.json';
+import { z } from 'zod';
+
+import { apiClient } from './client';
+import { parsePayload, unwrapEnvelope } from './envelope';
+import type { BloodGroup } from '@/types/domain';
 
 /**
  * Blood Request API
  *
- * CRUD operations for blood donation requests.
- * Currently using mock data - will be replaced with real API calls.
+ * Endpoints:
+ * - GET /api/blood-request - List requests (scope: OPEN|MINE|ACCEPTED)
+ * - GET /api/blood-request/:id - Get request detail
+ * - POST /api/blood-request/create - Create request
+ * - POST /api/blood-request/:id/cancel - Cancel request (owner only)
+ * - POST /api/blood-request/:id/accept - Accept request (donor)
  */
 
-/** Simulated network delay */
-const MOCK_DELAY = 500;
+/** Blood request schema (matches backend BloodRequestViewDto) */
+const bloodRequestViewSchema = z.object({
+  id: z.string(),
+  status: z.enum([
+    'PENDING',
+    'ACCEPTED',
+    'PENDING_APPROVAL',
+    'FULFILLED',
+    'DISPUTED',
+    'EXPIRED',
+    'CANCELLED',
+  ]),
+  bloodGroup: z.enum([
+    'A_POSITIVE',
+    'A_NEGATIVE',
+    'B_POSITIVE',
+    'B_NEGATIVE',
+    'AB_POSITIVE',
+    'AB_NEGATIVE',
+    'O_POSITIVE',
+    'O_NEGATIVE',
+  ]),
+  requiredQuantity: z.number(),
+  urgency: z.enum(['ROUTINE', 'URGENT', 'CRITICAL']),
+  message: z.string().nullish(),
+  location: z.object({
+    latitude: z.number(),
+    longitude: z.number(),
+    address: z.string().optional(),
+    city: z.string(),
+    district: z.string().optional(),
+  }),
+  requester: z.object({
+    id: z.string(),
+    name: z.string(),
+    bloodGroup: z.string(),
+  }),
+  acceptedDonorId: z.string().nullish(),
+  requestTime: z.string(),
+  expiresAt: z.string(),
+  chatAvailable: z.boolean(),
+});
 
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+export type BloodRequestView = z.infer<typeof bloodRequestViewSchema>;
 
-/**
- * Get all blood requests (filtered by status if provided).
- *
- * @param status - Optional status filter
- * @returns List of blood requests
- */
-export async function getBloodRequests(
-  status?: string
-): Promise<BloodRequestListResponse> {
-  await delay(MOCK_DELAY);
+/** Page response schema */
+const pageResponseSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
+  z.object({
+    data: z.array(dataSchema),
+    page: z.number(),
+    size: z.number(),
+    totalElements: z.number(),
+    totalPages: z.number(),
+    hasNext: z.boolean(),
+  });
 
-  let filteredRequests = mockData.requests;
+export type PageResponse<T> = {
+  data: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+};
 
-  if (status && status !== 'all') {
-    filteredRequests = mockData.requests.filter((req) => req.status === status);
-  }
+/** List request query parameters */
+export type BloodRequestListParams = {
+  scope?: 'OPEN' | 'MINE' | 'ACCEPTED';
+  status?: string;
+  bloodGroup?: BloodGroup;
+  urgency?: 'ROUTINE' | 'URGENT' | 'CRITICAL';
+  page?: number;
+  size?: number;
+};
 
-  const response = {
-    requests: filteredRequests,
-    totalCount: filteredRequests.length,
+/** Create blood request payload */
+export type CreateBloodRequestDto = {
+  neededBloodGroup: BloodGroup;
+  quantity: number;
+  geoLocation: {
+    city: string;
+    latitude?: number;
+    longitude?: number;
+    address?: string;
+    district?: string;
   };
+  message?: string;
+  urgency: 'ROUTINE' | 'URGENT' | 'CRITICAL';
+};
 
-  return bloodRequestListResponseSchema.parse(response);
+/**
+ * List blood requests with filters.
+ *
+ * Scope semantics:
+ * - OPEN: Donor feed, exactly PENDING requests only
+ * - MINE: Requests created by caller, any status
+ * - ACCEPTED: Requests caller accepted as donor, any status
+ *
+ * @param params - Query parameters
+ * @returns Paginated blood requests
+ */
+export async function listBloodRequests(
+  params: BloodRequestListParams = {}
+): Promise<PageResponse<BloodRequestView>> {
+  const queryParams = new URLSearchParams();
+
+  if (params.scope) queryParams.append('scope', params.scope);
+  if (params.status) queryParams.append('status', params.status);
+  if (params.bloodGroup) queryParams.append('bloodGroup', params.bloodGroup);
+  if (params.urgency) queryParams.append('urgency', params.urgency);
+  if (params.page !== undefined) queryParams.append('page', params.page.toString());
+  if (params.size !== undefined) queryParams.append('size', params.size.toString());
+
+  const response = await apiClient.get(`/api/blood-request?${queryParams.toString()}`);
+  return parsePayload(
+    unwrapEnvelope(response.data),
+    pageResponseSchema(bloodRequestViewSchema)
+  );
 }
 
 /**
- * Get a single blood request by ID.
+ * Get blood request detail by ID.
+ *
+ * Access rules:
+ * - Non-participants can only read PENDING requests
+ * - Participants (requester/donor) can read any status
  *
  * @param id - Request ID
  * @returns Blood request details
  */
-export async function getBloodRequestById(id: string): Promise<BloodRequest> {
-  await delay(MOCK_DELAY);
-
-  const request = mockData.requests.find((req) => req.id === id);
-
-  if (!request) {
-    throw new Error(`Blood request with ID ${id} not found`);
-  }
-
-  return bloodRequestSchema.parse(request);
-}
-
-/**
- * Get blood requests for the current user.
- *
- * @param userId - User ID
- * @param status - Optional status filter
- * @returns List of user's blood requests
- */
-export async function getMyBloodRequests(
-  userId: string,
-  status?: string
-): Promise<BloodRequestListResponse> {
-  await delay(MOCK_DELAY);
-
-  let filteredRequests = mockData.requests.filter((req) => req.userId === userId);
-
-  if (status && status !== 'all') {
-    filteredRequests = filteredRequests.filter((req) => req.status === status);
-  }
-
-  const response = {
-    requests: filteredRequests,
-    totalCount: filteredRequests.length,
-  };
-
-  return bloodRequestListResponseSchema.parse(response);
-}
-
-/**
- * Get nearby active blood requests.
- *
- * @param latitude - User latitude
- * @param longitude - User longitude
- * @param radiusKm - Search radius in kilometers
- * @returns List of nearby active requests
- */
-export async function getNearbyBloodRequests(
-  latitude: number,
-  longitude: number,
-  radiusKm: number = 10
-): Promise<BloodRequestListResponse> {
-  await delay(MOCK_DELAY);
-
-  // Mock: Return all active requests (in reality, would filter by distance)
-  const activeRequests = mockData.requests.filter((req) => req.status === 'active');
-
-  const response = {
-    requests: activeRequests,
-    totalCount: activeRequests.length,
-  };
-
-  return bloodRequestListResponseSchema.parse(response);
+export async function getBloodRequestDetail(id: string): Promise<BloodRequestView> {
+  const response = await apiClient.get(`/api/blood-request/${id}`);
+  return parsePayload(unwrapEnvelope(response.data), bloodRequestViewSchema);
 }
 
 /**
  * Create a new blood request.
  *
+ * Max 3 in-flight requests per requester.
+ *
  * @param request - Create request payload
  * @returns Created blood request
  */
 export async function createBloodRequest(
-  request: CreateBloodRequestRequest
-): Promise<BloodRequest> {
-  await delay(MOCK_DELAY);
-
-  // Mock: Create a new request with generated ID
-  const newRequest: BloodRequest = {
-    id: `req-${Date.now()}`,
-    userId: 'current-user-id', // Would come from auth context
-    bloodGroup: request.blood_group,
-    units: request.units,
-    urgency: request.urgency,
-    status: 'active',
-    hospital: request.hospital,
-    location: {
-      address: request.location.address ?? null,
-      city: request.location.city,
-      district: request.location.district ?? null,
-      latitude: request.location.latitude ?? null,
-      longitude: request.location.longitude ?? null,
-    },
-    requiredBy: request.required_by ?? null,
-    message: request.message ?? null,
-    contactPreference: request.contact_preference ?? 'both',
-    isPublic: request.is_public ?? true,
-    responseCount: 0,
-    createdAt: new Date().toISOString(),
-    updatedAt: null,
-  };
-
-  return bloodRequestSchema.parse(newRequest);
+  request: CreateBloodRequestDto
+): Promise<BloodRequestView> {
+  const response = await apiClient.post('/api/blood-request/create', request);
+  return parsePayload(unwrapEnvelope(response.data), bloodRequestViewSchema);
 }
 
 /**
- * Update an existing blood request.
+ * Cancel a blood request.
  *
- * @param id - Request ID
- * @param updates - Update payload
- * @returns Updated blood request
- */
-export async function updateBloodRequest(
-  id: string,
-  updates: UpdateBloodRequestRequest
-): Promise<BloodRequest> {
-  await delay(MOCK_DELAY);
-
-  const existingRequest = mockData.requests.find((req) => req.id === id);
-
-  if (!existingRequest) {
-    throw new Error(`Blood request with ID ${id} not found`);
-  }
-
-  // Mock: Merge updates with existing request
-  const updatedRequest: BloodRequest = {
-    ...existingRequest,
-    ...updates,
-    updatedAt: new Date().toISOString(),
-  };
-
-  return bloodRequestSchema.parse(updatedRequest);
-}
-
-/**
- * Delete a blood request.
- *
- * @param id - Request ID
- */
-export async function deleteBloodRequest(id: string): Promise<void> {
-  await delay(MOCK_DELAY);
-
-  const index = mockData.requests.findIndex((req) => req.id === id);
-
-  if (index === -1) {
-    throw new Error(`Blood request with ID ${id} not found`);
-  }
-
-  // Mock: Would actually delete the request
-  // In real implementation, this would call the backend API
-}
-
-/**
- * Cancel a blood request (sets status to 'cancelled').
+ * Owner only. Sets status to CANCELLED.
  *
  * @param id - Request ID
  * @returns Updated blood request
  */
-export async function cancelBloodRequest(id: string): Promise<BloodRequest> {
-  return updateBloodRequest(id, { status: 'cancelled' });
+export async function cancelBloodRequest(id: string): Promise<BloodRequestView> {
+  const response = await apiClient.post(`/api/blood-request/${id}/cancel`);
+  return parsePayload(unwrapEnvelope(response.data), bloodRequestViewSchema);
 }
 
 /**
- * Mark a blood request as fulfilled.
+ * Accept a blood request as a donor.
+ *
+ * Requires ROLE_DONOR and verified account.
+ * Cannot self-accept.
+ * Changes status to ACCEPTED.
  *
  * @param id - Request ID
  * @returns Updated blood request
  */
-export async function fulfillBloodRequest(id: string): Promise<BloodRequest> {
-  return updateBloodRequest(id, { status: 'fulfilled' });
+export async function acceptBloodRequest(id: string): Promise<BloodRequestView> {
+  const response = await apiClient.post(`/api/blood-request/${id}/accept`);
+  return parsePayload(unwrapEnvelope(response.data), bloodRequestViewSchema);
 }
+
+export const requestsApi = {
+  listBloodRequests,
+  getBloodRequestDetail,
+  createBloodRequest,
+  cancelBloodRequest,
+  acceptBloodRequest,
+};
