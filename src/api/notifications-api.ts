@@ -1,123 +1,114 @@
-import {
-  type Notification,
-  notificationListResponseSchema,
-  type NotificationListResponse,
-  notificationSchema,
-} from './schemas';
+import { z } from 'zod';
 
-// Mock data
-import mockNotifications from './mock-data/notifications.json';
+import { apiClient } from './client';
+import { parsePayload, unwrapEnvelope } from './envelope';
 
 /**
- * Fetch all notifications for the current user
+ * Notifications API
  *
- * @param unreadOnly - If true, only return unread notifications
- * @returns List of notifications with counts
+ * Server endpoints (/api/notifications):
+ * - GET / - Fetch paginated notification feed (keyset pagination)
+ * - GET /unread-count - Get unread count for bell badge
+ * - POST /:id/read - Mark single notification as read
+ * - POST /read-all - Mark all notifications as read
  */
-export async function getNotifications(unreadOnly = false): Promise<NotificationListResponse> {
-  // Simulate network delay
-  await new Promise((resolve) => setTimeout(resolve, 500));
 
-  // Parse and validate mock data
-  const notifications = mockNotifications.map((item) => notificationSchema.parse(item));
+/** Notification types from server */
+export type NotificationType =
+  | 'OTP'
+  | 'DONOR_ALERT'
+  | 'DIGEST'
+  | 'GENERAL'
+  | 'CHAT_MESSAGE'
+  | 'CHAT_OPENED'
+  | 'REQUEST_ACCEPTED'
+  | 'LOCATION_RECONFIRMATION'
+  | 'DONATION_COMPLETED'
+  | 'DONATION_APPROVED'
+  | 'DONATION_DISPUTED'
+  | 'URGENT_REQUEST_ALERT'
+  | 'DOCUMENT_VERIFIED';
 
-  // Filter if unreadOnly
-  const filteredNotifications = unreadOnly
-    ? notifications.filter((n) => !n.isRead)
-    : notifications;
+/** Notification schema matching server NotificationDto */
+const notificationSchema = z.object({
+  id: z.string().uuid(),
+  type: z.string() as z.ZodType<NotificationType>,
+  referenceId: z.string().uuid().nullish(),
+  payload: z.record(z.string(), z.unknown()).default({}),
+  createdAtEpochMs: z.number(),
+  readAtEpochMs: z.number().nullish(),
+});
 
-  // Calculate counts
-  const totalCount = notifications.length;
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+export type Notification = z.infer<typeof notificationSchema>;
 
-  const response: NotificationListResponse = {
-    notifications: filteredNotifications,
-    totalCount,
-    unreadCount,
-  };
+/** Unread count response */
+const unreadCountSchema = z.object({
+  unreadCount: z.number(),
+});
 
-  return notificationListResponseSchema.parse(response);
+export type UnreadCount = z.infer<typeof unreadCountSchema>;
+
+/** Mark all read response */
+const markAllReadResponseSchema = z.object({
+  updatedCount: z.number(),
+});
+
+/**
+ * Fetch paginated notification feed.
+ *
+ * Uses keyset pagination with `before` cursor (epoch milliseconds).
+ *
+ * @param before - Cursor for pagination (epoch-ms of oldest item from previous page)
+ * @param size - Number of items to fetch (1-100, default 20)
+ * @returns List of notifications (newest first)
+ */
+export async function getNotifications(
+  before?: number,
+  size: number = 20
+): Promise<Notification[]> {
+  const params = new URLSearchParams();
+  if (before !== undefined) params.append('before', before.toString());
+  if (size !== undefined) params.append('size', Math.min(size, 100).toString());
+
+  const url = `/api/notifications${params.toString() ? `?${params.toString()}` : ''}`;
+  const response = await apiClient.get(url);
+  return parsePayload(unwrapEnvelope(response.data), z.array(notificationSchema));
 }
 
 /**
- * Fetch a single notification by ID
- *
- * @param id - Notification ID
- * @returns Notification details
- */
-export async function getNotificationById(id: string): Promise<Notification> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const notification = mockNotifications.find((n) => n.id === id);
-
-  if (!notification) {
-    throw new Error(`Notification with id ${id} not found`);
-  }
-
-  return notificationSchema.parse(notification);
-}
-
-/**
- * Mark a notification as read
- *
- * @param id - Notification ID
- * @returns Updated notification
- */
-export async function markNotificationAsRead(id: string): Promise<Notification> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const notification = mockNotifications.find((n) => n.id === id);
-
-  if (!notification) {
-    throw new Error(`Notification with id ${id} not found`);
-  }
-
-  // In mock, we just return it as read
-  const updated = { ...notification, isRead: true };
-
-  return notificationSchema.parse(updated);
-}
-
-/**
- * Mark all notifications as read
- *
- * @returns Success status
- */
-export async function markAllNotificationsAsRead(): Promise<{ success: boolean }> {
-  await new Promise((resolve) => setTimeout(resolve, 500));
-
-  // In mock, just return success
-  return { success: true };
-}
-
-/**
- * Delete a notification
- *
- * @param id - Notification ID
- * @returns Success status
- */
-export async function deleteNotification(id: string): Promise<{ success: boolean }> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const notification = mockNotifications.find((n) => n.id === id);
-
-  if (!notification) {
-    throw new Error(`Notification with id ${id} not found`);
-  }
-
-  // In mock, just return success
-  return { success: true };
-}
-
-/**
- * Get unread notification count
+ * Get unread notification count for bell badge.
  *
  * @returns Unread count
  */
-export async function getUnreadNotificationCount(): Promise<number> {
-  await new Promise((resolve) => setTimeout(resolve, 200));
-
-  const unreadCount = mockNotifications.filter((n) => !n.isRead).length;
-
-  return unreadCount;
+export async function getUnreadCount(): Promise<number> {
+  const response = await apiClient.get('/api/notifications/unread-count');
+  const data = parsePayload(unwrapEnvelope(response.data), unreadCountSchema);
+  return data.unreadCount;
 }
+
+/**
+ * Mark a single notification as read.
+ *
+ * @param id - Notification ID (UUID)
+ */
+export async function markAsRead(id: string): Promise<void> {
+  await apiClient.post(`/api/notifications/${id}/read`);
+}
+
+/**
+ * Mark all notifications as read.
+ *
+ * @returns Number of notifications marked as read
+ */
+export async function markAllAsRead(): Promise<number> {
+  const response = await apiClient.post('/api/notifications/read-all');
+  const data = parsePayload(unwrapEnvelope(response.data), markAllReadResponseSchema);
+  return data.updatedCount;
+}
+
+export const notificationsApi = {
+  getNotifications,
+  getUnreadCount,
+  markAsRead,
+  markAllAsRead,
+};

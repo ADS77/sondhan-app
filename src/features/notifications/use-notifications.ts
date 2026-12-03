@@ -1,63 +1,50 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
-  deleteNotification,
-  getNotificationById,
-  getNotifications,
-  getUnreadNotificationCount,
-  markAllNotificationsAsRead,
-  markNotificationAsRead,
+  notificationsApi,
+  type Notification,
+  type NotificationType,
 } from '@/api/notifications-api';
 
 /** Query keys for notifications */
 export const notificationKeys = {
   all: ['notifications'] as const,
   lists: () => [...notificationKeys.all, 'list'] as const,
-  list: (unreadOnly: boolean) => [...notificationKeys.lists(), unreadOnly] as const,
-  details: () => [...notificationKeys.all, 'detail'] as const,
-  detail: (id: string) => [...notificationKeys.details(), id] as const,
+  list: (before?: number) => [...notificationKeys.lists(), before] as const,
   unreadCount: () => [...notificationKeys.all, 'unreadCount'] as const,
 };
 
 /**
- * Hook to fetch all notifications with optional filtering
+ * Hook to fetch notification feed with keyset pagination.
  *
- * @param unreadOnly - If true, only fetch unread notifications
+ * @param before - Cursor for pagination (epoch-ms of oldest item from previous page)
+ * @param size - Number of items to fetch (default 20)
  * @param enablePolling - If true, poll for new notifications every 30s
  */
-export function useNotifications(unreadOnly = false, enablePolling = true) {
+export function useNotifications(
+  before?: number,
+  size: number = 20,
+  enablePolling = true
+) {
   return useQuery({
-    queryKey: notificationKeys.list(unreadOnly),
-    queryFn: () => getNotifications(unreadOnly),
-    // Poll every 30 seconds for new notifications
-    refetchInterval: enablePolling ? 30000 : false,
+    queryKey: notificationKeys.list(before),
+    queryFn: () => notificationsApi.getNotifications(before, size),
+    // Poll every 30 seconds for new notifications (only for first page)
+    refetchInterval: enablePolling && before === undefined ? 30000 : false,
     // Refetch when app comes to foreground
     refetchOnWindowFocus: true,
   });
 }
 
 /**
- * Hook to fetch a single notification by ID
+ * Hook to get unread notification count for bell badge.
  *
- * @param id - Notification ID
+ * Polls every 30 seconds to keep the badge updated.
  */
-export function useNotification(id: string) {
-  return useQuery({
-    queryKey: notificationKeys.detail(id),
-    queryFn: () => getNotificationById(id),
-    enabled: !!id,
-  });
-}
-
-/**
- * Hook to get unread notification count
- *
- * Polls every 30 seconds to keep the badge updated
- */
-export function useUnreadNotificationCount(enablePolling = true) {
+export function useUnreadCount(enablePolling = true) {
   return useQuery({
     queryKey: notificationKeys.unreadCount(),
-    queryFn: getUnreadNotificationCount,
+    queryFn: notificationsApi.getUnreadCount,
     // Poll every 30 seconds for unread count
     refetchInterval: enablePolling ? 30000 : false,
     refetchOnWindowFocus: true,
@@ -65,16 +52,15 @@ export function useUnreadNotificationCount(enablePolling = true) {
 }
 
 /**
- * Hook to mark a notification as read
+ * Hook to mark a single notification as read.
  */
-export function useMarkNotificationAsRead() {
+export function useMarkAsRead() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => markNotificationAsRead(id),
-    onSuccess: (data) => {
-      // Invalidate the specific notification and all lists
-      queryClient.invalidateQueries({ queryKey: notificationKeys.detail(data.id) });
+    mutationFn: (id: string) => notificationsApi.markAsRead(id),
+    onSuccess: () => {
+      // Invalidate all notification queries
       queryClient.invalidateQueries({ queryKey: notificationKeys.lists() });
       queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
     },
@@ -82,13 +68,13 @@ export function useMarkNotificationAsRead() {
 }
 
 /**
- * Hook to mark all notifications as read
+ * Hook to mark all notifications as read.
  */
-export function useMarkAllNotificationsAsRead() {
+export function useMarkAllAsRead() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: markAllNotificationsAsRead,
+    mutationFn: notificationsApi.markAllAsRead,
     onSuccess: () => {
       // Invalidate all notification queries
       queryClient.invalidateQueries({ queryKey: notificationKeys.all });
@@ -96,18 +82,5 @@ export function useMarkAllNotificationsAsRead() {
   });
 }
 
-/**
- * Hook to delete a notification
- */
-export function useDeleteNotification() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => deleteNotification(id),
-    onSuccess: () => {
-      // Invalidate all notification lists
-      queryClient.invalidateQueries({ queryKey: notificationKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
-    },
-  });
-}
+// Re-export types
+export type { Notification, NotificationType };

@@ -1,528 +1,903 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import {
-  AppCard,
-  AppText,
-  Avatar,
-  BloodGroupBadge,
-  FAB,
-  ScreenContainer,
-  StatCard,
-  StatusBadge,
-} from '@/components/ui';
-import { useUnreadNotificationCount } from '@/features/notifications/use-notifications';
+import { AppText } from '@/components/ui';
+import { formatBloodGroup } from '@/features/profile/blood-group';
+import { useUnreadCount } from '@/features/notifications/use-notifications';
 import { useSessionStore } from '@/stores/session-store';
-import { colors, radii, spacing } from '@/theme';
+import type { BloodGroup } from '@/types/domain';
+import { colors } from '@/theme';
 
+/**
+ * 07 Home Screen
+ * Design reference: Home.dc.html
+ *
+ * Main dashboard with availability, quick actions, donor search, and active requests.
+ */
 export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const profile = useSessionStore((state) => state.profile);
-  const [isAvailable, setIsAvailable] = useState(profile?.isAvailable ?? true);
+  const { data: unreadCount = 0 } = useUnreadCount(true);
 
-  // Fetch unread notification count with polling
-  const { data: unreadCount = 0 } = useUnreadNotificationCount(true);
-
-  const firstName = profile?.firstName ?? 'there';
-  const city = profile?.location?.city ?? 'Dhaka';
-  const fullName = profile ? `${profile.firstName} ${profile.lastName}`.trim() : '';
-
-  // Toggle availability (will be connected to API later)
-  const handleToggleAvailability = () => {
-    setIsAvailable((prev) => !prev);
-    // TODO: Call API to update availability
-  };
+  const firstName = profile?.firstName ?? 'Farhana';
+  const city = profile?.location?.city ?? 'Dhanmondi';
+  const district = profile?.location?.district ?? 'Dhaka';
+  const bloodGroup = profile?.bloodGroup ?? 'B_POSITIVE';
+  const fullName = profile ? `${profile.firstName} ${profile.lastName}`.trim() : 'FA';
+  const initials = fullName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
 
   return (
-    <>
-      <ScreenContainer scroll contentContainerStyle={styles.content}>
-        {/* Header: Greeting + Location + Notification */}
-        <View style={styles.header}>
-          <View style={styles.headerTop}>
-            <View style={styles.greetingSection}>
-              <AppText variant="h1">Hello, {firstName}!</AppText>
-              <AppText variant="body" color="textSecondary">
-                📍 {city}
-              </AppText>
-            </View>
-            <Pressable
-              style={styles.notificationButton}
-              onPress={() => router.push('/(activity)/notifications')}
-              accessibilityLabel={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
-              accessibilityRole="button"
+    <View style={styles.container}>
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <Svg width={34} height={34} viewBox="0 0 48 48" accessibilityLabel="Sondhan logo">
+          <Path
+            d="M24 3C24 3 8 20 8 30.5a16 16 0 0 0 32 0C40 20 24 3 24 3z"
+            fill="#D62839"
+          />
+          <Circle cx="22.5" cy="30" r="6.5" fill="none" stroke="#fff" strokeWidth="3.2" />
+          <Path
+            d="m27.3 34.8 4.2 4.2"
+            stroke="#fff"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+        </Svg>
+
+        <View style={styles.headerContent}>
+          <AppText style={styles.greeting}>Hello, {firstName}</AppText>
+          <View style={styles.locationRow}>
+            <Svg
+              width={13}
+              height={13}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#64748B"
+              strokeWidth={1.8}
             >
-              <AppText style={styles.notificationIcon}>🔔</AppText>
-              {/* Badge for unread count */}
-              {unreadCount > 0 && (
-                <View style={styles.notificationBadge}>
-                  <AppText style={styles.notificationBadgeText}>
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </AppText>
-                </View>
-              )}
-            </Pressable>
+              <Path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
+              <Circle cx="12" cy="10" r="2.5" />
+            </Svg>
+            <AppText style={styles.locationText}>
+              {city}, {district}
+            </AppText>
           </View>
         </View>
 
-        {/* Availability Status Card */}
-        <AppCard style={styles.availabilityCard}>
-          <View style={styles.availabilityRow}>
-            <View style={styles.availabilityInfo}>
-              <View style={styles.availabilityHeader}>
-                <StatusBadge
-                  label={isAvailable ? 'Available' : 'Not available'}
-                  tone={isAvailable ? 'success' : 'neutral'}
-                />
-                <BloodGroupBadge bloodGroup={profile?.bloodGroup} size="sm" />
-              </View>
-              <AppText variant="bodySmall" color="textSecondary" style={styles.availabilityText}>
-                {isAvailable
-                  ? 'You are visible to people looking for donors'
-                  : 'You are hidden from donor search'}
-              </AppText>
-            </View>
-            <Pressable
-              onPress={handleToggleAvailability}
-              style={styles.switchContainer}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: isAvailable }}
-            >
-              <View style={[styles.switchTrack, isAvailable && styles.switchTrackActive]}>
-                <View style={[styles.switchThumb, isAvailable && styles.switchThumbActive]} />
-              </View>
-            </Pressable>
-          </View>
-        </AppCard>
-
-        {/* CTA Section: Need Blood Urgently */}
         <Pressable
-          style={styles.urgentCTA}
-          onPress={() => {
-            /* TODO: Navigate to create request */
-          }}
+          style={styles.notificationButton}
+          onPress={() => router.push('/(activity)/notifications' as any)}
           accessibilityRole="button"
-          accessibilityLabel="Create urgent blood request"
+          accessibilityLabel={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
         >
-          <View style={styles.urgentCTAContent}>
-            <AppText variant="h2" color="surface">
-              Need blood urgently?
-            </AppText>
-            <AppText variant="body" color="surface" style={styles.urgentCTASubtext}>
-              Create a request and find donors nearby
-            </AppText>
-          </View>
-          <AppText style={styles.urgentCTAIcon}>→</AppText>
+          <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+            <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />
+          </Svg>
+          {unreadCount > 0 && (
+            <View style={styles.notificationDot}>
+              <AppText style={styles.notificationDotText}>{unreadCount}</AppText>
+            </View>
+          )}
         </Pressable>
 
-        {/* Quick Actions Grid */}
-        <View style={styles.quickActions}>
-          <AppText variant="h2" style={styles.sectionTitle}>
-            Quick actions
+        <Pressable
+          onPress={() => router.push('/(profile)' as any)}
+          style={styles.avatar}
+          accessibilityRole="button"
+          accessibilityLabel="Your profile"
+        >
+          <AppText style={styles.avatarText}>{initials}</AppText>
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content}>
+        {/* Availability Status Card */}
+        <Pressable
+          style={styles.availabilityCard}
+          onPress={() => {
+            /* TODO: Navigate to availability settings */
+          }}
+          accessibilityRole="button"
+        >
+          <View style={styles.availabilityDot} />
+          <View style={styles.availabilityContent}>
+            <AppText style={styles.availabilityTitle}>You're available to donate</AppText>
+            <AppText style={styles.availabilitySubtext}>
+              · {formatBloodGroup(bloodGroup)} · within 10 km
+            </AppText>
+          </View>
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+            <Path d="m9 18 6-6-6-6" />
+          </Svg>
+        </Pressable>
+
+        {/* Need Blood Urgently CTA */}
+        <View style={styles.urgentCard}>
+          <View style={styles.urgentBg} />
+          <View style={styles.urgentBadge}>
+            <AppText style={styles.urgentBadgeText}>24/7 · Free · Voluntary donors</AppText>
+          </View>
+          <AppText style={styles.urgentTitle}>Need blood urgently?</AppText>
+          <AppText style={styles.urgentText}>
+            Post a request in under a minute. We'll notify matching donors nearby — you stay in
+            control of who contacts you.
           </AppText>
-          <View style={styles.quickActionsGrid}>
-            <QuickActionTile
-              icon="🔍"
-              label="Find donors"
-              onPress={() => router.push('/(donors)')}
-            />
-            <QuickActionTile
-              icon="📋"
-              label="My requests"
-              onPress={() => router.push('/(requests)')}
-            />
-            <QuickActionTile
-              icon="📊"
-              label="Activity"
-              onPress={() => router.push('/(activity)')}
-            />
-            <QuickActionTile
-              icon="💬"
-              label="Messages"
+          <View style={styles.urgentButtons}>
+            <Pressable
+              style={styles.urgentButtonPrimary}
               onPress={() => {
-                /* TODO: Navigate to chat */
+                /* TODO: Create request */
               }}
-            />
-          </View>
-        </View>
-
-        {/* Your Impact Stats */}
-        <View style={styles.impactSection}>
-          <AppText variant="h2" style={styles.sectionTitle}>
-            Your impact
-          </AppText>
-          <View style={styles.statsGrid}>
-            <StatCard
-              value={String(profile?.totalDonations ?? 0)}
-              label="Donations"
-              icon={<AppText style={styles.statIcon}>🩸</AppText>}
-            />
-            <StatCard
-              value="8"
-              label="Lives saved"
-              icon={<AppText style={styles.statIcon}>❤️</AppText>}
-            />
-            <StatCard
-              value="4"
-              label="Active requests"
-              icon={<AppText style={styles.statIcon}>📌</AppText>}
-            />
-          </View>
-        </View>
-
-        {/* Donors Near You (Horizontal Scroll) */}
-        <View style={styles.donorsSection}>
-          <View style={styles.sectionHeader}>
-            <AppText variant="h2">Donors near you</AppText>
-            <Pressable onPress={() => router.push('/(donors)')}>
-              <AppText variant="body" color="primary" style={styles.seeAllLink}>
-                See all →
-              </AppText>
+              accessibilityRole="button"
+            >
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
+                <Path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
+              </Svg>
+              <AppText style={styles.urgentButtonTextPrimary}>Request blood</AppText>
+            </Pressable>
+            <Pressable
+              style={styles.urgentButtonSecondary}
+              onPress={() => {
+                /* TODO: Find donors */
+              }}
+              accessibilityRole="button"
+            >
+              <AppText style={styles.urgentButtonTextSecondary}>Find donors</AppText>
             </Pressable>
           </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.donorsScroll}
-          >
-            {/* Mock donor cards - will be replaced with real data */}
-            {MOCK_NEARBY_DONORS.map((donor) => (
-              <DonorMiniCard key={donor.id} donor={donor} />
+        </View>
+
+        {/* Quick Actions Grid */}
+        <View style={styles.quickActionsGrid}>
+          <Pressable style={styles.quickAction} accessibilityRole="button">
+            <View style={styles.quickActionIcon}>
+              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={1.8}>
+                <Circle cx="11" cy="11" r="7" />
+                <Path d="m20 20-3.5-3.5" />
+              </Svg>
+            </View>
+            <AppText style={styles.quickActionLabel}>Find donors</AppText>
+          </Pressable>
+
+          <Pressable style={styles.quickAction} accessibilityRole="button">
+            <View style={styles.quickActionIcon}>
+              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={1.8}>
+                <Path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
+                <Path d="M12 11v6M9 14h6" />
+              </Svg>
+            </View>
+            <AppText style={styles.quickActionLabel}>Request blood</AppText>
+          </Pressable>
+
+          <Pressable style={styles.quickAction} accessibilityRole="button">
+            <View style={[styles.quickActionIcon, { backgroundColor: '#E8EDF5' }]}>
+              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#172B4D" strokeWidth={1.8}>
+                <Path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+              </Svg>
+            </View>
+            <AppText style={styles.quickActionLabel}>My requests</AppText>
+          </Pressable>
+
+          <Pressable style={styles.quickAction} accessibilityRole="button">
+            <View style={[styles.quickActionIcon, { backgroundColor: '#E8EDF5' }]}>
+              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#172B4D" strokeWidth={1.8}>
+                <Circle cx="12" cy="12" r="9" />
+                <Path d="M12 7v5l3 2" />
+              </Svg>
+            </View>
+            <AppText style={styles.quickActionLabel}>History</AppText>
+          </Pressable>
+        </View>
+
+        {/* Donors Near You by Group */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <AppText style={styles.sectionTitle}>Donors near you by group</AppText>
+            <AppText style={styles.sectionSubtitle}>within 10 km</AppText>
+          </View>
+          <View style={styles.bloodGroupGrid}>
+            {BLOOD_GROUPS_DATA.map((group) => (
+              <Pressable
+                key={group.type}
+                style={[
+                  styles.bloodGroupChip,
+                  group.low && styles.bloodGroupChipLow,
+                ]}
+                accessibilityRole="button"
+              >
+                <AppText style={styles.bloodGroupType}>{group.type}</AppText>
+                <AppText
+                  style={[
+                    styles.bloodGroupCount,
+                    group.low && styles.bloodGroupCountLow,
+                  ]}
+                >
+                  {group.low ? `${group.count} · low` : group.count}
+                </AppText>
+              </Pressable>
             ))}
-          </ScrollView>
+          </View>
+        </View>
+
+        {/* Available Donors Nearby */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <AppText style={styles.sectionTitle}>Available donors nearby</AppText>
+            <Pressable accessibilityRole="button">
+              <AppText style={styles.sectionLink}>View donors</AppText>
+            </Pressable>
+          </View>
+          <View style={styles.list}>
+            {MOCK_DONORS.map((donor) => (
+              <Pressable key={donor.id} style={styles.donorCard} accessibilityRole="button">
+                <View style={[styles.donorAvatar, donor.anonymous && styles.donorAvatarAnon]}>
+                  <AppText style={[styles.donorAvatarText, donor.anonymous && styles.donorAvatarTextAnon]}>
+                    {donor.initials}
+                  </AppText>
+                </View>
+                <View style={styles.donorInfo}>
+                  <View style={styles.donorNameRow}>
+                    <AppText style={styles.donorName}>{donor.name}</AppText>
+                    {donor.verified && (
+                      <View style={styles.verifiedBadge}>
+                        <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#2E9D65" strokeWidth={1.8}>
+                          <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
+                          <Path d="m9 12 2 2 4-4" />
+                        </Svg>
+                        <AppText style={styles.verifiedText}>Verified</AppText>
+                      </View>
+                    )}
+                  </View>
+                  <AppText style={styles.donorLocation}>
+                    {donor.distance} · {donor.area} · {donor.donations}
+                  </AppText>
+                </View>
+                <View style={styles.bloodGroupBadge}>
+                  <AppText style={styles.bloodGroupBadgeText}>{donor.bloodGroup}</AppText>
+                </View>
+              </Pressable>
+            ))}
+          </View>
         </View>
 
         {/* Active Requests Near You */}
-        <View style={styles.requestsSection}>
+        <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <AppText variant="h2">Active requests nearby</AppText>
-            <Pressable onPress={() => router.push('/(requests)')}>
-              <AppText variant="body" color="primary" style={styles.seeAllLink}>
-                See all →
-              </AppText>
+            <AppText style={styles.sectionTitle}>Active requests near you</AppText>
+            <Pressable accessibilityRole="button">
+              <AppText style={styles.sectionLink}>See all</AppText>
             </Pressable>
           </View>
-          <View style={styles.requestsList}>
-            {/* Mock request cards - will be replaced with real data */}
-            {MOCK_NEARBY_REQUESTS.map((request) => (
-              <NearbyRequestCard key={request.id} request={request} />
+          <View style={styles.list}>
+            {MOCK_REQUESTS.map((request) => (
+              <Pressable key={request.id} style={styles.requestCard} accessibilityRole="button">
+                <View style={styles.requestHeader}>
+                  <View style={styles.bloodGroupBadge}>
+                    <AppText style={styles.bloodGroupBadgeText}>{request.bloodGroup}</AppText>
+                  </View>
+                  <View style={styles.requestInfo}>
+                    <AppText style={styles.requestTitle}>
+                      {request.units} units · {request.hospital}
+                    </AppText>
+                    <AppText style={styles.requestLocation}>
+                      {request.location} · {request.distance}
+                    </AppText>
+                  </View>
+                  <View style={[styles.urgencyBadge, request.urgent && styles.urgencyBadgeUrgent]}>
+                    <AppText style={[styles.urgencyBadgeText, request.urgent && styles.urgencyBadgeTextUrgent]}>
+                      {request.urgent ? 'Urgent' : 'Within 24 h'}
+                    </AppText>
+                  </View>
+                </View>
+                <View style={styles.requestFooter}>
+                  <View style={styles.requestTime}>
+                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                      <Circle cx="12" cy="12" r="9" />
+                      <Path d="M12 7v5l3 2" />
+                    </Svg>
+                    <AppText style={styles.requestTimeText}>{request.time}</AppText>
+                  </View>
+                  <View style={[styles.statusBadge, request.donorAccepted && styles.statusBadgeSuccess]}>
+                    <AppText style={styles.statusBadgeText}>{request.status}</AppText>
+                  </View>
+                </View>
+              </Pressable>
             ))}
           </View>
         </View>
-      </ScreenContainer>
 
-      {/* FAB for Create Request */}
-      <FAB
-        icon={<AppText style={styles.fabIcon}>+</AppText>}
-        label="Request blood"
+        {/* Your Impact */}
+        <View style={styles.impactCard}>
+          <View style={styles.sectionHeader}>
+            <AppText style={styles.sectionTitle}>Your impact</AppText>
+            <Pressable accessibilityRole="button">
+              <AppText style={styles.sectionLink}>Open dashboard</AppText>
+            </Pressable>
+          </View>
+          <View style={styles.impactGrid}>
+            <View style={styles.impactStat}>
+              <AppText style={styles.impactValue}>5</AppText>
+              <AppText style={styles.impactLabel}>Total donations</AppText>
+            </View>
+            <View style={styles.impactStat}>
+              <AppText style={[styles.impactValue, { color: '#1E7A4C' }]}>4</AppText>
+              <AppText style={styles.impactLabel}>Verified donations</AppText>
+            </View>
+            <View style={styles.impactStat}>
+              <AppText style={styles.impactValue}>up to 12</AppText>
+              <AppText style={styles.impactLabel}>Patients helped (estimate)</AppText>
+            </View>
+            <View style={styles.impactStat}>
+              <AppText style={styles.impactValue}>3</AppText>
+              <AppText style={styles.impactLabel}>Requests you supported</AppText>
+            </View>
+          </View>
+          <AppText style={styles.impactNote}>
+            Estimate assumes one donation may help up to 3 patients. Only requester-confirmed
+            donations count as verified.
+          </AppText>
+        </View>
+      </ScrollView>
+
+      {/* FAB */}
+      <Pressable
+        style={styles.fab}
         onPress={() => {
-          /* TODO: Navigate to create request */
+          /* TODO: Create request */
         }}
-        position="bottom-right"
-      />
-    </>
+        accessibilityRole="button"
+        accessibilityLabel="Request blood"
+      >
+        <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2}>
+          <Path d="M12 5v14M5 12h14" />
+        </Svg>
+      </Pressable>
+    </View>
   );
 }
 
-/** Quick Action Tile Component */
-function QuickActionTile({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: string;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.quickActionTile, pressed && styles.quickActionTilePressed]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <AppText style={styles.quickActionIcon}>{icon}</AppText>
-      <AppText variant="bodySmall" color="textPrimary" style={styles.quickActionLabel}>
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
-/** Mini Donor Card Component */
-function DonorMiniCard({ donor }: { donor: (typeof MOCK_NEARBY_DONORS)[0] }) {
-  return (
-    <Pressable style={styles.donorMiniCard} accessibilityRole="button">
-      <Avatar name={donor.name} verified={donor.verified} size="default" />
-      <View style={styles.donorMiniInfo}>
-        <AppText variant="body" numberOfLines={1} style={styles.donorMiniName}>
-          {donor.name}
-        </AppText>
-        <BloodGroupBadge bloodGroup={donor.bloodGroup} size="sm" />
-        <AppText variant="bodySmall" color="textSecondary">
-          {donor.distance}
-        </AppText>
-      </View>
-    </Pressable>
-  );
-}
-
-/** Nearby Request Card Component */
-function NearbyRequestCard({ request }: { request: (typeof MOCK_NEARBY_REQUESTS)[0] }) {
-  return (
-    <Pressable style={styles.nearbyRequestCard} accessibilityRole="button">
-      <View style={styles.nearbyRequestHeader}>
-        <BloodGroupBadge bloodGroup={request.bloodGroup} size="default" />
-        <StatusBadge label={request.urgent ? 'Urgent' : 'Active'} tone="error" />
-      </View>
-      <AppText variant="body" numberOfLines={1}>
-        {request.hospital}
-      </AppText>
-      <AppText variant="bodySmall" color="textSecondary" numberOfLines={1}>
-        {request.location} • {request.distance}
-      </AppText>
-      <AppText variant="bodySmall" color="textSecondary">
-        {request.units} {request.units === 1 ? 'unit' : 'units'} needed
-      </AppText>
-    </Pressable>
-  );
-}
-
-/** Mock Data - Will be replaced with real API data */
-const MOCK_NEARBY_DONORS = [
-  { id: '1', name: 'Ahmed Hassan', bloodGroup: 'A_POSITIVE', distance: '2.3 km', verified: true },
-  { id: '2', name: 'Fatima Khan', bloodGroup: 'B_POSITIVE', distance: '3.1 km', verified: false },
-  { id: '3', name: 'Rashid Ali', bloodGroup: 'O_POSITIVE', distance: '4.5 km', verified: true },
-  { id: '4', name: 'Nadia Islam', bloodGroup: 'AB_POSITIVE', distance: '5.2 km', verified: true },
+const BLOOD_GROUPS_DATA = [
+  { type: 'A+', count: 42, low: false },
+  { type: 'A−', count: 6, low: false },
+  { type: 'B+', count: 51, low: false },
+  { type: 'B−', count: 4, low: false },
+  { type: 'O+', count: 58, low: false },
+  { type: 'O−', count: 2, low: true },
+  { type: 'AB+', count: 17, low: false },
+  { type: 'AB−', count: 1, low: false },
 ];
 
-const MOCK_NEARBY_REQUESTS = [
+const MOCK_DONORS = [
   {
     id: '1',
-    bloodGroup: 'A_POSITIVE',
-    units: 2,
-    hospital: 'Dhaka Medical College Hospital',
-    location: 'Shahbagh, Dhaka',
+    initials: 'RH',
+    name: 'Rakib H.',
+    bloodGroup: 'O+',
     distance: '1.8 km',
-    urgent: true,
+    area: 'Dhanmondi',
+    donations: '6 verified donations',
+    verified: true,
+    anonymous: false,
   },
   {
     id: '2',
-    bloodGroup: 'O_NEGATIVE',
-    units: 1,
+    initials: '#48',
+    name: 'Donor #4821',
+    bloodGroup: 'B+',
+    distance: '3.2 km',
+    area: 'Kalabagan',
+    donations: '2 verified donations',
+    verified: false,
+    anonymous: true,
+  },
+  {
+    id: '3',
+    initials: 'SI',
+    name: 'Sadia I.',
+    bloodGroup: 'A+',
+    distance: '4.5 km',
+    area: 'Mohammadpur',
+    donations: 'New donor',
+    verified: false,
+    anonymous: false,
+  },
+];
+
+const MOCK_REQUESTS = [
+  {
+    id: '1',
+    bloodGroup: 'O−',
+    units: 2,
     hospital: 'Square Hospital',
-    location: 'Panthapath, Dhaka',
-    distance: '3.5 km',
+    location: 'Panthapath',
+    distance: '2.4 km away',
+    time: 'Today, by 6:00 PM',
+    urgent: true,
+    status: 'Searching for donors',
+    donorAccepted: false,
+  },
+  {
+    id: '2',
+    bloodGroup: 'B+',
+    units: 1,
+    hospital: 'Dhaka Medical College Hospital',
+    location: 'Your request · SDN-1873',
+    distance: '',
+    time: 'Tomorrow, 10:00 AM',
     urgent: false,
+    status: 'Donor accepted',
+    donorAccepted: true,
   },
 ];
 
 const styles = StyleSheet.create({
-  content: {
-    gap: spacing.lg,
-    paddingTop: spacing.base,
-    paddingBottom: 100, // Space for FAB
-    paddingHorizontal: spacing.base,
+  container: {
+    flex: 1,
+    backgroundColor: colors.surface,
   },
   header: {
-    gap: spacing.sm,
-  },
-  headerTop: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 8,
+    paddingLeft: 20,
   },
-  greetingSection: {
+  headerContent: {
     flex: 1,
-    gap: spacing.xs / 2,
+    gap: 2,
+  },
+  greeting: {
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 19,
+    lineHeight: 24,
+    color: colors.navy,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  locationText: {
+    fontSize: 12,
+    color: '#64748B',
   },
   notificationButton: {
-    position: 'relative',
-    padding: spacing.xs,
-  },
-  notificationIcon: {
-    fontSize: 24,
-  },
-  notificationBadge: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    backgroundColor: colors.error,
-    borderRadius: radii.full,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    justifyContent: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
   },
-  notificationBadgeText: {
+  notificationDot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 18,
+    height: 18,
+    borderRadius: 999,
+    backgroundColor: '#D62839',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notificationDotText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.textInverse,
-  },
-  availabilityCard: {
-    padding: spacing.base,
-  },
-  availabilityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.base,
-  },
-  availabilityInfo: {
-    flex: 1,
-    gap: spacing.sm,
-  },
-  availabilityHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  availabilityText: {
-    marginTop: spacing.xs / 2,
-  },
-  switchContainer: {
-    padding: spacing.xs,
-  },
-  switchTrack: {
-    width: 52,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.textDisabled,
-    padding: 2,
-    justifyContent: 'center',
-  },
-  switchTrackActive: {
-    backgroundColor: colors.success,
-  },
-  switchThumb: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-    transform: [{ translateX: 0 }],
-  },
-  switchThumbActive: {
-    transform: [{ translateX: 20 }],
-  },
-  urgentCTA: {
-    backgroundColor: colors.primary,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.base,
-  },
-  urgentCTAContent: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  urgentCTASubtext: {
-    opacity: 0.9,
-  },
-  urgentCTAIcon: {
-    fontSize: 24,
     color: colors.surface,
   },
-  quickActions: {
-    gap: spacing.sm,
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: '#FDECEE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  sectionTitle: {
-    marginBottom: spacing.xs,
+  avatarText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#B01E2E',
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 100,
+    gap: 16,
+  },
+  availabilityCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    paddingHorizontal: 14,
+    backgroundColor: '#F3FAF6',
+    borderWidth: 1,
+    borderColor: '#BFE3CF',
+    borderRadius: 14,
+  },
+  availabilityDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 999,
+    backgroundColor: '#2E9D65',
+    shadowColor: '#2E9D65',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  availabilityContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  availabilityTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#155C39',
+  },
+  availabilitySubtext: {
+    fontSize: 14,
+    color: '#475569',
+  },
+  urgentCard: {
+    backgroundColor: '#172B4D',
+    borderRadius: 16,
+    padding: 20,
+    gap: 14,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  urgentBg: {
+    position: 'absolute',
+    right: -36,
+    top: -36,
+    width: 150,
+    height: 150,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,107,107,0.16)',
+  },
+  urgentBadge: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  urgentBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#FFD5D9',
+  },
+  urgentTitle: {
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.surface,
+  },
+  urgentText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#CBD5E1',
+  },
+  urgentButtons: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  urgentButtonPrimary: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#D62839',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  urgentButtonTextPrimary: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.surface,
+  },
+  urgentButtonSecondary: {
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  urgentButtonTextSecondary: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.surface,
   },
   quickActionsGrid: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: 10,
   },
-  quickActionTile: {
+  quickAction: {
     flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.base,
     alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: 80,
-    justifyContent: 'center',
-  },
-  quickActionTilePressed: {
-    opacity: 0.7,
-    backgroundColor: colors.background,
+    gap: 8,
   },
   quickActionIcon: {
-    fontSize: 28,
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: '#FDECEE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickActionLabel: {
-    textAlign: 'center',
+    fontSize: 12,
     fontWeight: '600',
+    color: '#1F2937',
+    textAlign: 'center',
   },
-  impactSection: {
-    gap: spacing.sm,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  statIcon: {
-    fontSize: 20,
-  },
-  donorsSection: {
-    gap: spacing.sm,
+  section: {
+    gap: 12,
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  seeAllLink: {
+  sectionTitle: {
+    fontFamily: 'Manrope_700Bold',
+    fontSize: 18,
+    lineHeight: 24,
+    color: colors.navy,
+  },
+  sectionSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  sectionLink: {
+    fontSize: 14,
     fontWeight: '600',
+    color: '#D62839',
   },
-  donorsScroll: {
-    gap: spacing.sm,
-    paddingRight: spacing.base,
+  bloodGroupGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  donorMiniCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
+  bloodGroupChip: {
+    flex: 1,
+    minWidth: '22%',
+    height: 60,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.base,
-    width: 140,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  donorMiniInfo: {
-    width: '100%',
-    alignItems: 'center',
-    gap: spacing.xs / 2,
-  },
-  donorMiniName: {
-    textAlign: 'center',
-    fontWeight: '600',
-  },
-  requestsSection: {
-    gap: spacing.sm,
-  },
-  requestsList: {
-    gap: spacing.sm,
-  },
-  nearbyRequestCard: {
     backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.base,
-    gap: spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
-  nearbyRequestHeader: {
+  bloodGroupChipLow: {
+    backgroundColor: '#FDECEE',
+    borderColor: '#F3B5BC',
+  },
+  bloodGroupType: {
+    fontFamily: 'Manrope_800ExtraBold',
+    fontSize: 16,
+    color: colors.navy,
+  },
+  bloodGroupCount: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#64748B',
+  },
+  bloodGroupCountLow: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#B01E2E',
+  },
+  list: {
+    gap: 12,
+  },
+  donorCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.xs / 2,
+    gap: 12,
+    padding: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
   },
-  fabIcon: {
-    fontSize: 24,
+  donorAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    backgroundColor: '#E8EDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  donorAvatarAnon: {
+    backgroundColor: '#F1F5F9',
+  },
+  donorAvatarText: {
+    fontSize: 14,
     fontWeight: '700',
-    color: colors.textInverse,
+    color: colors.navy,
+  },
+  donorAvatarTextAnon: {
+    color: '#64748B',
+  },
+  donorInfo: {
+    flex: 1,
+    gap: 3,
+  },
+  donorNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  donorName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 6,
+    backgroundColor: '#E6F5ED',
+  },
+  verifiedText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#1E7A4C',
+  },
+  donorLocation: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  bloodGroupBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#FDECEE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bloodGroupBadgeText: {
+    fontFamily: 'Manrope_800ExtraBold',
+    fontSize: 15,
+    color: '#D62839',
+  },
+  requestCard: {
+    padding: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    gap: 12,
+  },
+  requestHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  requestInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  requestTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  requestLocation: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  urgencyBadge: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    backgroundColor: '#FEF3C7',
+  },
+  urgencyBadgeUrgent: {
+    backgroundColor: '#FDECEE',
+  },
+  urgencyBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  urgencyBadgeTextUrgent: {
+    color: '#B01E2E',
+  },
+  requestFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  requestTime: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  requestTimeText: {
+    fontSize: 13,
+    color: '#64748B',
+  },
+  statusBadge: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    backgroundColor: '#E8EDF5',
+  },
+  statusBadgeSuccess: {
+    backgroundColor: '#E6F5ED',
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#172B4D',
+  },
+  impactCard: {
+    padding: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    gap: 16,
+  },
+  impactGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+  },
+  impactStat: {
+    width: '47%',
+    gap: 4,
+  },
+  impactValue: {
+    fontFamily: 'Manrope_800ExtraBold',
+    fontSize: 24,
+    color: colors.navy,
+  },
+  impactLabel: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  impactNote: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 17,
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    backgroundColor: '#D62839',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: 'rgba(214,40,57,0.4)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 12,
+    elevation: 8,
   },
 });
