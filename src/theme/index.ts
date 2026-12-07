@@ -10,5 +10,8 @@ export {
 } from './typography';
 export { appFonts } from './fonts';
 export { shadows, type ShadowToken } from './shadows';
-export { components } from './components';
+export { components, type ComponentToken } from './components';
 export { paperTheme } from './paper-theme';
+
+// Re-export common styles for convenience
+export { commonStyles } from './common-styles';
