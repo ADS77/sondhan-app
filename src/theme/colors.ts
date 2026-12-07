@@ -7,9 +7,10 @@
 export const colors = {
   // Primary (Blood Red - main brand color)
   primary: '#D62839',
-  primaryDark: '#B71C2B',
+  primaryDark: '#B01E2E',
   primaryLight: '#FDECEE',
   primarySurface: '#FFF5F5',
+  primaryMuted: '#F3B5BC',
 
   // Secondary (Navy - trustworthy, calm)
   navy: '#172B4D',
@@ -33,6 +34,8 @@ export const colors = {
   // Semantic
   success: '#2E9D65',
   successLight: '#E6F5ED',
+  successSurface: '#F3FAF6',
+  successMuted: '#BFE3CF',
   successDark: '#1E7A4C',
   warning: '#F4A623',
   warningLight: '#FFF7E6',

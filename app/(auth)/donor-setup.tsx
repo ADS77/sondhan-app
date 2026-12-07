@@ -1,11 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
-import { colors, spacing } from '@/theme';
+import { AppHeader, AppText, PrimaryButton, SelectInput } from '@/components/ui';
+import { colors, components, radii, shadows, spacing, typography } from '@/theme';
 
 /**
  * 06 Donor Setup Screen
@@ -15,17 +14,14 @@ import { colors, spacing } from '@/theme';
  * Users can skip and configure later from their profile.
  */
 export default function DonorSetupScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [isAvailable, setIsAvailable] = useState(true);
   const [selectedRadius, setSelectedRadius] = useState('10 km');
   const [contactPreference, setContactPreference] = useState<'chat' | 'phone'>('chat');
 
-  const radii = ['5 km', '10 km', '25 km', '50 km'];
+  const radiusOptions = ['5 km', '10 km', '25 km', '50 km'];
 
   const handleFinish = () => {
-    // TODO: Save donor preferences
-    // Navigate to home
     router.replace('/(app)/(home)' as any);
   };
 
@@ -35,30 +31,23 @@ export default function DonorSetupScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable
-          onPress={() => router.back()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-            <Path d="m15 18-6-6 6-6" />
-          </Svg>
-        </Pressable>
-
-        <AppText style={styles.headerTitle}>Donor profile</AppText>
-
-        <Pressable
-          onPress={handleSkip}
-          style={styles.skipButton}
-          accessibilityRole="button"
-          accessibilityLabel="Skip for now"
-        >
-          <AppText style={styles.skipText}>Skip for now</AppText>
-        </Pressable>
-      </View>
+      {/* Header with skip action */}
+      <AppHeader
+        title="Donor profile"
+        backAction="back"
+        rightAction={
+          <Pressable
+            onPress={handleSkip}
+            style={styles.skipButton}
+            accessibilityRole="button"
+            accessibilityLabel="Skip for now"
+          >
+            <AppText variant="body" color="primary" style={styles.skipText}>
+              Skip for now
+            </AppText>
+          </Pressable>
+        }
+      />
 
       {/* Progress bar */}
       <View style={styles.progressContainer}>
@@ -145,7 +134,7 @@ export default function DonorSetupScreen() {
         <View style={styles.fieldContainer}>
           <AppText style={styles.fieldLabel}>Preferred donation radius</AppText>
           <View style={styles.pillContainer}>
-            {radii.map((radius) => (
+            {radiusOptions.map((radius) => (
               <Pressable
                 key={radius}
                 style={[styles.pill, selectedRadius === radius && styles.pillSelected]}
@@ -247,14 +236,11 @@ export default function DonorSetupScreen() {
         </View>
 
         {/* Finish button */}
-        <Pressable
-          style={styles.finishButton}
+        <PrimaryButton
+          label="Finish setup"
           onPress={handleFinish}
-          accessibilityRole="button"
-          accessibilityLabel="Finish setup"
-        >
-          <AppText style={styles.finishButtonText}>Finish setup</AppText>
-        </Pressable>
+          fullWidth
+        />
       </ScrollView>
     </View>
   );
@@ -265,157 +251,116 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 8,
-    minHeight: 64,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 18,
-    color: colors.navy,
-    textAlign: 'center',
-    marginLeft: -44, // Offset back button to center title
-  },
   skipButton: {
-    height: 40,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    height: components.touchTarget.min,
+    paddingHorizontal: components.input.horizontalPadding,
+    borderRadius: radii.md,
     backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   skipText: {
-    fontSize: 14,
     fontWeight: '600',
-    color: '#D62839',
   },
   progressContainer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: spacing.lg,
   },
   progressBar: {
-    height: 4,
-    backgroundColor: '#E5E7EB',
-    borderRadius: 99,
+    height: spacing.xs,
+    backgroundColor: colors.border,
+    borderRadius: radii.full,
     overflow: 'hidden',
   },
   progressFill: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#D62839',
-    borderRadius: 99,
+    backgroundColor: colors.primary,
+    borderRadius: radii.full,
   },
   content: {
-    padding: 20,
-    paddingBottom: 32,
-    gap: 16,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.base,
   },
   title: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 24,
-    lineHeight: 30,
+    ...typography.display,
     color: colors.navy,
-    letterSpacing: -0.01 * 24,
   },
   subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
+    ...typography.body,
     color: colors.textSecondary,
-    marginTop: 6,
+    marginTop: spacing['xs+'],
   },
   card: {
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: 'rgba(15,23,42,0.05)',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 4,
-    elevation: 2,
-    gap: 14,
+    borderRadius: radii.lg,
+    padding: spacing.base,
+    ...shadows.sm,
+    gap: spacing['md+'],
   },
   cardRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: spacing['md+'],
   },
   bloodBadge: {
     width: 56,
     height: 56,
-    borderRadius: 16,
-    backgroundColor: '#FDECEE',
+    borderRadius: radii.lg,
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bloodBadgeText: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 20,
-    color: '#D62839',
+    ...typography.h1,
+    color: colors.primary,
   },
   cardTitle: {
-    fontSize: 15,
-    lineHeight: 20,
+    ...typography.body,
     fontWeight: '600',
     color: colors.textPrimary,
   },
   cardSubtitle: {
-    fontSize: 13,
-    lineHeight: 18,
+    ...typography.bodySmall,
     color: colors.textSecondary,
   },
   linkText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
-    color: '#D62839',
+    color: colors.primary,
   },
   toggle: {
     width: 48,
     height: 28,
-    borderRadius: 999,
-    backgroundColor: '#CBD5E1',
+    borderRadius: radii.full,
+    backgroundColor: colors.textDisabled,
     justifyContent: 'center',
     padding: 3,
   },
   toggleOn: {
-    backgroundColor: '#2E9D65',
+    backgroundColor: colors.success,
   },
   toggleThumb: {
     width: 22,
     height: 22,
-    borderRadius: 999,
+    borderRadius: radii.full,
     backgroundColor: colors.surface,
-    shadowColor: 'rgba(0,0,0,0.2)',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 3,
-    elevation: 2,
+    ...shadows.sm,
   },
   toggleThumbOn: {
     transform: [{ translateX: 20 }],
   },
   divider: {
-    height: 1,
+    height: components.border.default,
     backgroundColor: colors.border,
   },
   fieldContainer: {
-    gap: 6,
+    gap: spacing['xs+'],
   },
   fieldLabel: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
     color: colors.textPrimary,
   },
@@ -424,44 +369,43 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   input: {
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    height: components.input.height,
+    borderRadius: components.input.radius,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    paddingHorizontal: 14,
+    paddingHorizontal: components.input.horizontalPadding,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   inputText: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.textPrimary,
   },
   note: {
     flexDirection: 'row',
-    gap: 10,
-    padding: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: '#E8EDF5',
+    gap: spacing['sm+'],
+    padding: spacing.md,
+    paddingHorizontal: spacing['md+'],
+    borderRadius: radii.md,
+    backgroundColor: colors.infoLight,
   },
   noteText: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 19,
+    ...typography.bodySmall,
     color: colors.navy,
   },
   pillContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   pill: {
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: 1,
+    height: components.iconButton.sizeSmall,
+    paddingHorizontal: spacing['md+'],
+    borderRadius: radii.full,
+    borderWidth: components.border.default,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
@@ -472,70 +416,57 @@ const styles = StyleSheet.create({
     borderColor: colors.navy,
   },
   pillText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '500',
     color: colors.textPrimary,
   },
   pillTextSelected: {
-    color: colors.surface,
+    color: colors.textInverse,
   },
   list: {
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
-    borderRadius: 16,
+    borderRadius: radii.lg,
     overflow: 'hidden',
   },
   listItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    paddingHorizontal: 16,
-    minHeight: 56,
-    borderBottomWidth: 1,
+    gap: spacing.md,
+    padding: spacing['md+'],
+    paddingHorizontal: spacing.base,
+    minHeight: components.listItem.minHeight,
+    borderBottomWidth: components.border.default,
     borderBottomColor: colors.border,
   },
   listIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: components.iconButton.sizeSmall,
+    height: components.iconButton.sizeSmall,
+    borderRadius: radii.sm,
     backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   listItemText: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.textPrimary,
   },
   listItemSubtext: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.textSecondary,
-    marginTop: 2,
+    marginTop: spacing.xxs,
   },
   radio: {
     width: 22,
     height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: '#94A3B8',
+    borderRadius: radii.xs,
+    borderWidth: components.border.thick,
+    borderColor: colors.textMuted,
     backgroundColor: colors.surface,
   },
   radioSelected: {
-    backgroundColor: '#D62839',
-    borderColor: '#D62839',
-  },
-  finishButton: {
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#D62839',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  finishButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.surface,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
 });

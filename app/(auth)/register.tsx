@@ -15,7 +15,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import {
+  AppHeader,
+  AppText,
+  BottomSheet,
+  PickerModal,
+  PrimaryButton,
+  SegmentedControl,
+  SelectInput,
+} from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useRegister } from '@/features/auth/use-register';
 import { DEFAULT_COUNTRY, type SelectedCountry } from '@/features/auth/phone';
@@ -23,7 +31,7 @@ import { PhoneNumberInput } from '@/features/auth/phone-number-input';
 import { useLocation } from '@/hooks/use-location';
 import { getDistrictNames, getCitiesByDistrict, GENDERS, type Gender } from '@/data/bangladesh-locations';
 import { BLOOD_GROUPS } from '@/types/domain';
-import { colors } from '@/theme';
+import { colors, components, radii, spacing, typography } from '@/theme';
 
 /**
  * 04 Sign Up Screen
@@ -124,23 +132,16 @@ export default function RegisterScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable
-          onPress={() => router.back()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-            <Path d="m15 18-6-6 6-6" />
-          </Svg>
-        </Pressable>
-
-        <AppText style={styles.headerTitle}>Create account</AppText>
-
-        <AppText style={styles.stepIndicator}>Step 1 of 2</AppText>
-      </View>
+      {/* Header with step indicator */}
+      <AppHeader
+        title="Create account"
+        backAction="back"
+        rightAction={
+          <AppText variant="bodySmall" color="textSecondary" style={styles.stepIndicator}>
+            Step 1 of 2
+          </AppText>
+        }
+      />
 
       {/* Progress bar */}
       <View style={styles.progressContainer}>
@@ -537,45 +538,15 @@ export default function RegisterScreen() {
           <AppText style={styles.label}>
             How will you use Sondhan? <AppText style={styles.required}>*</AppText>
           </AppText>
-          <View style={styles.segmentedControl}>
-            <Pressable
-              style={[
-                styles.segment,
-                userType === 'donor' && styles.segmentSelected,
-              ]}
-              onPress={() => setUserType('donor')}
-              accessibilityRole="button"
-              accessibilityState={{ selected: userType === 'donor' }}
-            >
-              <AppText
-                style={[
-                  styles.segmentText,
-                  userType === 'donor' && styles.segmentTextSelected,
-                ]}
-              >
-                I can donate
-              </AppText>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.segment,
-                userType === 'requester' && styles.segmentSelected,
-              ]}
-              onPress={() => setUserType('requester')}
-              accessibilityRole="button"
-              accessibilityState={{ selected: userType === 'requester' }}
-            >
-              <AppText
-                style={[
-                  styles.segmentText,
-                  userType === 'requester' && styles.segmentTextSelected,
-                ]}
-              >
-                Request only
-              </AppText>
-            </Pressable>
-          </View>
-          <AppText style={styles.helpText}>
+          <SegmentedControl
+            options={[
+              { value: 'donor', label: 'I can donate' },
+              { value: 'requester', label: 'Request only' },
+            ]}
+            value={userType}
+            onChange={setUserType}
+          />
+          <AppText variant="bodySmall" color="textSecondary">
             You can turn donor availability on or off anytime.
           </AppText>
         </View>
@@ -601,26 +572,23 @@ export default function RegisterScreen() {
           </AppText>
         </Pressable>
 
-        {submitError ? (
-          <AppText style={styles.submitError}>{submitError}</AppText>
-        ) : null}
+        {submitError && (
+          <AppText variant="body" color="error" align="center">
+            {submitError}
+          </AppText>
+        )}
 
         {/* Create account button */}
-        <Pressable
-          style={[styles.primaryButton, (!termsAccepted || submitting) && styles.buttonDisabled]}
+        <PrimaryButton
+          label={submitting ? 'Creating account...' : 'Create account'}
           onPress={() => {
-            // Set city in form before submit
             setValue('city', city);
             onSubmit();
           }}
+          loading={submitting}
           disabled={!termsAccepted || submitting}
-          accessibilityRole="button"
-          accessibilityLabel="Create account"
-        >
-          <AppText style={styles.primaryButtonText}>
-            {submitting ? 'Creating account...' : 'Create account'}
-          </AppText>
-        </Pressable>
+          fullWidth
+        />
 
         {/* Footer */}
         <View style={styles.footer}>
@@ -676,113 +644,47 @@ export default function RegisterScreen() {
       )}
 
       {/* Gender Picker Modal */}
-      <Modal visible={showGenderPicker} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.pickerModal}>
-            <View style={styles.pickerHeader}>
-              <Pressable onPress={() => setShowGenderPicker(false)}>
-                <AppText style={styles.pickerCancel}>Cancel</AppText>
-              </Pressable>
-              <AppText style={styles.pickerTitle}>Select Gender</AppText>
-              <View style={{ width: 50 }} />
-            </View>
-            <View style={styles.pickerOptions}>
-              {GENDERS.map((g) => (
-                <Pressable
-                  key={g.value}
-                  style={[styles.pickerOption, gender === g.value && styles.pickerOptionSelected]}
-                  onPress={() => {
-                    setGender(g.value);
-                    setShowGenderPicker(false);
-                  }}
-                >
-                  <AppText style={[styles.pickerOptionText, gender === g.value && styles.pickerOptionTextSelected]}>
-                    {g.label}
-                  </AppText>
-                  {gender === g.value && (
-                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={2}>
-                      <Path d="M5 12l5 5L20 7" />
-                    </Svg>
-                  )}
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <PickerModal
+        visible={showGenderPicker}
+        onClose={() => setShowGenderPicker(false)}
+        title="Select Gender"
+        options={GENDERS.map((g) => ({ value: g.value, label: g.label }))}
+        selectedValue={gender}
+        onSelect={(value) => {
+          setGender(value);
+          setShowGenderPicker(false);
+        }}
+        snapPoint={40}
+      />
 
       {/* District Picker Modal */}
-      <Modal visible={showDistrictPicker} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.pickerModal, styles.listPickerModal]}>
-            <View style={styles.pickerHeader}>
-              <Pressable onPress={() => setShowDistrictPicker(false)}>
-                <AppText style={styles.pickerCancel}>Cancel</AppText>
-              </Pressable>
-              <AppText style={styles.pickerTitle}>Select District</AppText>
-              <View style={{ width: 50 }} />
-            </View>
-            <ScrollView style={styles.pickerScrollView}>
-              {districts.map((d) => (
-                <Pressable
-                  key={d}
-                  style={[styles.pickerOption, district === d && styles.pickerOptionSelected]}
-                  onPress={() => {
-                    setDistrict(d);
-                    setShowDistrictPicker(false);
-                  }}
-                >
-                  <AppText style={[styles.pickerOptionText, district === d && styles.pickerOptionTextSelected]}>
-                    {d}
-                  </AppText>
-                  {district === d && (
-                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={2}>
-                      <Path d="M5 12l5 5L20 7" />
-                    </Svg>
-                  )}
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <PickerModal
+        visible={showDistrictPicker}
+        onClose={() => setShowDistrictPicker(false)}
+        title="Select District"
+        options={districts.map((d) => ({ value: d, label: d }))}
+        selectedValue={district || null}
+        onSelect={(value) => {
+          setDistrict(value);
+          setShowDistrictPicker(false);
+        }}
+        snapPoint={60}
+      />
 
       {/* City Picker Modal */}
-      <Modal visible={showCityPicker} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.pickerModal, styles.listPickerModal]}>
-            <View style={styles.pickerHeader}>
-              <Pressable onPress={() => setShowCityPicker(false)}>
-                <AppText style={styles.pickerCancel}>Cancel</AppText>
-              </Pressable>
-              <AppText style={styles.pickerTitle}>Select City/Upazila</AppText>
-              <View style={{ width: 50 }} />
-            </View>
-            <ScrollView style={styles.pickerScrollView}>
-              {cities.map((c) => (
-                <Pressable
-                  key={c}
-                  style={[styles.pickerOption, city === c && styles.pickerOptionSelected]}
-                  onPress={() => {
-                    setCity(c);
-                    setValue('city', c);
-                    setShowCityPicker(false);
-                  }}
-                >
-                  <AppText style={[styles.pickerOptionText, city === c && styles.pickerOptionTextSelected]}>
-                    {c}
-                  </AppText>
-                  {city === c && (
-                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={2}>
-                      <Path d="M5 12l5 5L20 7" />
-                    </Svg>
-                  )}
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <PickerModal
+        visible={showCityPicker}
+        onClose={() => setShowCityPicker(false)}
+        title="Select City/Upazila"
+        options={cities.map((c) => ({ value: c, label: c }))}
+        selectedValue={city || null}
+        onSelect={(value) => {
+          setCity(value);
+          setValue('city', value);
+          setShowCityPicker(false);
+        }}
+        snapPoint={60}
+      />
     </View>
   );
 }
@@ -792,64 +694,36 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.surface,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 8,
-    minHeight: 64,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 18,
-    color: colors.navy,
-    textAlign: 'center',
-    marginLeft: -44,
-  },
   stepIndicator: {
-    fontSize: 12,
     fontWeight: '600',
-    color: colors.textSecondary,
-    paddingRight: 12,
   },
   progressContainer: {
-    paddingHorizontal: 20,
-    marginBottom: 4,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.xs,
   },
   progressBar: {
-    height: 4,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 99,
+    height: spacing.xs,
+    backgroundColor: colors.background,
+    borderRadius: radii.full,
     overflow: 'hidden',
   },
   progressFill: {
     width: '50%',
     height: '100%',
-    backgroundColor: '#D62839',
-    borderRadius: 99,
+    backgroundColor: colors.primary,
+    borderRadius: radii.full,
   },
   content: {
-    padding: 20,
-    paddingBottom: 32,
-    gap: 18,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing['base+'],
   },
   notice: {
-    fontSize: 13,
-    lineHeight: 18,
+    ...typography.bodySmall,
     color: colors.textSecondary,
   },
   required: {
-    color: '#D62839',
+    color: colors.primary,
     fontWeight: '700',
   },
   optional: {
@@ -857,83 +731,81 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   fieldContainer: {
-    gap: 6,
+    gap: spacing['xs+'],
   },
   label: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
     color: colors.textPrimary,
   },
   input: {
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    height: components.input.height,
+    borderRadius: components.input.radius,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    fontSize: 15,
+    paddingHorizontal: components.input.horizontalPadding,
+    ...typography.body,
     color: colors.textPrimary,
-    fontFamily: 'Inter_400Regular',
   },
   inputError: {
-    borderColor: '#D62839',
+    borderColor: colors.error,
   },
   twoColumnGrid: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
   },
   bloodGroupGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   chip: {
     flex: 1,
     minWidth: '22%',
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1.5,
+    height: components.touchTarget.comfortable,
+    borderRadius: radii.md,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipSelected: {
-    backgroundColor: '#D62839',
-    borderColor: '#D62839',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   chipText: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 16,
+    ...typography.h3,
     color: colors.navy,
   },
   chipTextSelected: {
-    color: colors.surface,
+    color: colors.textInverse,
   },
   selectInput: {
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    height: components.input.height,
+    borderRadius: components.input.radius,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    paddingHorizontal: 14,
+    paddingHorizontal: components.input.horizontalPadding,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   selectInputPlaceholder: {},
   selectInputDisabled: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.background,
   },
   selectText: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.textPrimary,
   },
   placeholderText: {
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
   divider: {
-    height: 1,
+    height: components.border.default,
     backgroundColor: colors.border,
   },
   sectionHeader: {
@@ -942,167 +814,111 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionTitle: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 18,
-    lineHeight: 24,
+    ...typography.h2,
     color: colors.navy,
   },
   sectionSubtitle: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.textSecondary,
   },
   locationButton: {
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#FDECEE',
-    borderWidth: 1.5,
+    height: components.input.height,
+    borderRadius: components.input.radius,
+    backgroundColor: colors.primarySurface,
+    borderWidth: components.border.thick,
     borderStyle: 'dashed',
-    borderColor: '#F3B5BC',
+    borderColor: colors.primaryMuted,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: spacing['sm+'],
   },
   locationButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#B01E2E',
+    ...typography.button,
+    color: colors.primaryDark,
   },
   locationCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#BFE3CF',
-    backgroundColor: '#F3FAF6',
+    gap: spacing.md,
+    padding: spacing.base,
+    borderRadius: radii.lg,
+    borderWidth: components.border.default,
+    borderColor: colors.successMuted,
+    backgroundColor: colors.successSurface,
   },
   locationIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#E6F5ED',
+    width: components.iconButton.default,
+    height: components.iconButton.default,
+    borderRadius: radii.sm,
+    backgroundColor: colors.successLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   locationCardTitle: {
-    fontSize: 15,
-    lineHeight: 20,
+    ...typography.body,
     fontWeight: '600',
     color: colors.textPrimary,
   },
   locationCardText: {
-    fontSize: 13,
-    lineHeight: 18,
+    ...typography.bodySmall,
     color: colors.textSecondary,
   },
   locationCardHint: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.textSecondary,
-    marginTop: 2,
+    marginTop: spacing.xxs,
   },
   locationEditButton: {
-    height: 40,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    height: components.touchTarget.min,
+    paddingHorizontal: components.input.horizontalPadding,
+    borderRadius: radii.md,
     backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   locationEditText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
-    color: '#D62839',
-  },
-  segmentedControl: {
-    flexDirection: 'row',
-    backgroundColor: '#EEF2F6',
-    borderRadius: 12,
-    padding: 4,
-    gap: 4,
-  },
-  segment: {
-    flex: 1,
-    height: 40,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentSelected: {
-    backgroundColor: colors.surface,
-    shadowColor: 'rgba(15,23,42,0.1)',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  segmentText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  segmentTextSelected: {
-    color: colors.navy,
+    color: colors.primary,
   },
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: spacing.md,
   },
   checkbox: {
     width: 22,
     height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: '#94A3B8',
+    borderRadius: radii.xs,
+    borderWidth: components.border.thick,
+    borderColor: colors.textMuted,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkboxChecked: {
-    backgroundColor: '#D62839',
-    borderColor: '#D62839',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   checkboxText: {
     flex: 1,
-    fontSize: 13,
-    color: '#1F2937',
+    ...typography.bodySmall,
+    color: colors.textPrimary,
   },
   linkInline: {
-    fontSize: 13,
+    ...typography.bodySmall,
     fontWeight: '600',
-    color: '#D62839',
+    color: colors.primary,
   },
   helpText: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.textSecondary,
   },
   errorText: {
-    fontSize: 12,
-    color: '#B01E2E',
+    ...typography.caption,
+    color: colors.error,
     fontWeight: '500',
-  },
-  submitError: {
-    fontSize: 14,
-    color: '#B01E2E',
-    textAlign: 'center',
-  },
-  primaryButton: {
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#D62839',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  primaryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.surface,
   },
   footer: {
     alignItems: 'center',
@@ -1112,73 +928,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   footerText: {
-    fontSize: 13,
+    ...typography.bodySmall,
     color: colors.textSecondary,
   },
-  // Modal styles
+  // Date picker modal styles (iOS only)
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: colors.overlay,
     justifyContent: 'flex-end',
   },
   pickerModal: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingBottom: 34,
-  },
-  listPickerModal: {
-    maxHeight: '60%',
+    borderTopLeftRadius: components.modal.radius,
+    borderTopRightRadius: components.modal.radius,
+    paddingBottom: spacing.xxl,
   },
   pickerHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.base,
+    borderBottomWidth: components.border.default,
     borderBottomColor: colors.border,
   },
   pickerTitle: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.h3,
     color: colors.navy,
   },
   pickerCancel: {
-    fontSize: 16,
+    ...typography.body,
     color: colors.textSecondary,
   },
   pickerDone: {
-    fontSize: 16,
+    ...typography.body,
     fontWeight: '600',
-    color: '#D62839',
+    color: colors.primary,
   },
   datePicker: {
     height: 200,
-  },
-  pickerOptions: {
-    padding: 8,
-  },
-  pickerScrollView: {
-    maxHeight: 400,
-  },
-  pickerOption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-  },
-  pickerOptionSelected: {
-    backgroundColor: '#FFF7F8',
-  },
-  pickerOptionText: {
-    fontSize: 16,
-    color: colors.textPrimary,
-  },
-  pickerOptionTextSelected: {
-    fontWeight: '600',
-    color: '#D62839',
   },
 });

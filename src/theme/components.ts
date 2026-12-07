@@ -39,6 +39,7 @@ export const components = {
 
   /** IconButton (circular) tokens */
   iconButton: {
+    default: 36,
     size: 44,
     sizeSmall: 36,
     sizeLarge: 52,

@@ -3,18 +3,17 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import { AppText, FAB, IconButton } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import {
-  useNearbyDonors,
-  useBloodGroupStats,
+  useHomeDashboard,
   useActiveRequests,
   calculateDistance,
   formatDistance,
 } from '@/features/home/use-home-data';
 import { useUnreadCount } from '@/features/notifications/use-notifications';
 import { useSessionStore } from '@/stores/session-store';
-import { colors } from '@/theme';
+import { colors, components, radii, shadows, spacing, typography } from '@/theme';
 
 /**
  * 07 Home Screen
@@ -44,12 +43,13 @@ export default function HomeScreen() {
   const profile = useSessionStore((state) => state.profile);
   const { data: unreadCount = 0 } = useUnreadCount(true);
 
-  // Data hooks
-  const { data: nearbyDonors = [], isLoading: loadingDonors, refetch: refetchDonors } = useNearbyDonors();
-  const { data: bloodGroupStats = [], isLoading: loadingStats, refetch: refetchStats } = useBloodGroupStats();
+  // Data hooks - single API call for dashboard data (donors + stats)
+  const { data: dashboardData, isLoading: loadingDashboard, refetch: refetchDashboard } = useHomeDashboard();
   const { data: activeRequests = [], isLoading: loadingRequests, refetch: refetchRequests } = useActiveRequests();
 
-  const isLoading = loadingDonors || loadingStats || loadingRequests;
+  const nearbyDonors = dashboardData?.nearbyDonors ?? [];
+  const bloodGroupStats = dashboardData?.bloodGroupStats ?? [];
+  const isLoading = loadingDashboard || loadingRequests;
 
   const firstName = profile?.firstName ?? 'User';
   const city = profile?.location?.city ?? 'Unknown';
@@ -62,8 +62,7 @@ export default function HomeScreen() {
   const userLng = profile?.location?.longitude ?? 90.376;
 
   const handleRefresh = () => {
-    refetchDonors();
-    refetchStats();
+    refetchDashboard();
     refetchRequests();
   };
 
@@ -255,7 +254,7 @@ export default function HomeScreen() {
             <AppText style={styles.sectionTitle}>Donors near you by group</AppText>
             <AppText style={styles.sectionSubtitle}>within 10 km</AppText>
           </View>
-          {loadingStats ? (
+          {loadingDashboard ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
@@ -282,11 +281,23 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <AppText style={styles.sectionTitle}>Available donors nearby</AppText>
-            <Pressable onPress={() => router.push('/(donors)' as any)} accessibilityRole="button">
-              <AppText style={styles.sectionLink}>View donors</AppText>
+            <Pressable
+              onPress={() => router.push({
+                pathname: '/(donors)/search-results',
+                params: {
+                  isAvailable: 'true',
+                  radiusKm: '10',
+                  latitude: userLat.toString(),
+                  longitude: userLng.toString(),
+                  locationName: `${city}${district ? `, ${district}` : ''}`,
+                },
+              } as any)}
+              accessibilityRole="button"
+            >
+              <AppText style={styles.sectionLink}>View all</AppText>
             </Pressable>
           </View>
-          {loadingDonors ? (
+          {loadingDashboard ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
@@ -458,16 +469,14 @@ export default function HomeScreen() {
       </ScrollView>
 
       {/* FAB */}
-      <Pressable
-        style={styles.fab}
+      <FAB
+        icon={
+          <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.textInverse} strokeWidth={2}>
+            <Path d="M12 5v14M5 12h14" />
+          </Svg>
+        }
         onPress={() => router.push('/(requests)/create' as any)}
-        accessibilityRole="button"
-        accessibilityLabel="Request blood"
-      >
-        <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2}>
-          <Path d="M12 5v14M5 12h14" />
-        </Svg>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -480,36 +489,34 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
-    paddingLeft: 20,
+    gap: spacing.md,
+    paddingHorizontal: spacing.base,
+    paddingTop: spacing.base,
+    paddingBottom: spacing.sm,
+    paddingLeft: spacing.lg,
   },
   headerContent: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   greeting: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 19,
-    lineHeight: 24,
+    ...typography.h2,
     color: colors.navy,
   },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
   },
   locationText: {
-    fontSize: 12,
-    color: '#64748B',
+    ...typography.caption,
+    color: colors.textSecondary,
   },
   notificationButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    borderWidth: 1,
+    width: components.iconButton.size,
+    height: components.iconButton.size,
+    borderRadius: radii.full,
+    borderWidth: components.border.default,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
@@ -518,92 +525,92 @@ const styles = StyleSheet.create({
   },
   notificationDot: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: spacing.sm,
+    right: spacing.sm,
     width: 18,
     height: 18,
-    borderRadius: 999,
-    backgroundColor: '#D62839',
+    borderRadius: radii.full,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   notificationDotText: {
     fontSize: 10,
     fontWeight: '700',
-    color: colors.surface,
+    color: colors.textInverse,
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 999,
-    backgroundColor: '#FDECEE',
+    width: components.touchTarget.min,
+    height: components.touchTarget.min,
+    borderRadius: radii.full,
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '700',
-    color: '#B01E2E',
+    color: colors.primaryDark,
   },
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: 100,
-    gap: 16,
+    gap: spacing.base,
   },
   availabilityCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    paddingHorizontal: 14,
-    backgroundColor: '#F3FAF6',
-    borderWidth: 1,
-    borderColor: '#BFE3CF',
-    borderRadius: 14,
+    gap: spacing.md,
+    padding: spacing['md+'],
+    paddingHorizontal: spacing['md+'],
+    backgroundColor: colors.successSurface,
+    borderWidth: components.border.default,
+    borderColor: colors.successMuted,
+    borderRadius: components.input.radius,
   },
   availabilityCardInactive: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.background,
     borderColor: colors.border,
   },
   availabilityDot: {
     width: 10,
     height: 10,
-    borderRadius: 999,
-    backgroundColor: '#2E9D65',
-    shadowColor: '#2E9D65',
+    borderRadius: radii.full,
+    backgroundColor: colors.success,
+    shadowColor: colors.success,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.4,
     shadowRadius: 4,
     elevation: 4,
   },
   availabilityDotInactive: {
-    backgroundColor: '#94A3B8',
-    shadowColor: '#94A3B8',
+    backgroundColor: colors.textMuted,
+    shadowColor: colors.textMuted,
   },
   availabilityContent: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
   },
   availabilityTitle: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '700',
-    color: '#155C39',
+    color: colors.successDark,
   },
   availabilityTitleInactive: {
-    color: '#64748B',
+    color: colors.textSecondary,
   },
   availabilitySubtext: {
-    fontSize: 14,
-    color: '#475569',
+    ...typography.body,
+    color: colors.textSecondary,
   },
   urgentCard: {
-    backgroundColor: '#172B4D',
-    borderRadius: 16,
-    padding: 20,
-    gap: 14,
+    backgroundColor: colors.navy,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    gap: spacing['md+'],
     position: 'relative',
     overflow: 'hidden',
   },
@@ -613,89 +620,86 @@ const styles = StyleSheet.create({
     top: -36,
     width: 150,
     height: 150,
-    borderRadius: 999,
+    borderRadius: radii.full,
     backgroundColor: 'rgba(255,107,107,0.16)',
   },
   urgentBadge: {
     alignSelf: 'flex-start',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 999,
+    paddingVertical: spacing['xs+'],
+    paddingHorizontal: spacing['sm+'],
+    borderRadius: radii.full,
     backgroundColor: 'rgba(255,255,255,0.12)',
   },
   urgentBadgeText: {
-    fontSize: 11,
+    ...typography.caption,
     fontWeight: '600',
-    color: '#FFD5D9',
+    color: colors.accentCoralLight,
   },
   urgentTitle: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 22,
-    lineHeight: 28,
-    color: colors.surface,
+    ...typography.h1,
+    color: colors.textInverse,
   },
   urgentText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#CBD5E1',
+    ...typography.body,
+    color: colors.textDisabled,
   },
   urgentButtons: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing['sm+'],
   },
   urgentButtonPrimary: {
     flex: 1,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#D62839',
+    height: components.touchTarget.comfortable,
+    borderRadius: components.input.radius,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   urgentButtonTextPrimary: {
-    fontSize: 15,
+    ...typography.body,
     fontWeight: '600',
-    color: colors.surface,
+    color: colors.textInverse,
   },
   urgentButtonSecondary: {
-    height: 48,
-    borderRadius: 14,
+    height: components.touchTarget.comfortable,
+    borderRadius: components.input.radius,
     backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: 20,
+    paddingHorizontal: spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   urgentButtonTextSecondary: {
-    fontSize: 15,
+    ...typography.body,
     fontWeight: '600',
-    color: colors.surface,
+    color: colors.textInverse,
   },
   quickActionsGrid: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing['sm+'],
   },
   quickAction: {
     flex: 1,
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   quickActionIcon: {
     width: 56,
     height: 56,
-    borderRadius: 18,
-    backgroundColor: '#FDECEE',
+    borderRadius: radii.xl,
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickActionLabel: {
-    fontSize: 12,
+    ...typography.caption,
     fontWeight: '600',
-    color: '#1F2937',
+    color: colors.textPrimary,
     textAlign: 'center',
   },
   section: {
-    gap: 12,
+    gap: spacing.md,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -703,95 +707,92 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sectionTitle: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 18,
-    lineHeight: 24,
+    ...typography.h2,
     color: colors.navy,
   },
   sectionSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
+    ...typography.caption,
+    color: colors.textSecondary,
   },
   sectionLink: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
-    color: '#D62839',
+    color: colors.primary,
   },
   loadingRow: {
-    padding: 24,
+    padding: spacing.xl,
     alignItems: 'center',
   },
   bloodGroupGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   bloodGroupChip: {
     flex: 1,
     minWidth: '22%',
     height: 60,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: radii.md,
+    borderWidth: components.border.default,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: spacing.xxs,
   },
   bloodGroupChipLow: {
-    backgroundColor: '#FDECEE',
-    borderColor: '#F3B5BC',
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primaryMuted,
   },
   bloodGroupType: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 16,
+    ...typography.h3,
     color: colors.navy,
   },
   bloodGroupCount: {
-    fontSize: 12,
+    ...typography.caption,
     fontWeight: '500',
-    color: '#64748B',
+    color: colors.textSecondary,
   },
   bloodGroupCountLow: {
-    fontSize: 12,
+    ...typography.caption,
     fontWeight: '600',
-    color: '#B01E2E',
+    color: colors.primaryDark,
   },
   list: {
-    gap: 12,
+    gap: spacing.md,
   },
   emptyCard: {
-    padding: 24,
+    padding: spacing.xl,
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: components.input.radius,
   },
   emptyText: {
-    fontSize: 14,
-    color: '#64748B',
+    ...typography.body,
+    color: colors.textSecondary,
   },
   donorCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 16,
+    gap: spacing.md,
+    padding: spacing.base,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
-    borderRadius: 16,
+    borderRadius: radii.lg,
   },
   donorAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 999,
-    backgroundColor: '#E8EDF5',
+    width: components.touchTarget.comfortable,
+    height: components.touchTarget.comfortable,
+    borderRadius: radii.full,
+    backgroundColor: colors.infoLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   donorAvatarText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '700',
     color: colors.navy,
   },
@@ -802,163 +803,144 @@ const styles = StyleSheet.create({
   donorNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing['xs+'],
   },
   donorName: {
-    fontSize: 15,
+    ...typography.body,
     fontWeight: '700',
     color: colors.textPrimary,
   },
   verifiedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-    borderRadius: 6,
-    backgroundColor: '#E6F5ED',
+    gap: spacing.xs,
+    paddingVertical: spacing.xxs,
+    paddingHorizontal: spacing['xs+'],
+    borderRadius: radii.xs,
+    backgroundColor: colors.successLight,
   },
   verifiedText: {
-    fontSize: 11,
+    ...typography.caption,
     fontWeight: '600',
-    color: '#1E7A4C',
+    color: colors.successDark,
   },
   donorLocation: {
-    fontSize: 12,
-    color: '#64748B',
+    ...typography.caption,
+    color: colors.textSecondary,
   },
   bloodGroupBadge: {
     width: 42,
     height: 42,
-    borderRadius: 12,
-    backgroundColor: '#FDECEE',
+    borderRadius: radii.md,
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bloodGroupBadgeText: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 15,
-    color: '#D62839',
+    ...typography.h3,
+    color: colors.primary,
   },
   requestCard: {
-    padding: 16,
+    padding: spacing.base,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
-    borderRadius: 16,
-    gap: 12,
+    borderRadius: radii.lg,
+    gap: spacing.md,
   },
   requestHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: spacing.md,
   },
   requestInfo: {
     flex: 1,
-    gap: 4,
+    gap: spacing.xs,
   },
   requestTitle: {
-    fontSize: 15,
+    ...typography.body,
     fontWeight: '700',
     color: colors.textPrimary,
   },
   requestLocation: {
-    fontSize: 12,
-    color: '#64748B',
+    ...typography.caption,
+    color: colors.textSecondary,
   },
   urgencyBadge: {
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    backgroundColor: '#FEF3C7',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing['sm+'],
+    borderRadius: radii.xs,
+    backgroundColor: colors.warningLight,
   },
   urgencyBadgeUrgent: {
-    backgroundColor: '#FDECEE',
+    backgroundColor: colors.primaryLight,
   },
   urgencyBadgeText: {
-    fontSize: 11,
+    ...typography.caption,
     fontWeight: '700',
-    color: '#92400E',
+    color: colors.warningDark,
   },
   urgencyBadgeTextUrgent: {
-    color: '#B01E2E',
+    color: colors.primaryDark,
   },
   requestFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 12,
-    borderTopWidth: 1,
+    paddingTop: spacing.md,
+    borderTopWidth: components.border.default,
     borderTopColor: colors.border,
   },
   requestTime: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing['xs+'],
   },
   requestTimeText: {
-    fontSize: 13,
-    color: '#64748B',
+    ...typography.bodySmall,
+    color: colors.textSecondary,
   },
   statusBadge: {
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    backgroundColor: '#E8EDF5',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing['sm+'],
+    borderRadius: radii.xs,
+    backgroundColor: colors.infoLight,
   },
   statusBadgeSuccess: {
-    backgroundColor: '#E6F5ED',
+    backgroundColor: colors.successLight,
   },
   statusBadgeText: {
-    fontSize: 11,
+    ...typography.caption,
     fontWeight: '700',
-    color: '#172B4D',
+    color: colors.navy,
   },
   impactCard: {
-    padding: 16,
+    padding: spacing.base,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
-    borderRadius: 16,
-    gap: 16,
+    borderRadius: radii.lg,
+    gap: spacing.base,
   },
   impactGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 16,
+    gap: spacing.base,
   },
   impactStat: {
     width: '47%',
-    gap: 4,
+    gap: spacing.xs,
   },
   impactValue: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 24,
+    ...typography.display,
     color: colors.navy,
   },
   impactLabel: {
-    fontSize: 12,
-    color: '#64748B',
+    ...typography.caption,
+    color: colors.textSecondary,
   },
   impactNote: {
-    fontSize: 12,
-    color: '#64748B',
-    lineHeight: 17,
-  },
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 999,
-    backgroundColor: '#D62839',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: 'rgba(214,40,57,0.4)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 8,
+    ...typography.caption,
+    color: colors.textSecondary,
   },
 });
