@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { AppHeader, AppText, ErrorState, SecondaryButton } from '@/components/ui';
+import { AppHeader, AppText, ErrorState } from '@/components/ui';
 import {
   useNotifications,
   useMarkAsRead,
@@ -116,7 +116,6 @@ function getNotificationText(notification: Notification): string {
 
 /** Get navigation href based on notification type and payload */
 function getNotificationHref(notification: Notification): string {
-  const payload = notification.payload as Record<string, string>;
   const refId = notification.referenceId;
 
   switch (notification.type) {

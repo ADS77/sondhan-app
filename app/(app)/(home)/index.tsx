@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { AppText, FAB, IconButton } from '@/components/ui';
+import { AppText, FAB } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import {
   useHomeDashboard,
@@ -14,7 +14,7 @@ import {
 } from '@/features/home/use-home-data';
 import { useUnreadCount } from '@/features/notifications/use-notifications';
 import { useSessionStore } from '@/stores/session-store';
-import { colors, components, radii, shadows, spacing, typography } from '@/theme';
+import { colors, components, radii, spacing, typography } from '@/theme';
 
 /**
  * 07 Home Screen
@@ -48,7 +48,6 @@ export default function HomeScreen() {
   const { data: dashboardData, isLoading: loadingDashboard, refetch: refetchDashboard } = useHomeDashboard();
   const { data: activeRequests = [], isLoading: loadingRequests, refetch: refetchRequests } = useActiveRequests();
 
-  const nearbyDonors = dashboardData?.nearbyDonors ?? [];
   const bloodGroupStats = dashboardData?.bloodGroupStats ?? [];
 
   // Memoize derived profile values to prevent recalculation on every render
@@ -134,7 +133,8 @@ export default function HomeScreen() {
 
   // Memoize processed donor data to avoid recomputation
   const processedDonors = useMemo(() => {
-    return nearbyDonors.slice(0, 3).map((donor) => {
+    const donors = dashboardData?.nearbyDonors ?? [];
+    return donors.slice(0, 3).map((donor) => {
       const distance = donor.location
         ? calculateDistance(userLat, userLng, donor.location.latitude, donor.location.longitude)
         : 0;
@@ -142,7 +142,7 @@ export default function HomeScreen() {
       const area = donor.location?.district || donor.location?.city || '';
       return { ...donor, distance, donorInitials, area };
     });
-  }, [nearbyDonors, userLat, userLng]);
+  }, [dashboardData?.nearbyDonors, userLat, userLng]);
 
   // Memoize processed request data to avoid recomputation
   const processedRequests = useMemo(() => {
@@ -240,7 +240,7 @@ export default function HomeScreen() {
           <View style={[styles.availabilityDot, !isAvailable && styles.availabilityDotInactive]} />
           <View style={styles.availabilityContent}>
             <AppText style={[styles.availabilityTitle, !isAvailable && styles.availabilityTitleInactive]}>
-              {isAvailable ? "You're available to donate" : 'Not available to donate'}
+              {isAvailable ? 'You are available to donate' : 'Not available to donate'}
             </AppText>
             {bloodGroup && (
               <AppText style={styles.availabilitySubtext}>
@@ -261,7 +261,7 @@ export default function HomeScreen() {
           </View>
           <AppText style={styles.urgentTitle}>Need blood urgently?</AppText>
           <AppText style={styles.urgentText}>
-            Post a request in under a minute. We'll notify matching donors nearby — you stay in
+            Post a request in under a minute. We will notify matching donors nearby — you stay in
             control of who contacts you.
           </AppText>
           <View style={styles.urgentButtons}>

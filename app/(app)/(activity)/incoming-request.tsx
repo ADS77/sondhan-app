@@ -1,10 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppHeader, AppText, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { AppHeader, AppText } from '@/components/ui';
 import {
   useInvitationDetail,
   useAcceptInvitation,
@@ -31,7 +30,6 @@ const DECLINE_REASONS: { label: string; value: DeclineReason }[] = [
 ];
 
 export default function IncomingRequestScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string }>();
   const invitationId = params.id;
@@ -90,6 +88,15 @@ export default function IncomingRequestScreen() {
 
   const handleUndo = useCallback(() => setState('pending'), []);
 
+  // Calculate time remaining - memoized to avoid calling Date.now() on every render
+  // Must be before early returns to satisfy Rules of Hooks
+  const hoursRemaining = useMemo(() => {
+    if (!invitation?.expiresAt) return null;
+    const expiresAt = new Date(invitation.expiresAt);
+    const now = Date.now();
+    return Math.max(0, Math.round((expiresAt.getTime() - now) / (1000 * 60 * 60)));
+  }, [invitation?.expiresAt]);
+
   // Loading state
   if (isLoading) {
     return (
@@ -110,12 +117,6 @@ export default function IncomingRequestScreen() {
       </View>
     );
   }
-
-  // Calculate time remaining
-  const expiresAt = invitation.expiresAt ? new Date(invitation.expiresAt) : null;
-  const hoursRemaining = expiresAt
-    ? Math.max(0, Math.round((expiresAt.getTime() - Date.now()) / (1000 * 60 * 60)))
-    : null;
 
   return (
     <View style={styles.container}>
@@ -192,7 +193,7 @@ export default function IncomingRequestScreen() {
                   Requested by {invitation.requesterName || 'Anonymous'}
                 </AppText>
                 <AppText style={styles.listItemSubtitle}>
-                  Request sent {new Date(invitation.createdAt || invitation.invitedAt || Date.now()).toLocaleDateString()}
+                  Request sent {(invitation.createdAt || invitation.invitedAt) ? new Date(invitation.createdAt || invitation.invitedAt!).toLocaleDateString() : 'Recently'}
                 </AppText>
               </View>
             </View>
@@ -201,7 +202,7 @@ export default function IncomingRequestScreen() {
             {invitation.message && (
               <View style={styles.messageSection}>
                 <AppText style={styles.messageLabel}>Message</AppText>
-                <AppText style={styles.messageText}>"{invitation.message}"</AppText>
+                <AppText style={styles.messageText}>&quot;{invitation.message}&quot;</AppText>
               </View>
             )}
           </View>
@@ -222,7 +223,7 @@ export default function IncomingRequestScreen() {
             </Svg>
             <AppText style={styles.noteText}>
               Your last recorded donation was 2 Aug 2026 (~3.5 months ago). If unsure about eligibility, check
-              with the hospital's blood bank staff before donating.
+              with the hospital&apos;s blood bank staff before donating.
             </AppText>
           </View>
 
@@ -336,7 +337,7 @@ export default function IncomingRequestScreen() {
             <View style={styles.declinedCard}>
               <AppText style={styles.declinedTitle}>Decline request?</AppText>
               <AppText style={styles.declinedSubtitle}>
-                We'll let {invitation.requesterName || 'the requester'} know you're unavailable — no reason is shared unless you add one.
+                We&apos;ll let {invitation.requesterName || 'the requester'} know you&apos;re unavailable — no reason is shared unless you add one.
               </AppText>
               <View style={styles.pillsRow}>
                 {DECLINE_REASONS.map((reason) => (
