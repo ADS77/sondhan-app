@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import type { ReactNode } from 'react';
 
-import { colors, radii, spacing } from '@/theme';
+import { colors, components, shadows, spacing } from '@/theme';
 
 import { AppText } from './app-text';
 
@@ -129,14 +129,10 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: radii.xl,
-    borderTopRightRadius: radii.xl,
+    borderTopLeftRadius: components.modal.radius,
+    borderTopRightRadius: components.modal.radius,
     paddingBottom: spacing.xl,
-    shadowColor: colors.textPrimary,
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 8,
+    ...shadows.lg,
   },
   handleContainer: {
     alignItems: 'center',
@@ -145,25 +141,25 @@ const styles = StyleSheet.create({
   handle: {
     width: 40,
     height: 4,
-    borderRadius: 2,
+    borderRadius: spacing.xxs,
     backgroundColor: colors.border,
   },
   titleContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.base,
-    borderBottomWidth: 1,
+    paddingHorizontal: components.modal.padding,
+    paddingBottom: components.modal.headerPadding,
+    borderBottomWidth: components.border.default,
     borderBottomColor: colors.border,
   },
   contentScroll: {
     flex: 1,
   },
   contentScrollContainer: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: components.modal.padding,
     paddingTop: spacing.base,
     paddingBottom: spacing.lg,
   },
   contentStatic: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: components.modal.padding,
     paddingTop: spacing.base,
     paddingBottom: spacing.lg,
   },

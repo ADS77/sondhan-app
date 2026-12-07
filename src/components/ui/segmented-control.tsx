@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { colors, radii, spacing } from '@/theme';
+import { colors, components, typography } from '@/theme';
 
 import { AppText } from './app-text';
 
@@ -107,32 +107,26 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     backgroundColor: colors.background,
-    borderRadius: radii.md,
-    padding: spacing.xs / 2,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: components.segment.containerRadius,
+    padding: components.segment.padding,
+    gap: components.segment.gap,
   },
   segment: {
     flex: 1,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.base,
+    height: components.segment.height,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: radii.sm,
+    borderRadius: components.segment.radius,
   },
-  segmentFirst: {
-    marginRight: spacing.xs / 2,
-  },
-  segmentLast: {
-    marginLeft: spacing.xs / 2,
-  },
+  segmentFirst: {},
+  segmentLast: {},
   segmentSelected: {
     backgroundColor: colors.surface,
     shadowColor: colors.textPrimary,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowRadius: 3,
+    elevation: 2,
   },
   segmentPressed: {
     backgroundColor: colors.surface,
@@ -142,13 +136,12 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   segmentText: {
-    fontSize: 14,
-    lineHeight: 18,
+    ...typography.bodySmall,
     fontWeight: '600',
     color: colors.textSecondary,
   },
   segmentTextSelected: {
-    color: colors.textPrimary,
+    color: colors.navy,
   },
   segmentTextDisabled: {
     color: colors.textDisabled,

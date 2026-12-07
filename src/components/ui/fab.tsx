@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, components, shadows, spacing, typography } from '@/theme';
 
 import { AppText } from './app-text';
 
@@ -72,15 +72,15 @@ const styles = StyleSheet.create({
   container: {
     position: 'absolute',
     backgroundColor: colors.primary,
-    borderRadius: radii.full,
+    borderRadius: components.fab.radius,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.base,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    minWidth: 56,
-    minHeight: 56,
+    minWidth: components.fab.size,
+    minHeight: components.fab.size,
     ...shadows.lg,
   },
   containerExtended: {
@@ -88,27 +88,25 @@ const styles = StyleSheet.create({
   },
   positionRight: {
     bottom: spacing.xxl,
-    right: spacing.base,
+    right: components.fab.offset,
   },
   positionCenter: {
     bottom: spacing.xxl,
     left: '50%',
-    transform: [{ translateX: -28 }], // Half of minWidth (56px / 2)
+    transform: [{ translateX: -(components.fab.size / 2) }],
   },
   pressed: {
     opacity: 0.8,
     transform: [{ scale: 0.96 }],
   },
   iconContainer: {
-    width: 24,
-    height: 24,
+    width: components.icon.md,
+    height: components.icon.md,
     justifyContent: 'center',
     alignItems: 'center',
   },
   label: {
+    ...typography.button,
     color: colors.textInverse,
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: '600',
   },
 });
