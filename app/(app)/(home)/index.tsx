@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useCallback, useMemo } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -49,22 +50,116 @@ export default function HomeScreen() {
 
   const nearbyDonors = dashboardData?.nearbyDonors ?? [];
   const bloodGroupStats = dashboardData?.bloodGroupStats ?? [];
-  const isLoading = loadingDashboard || loadingRequests;
 
-  const firstName = profile?.firstName ?? 'User';
-  const city = profile?.location?.city ?? 'Unknown';
-  const district = profile?.location?.district ?? '';
-  const bloodGroup = profile?.bloodGroup;
-  const isAvailable = profile?.isAvailable ?? false;
-  const fullName = profile ? `${profile.firstName} ${profile.lastName}`.trim() : '';
-  const initials = fullName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || '??';
-  const userLat = profile?.location?.latitude ?? 23.7465;
-  const userLng = profile?.location?.longitude ?? 90.376;
+  // Memoize derived profile values to prevent recalculation on every render
+  const profileData = useMemo(() => {
+    const firstName = profile?.firstName ?? 'User';
+    const city = profile?.location?.city ?? 'Unknown';
+    const district = profile?.location?.district ?? '';
+    const bloodGroup = profile?.bloodGroup;
+    const isAvailable = profile?.isAvailable ?? false;
+    const fullName = profile ? `${profile.firstName} ${profile.lastName}`.trim() : '';
+    const initials = fullName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || '??';
+    const userLat = profile?.location?.latitude ?? 23.7465;
+    const userLng = profile?.location?.longitude ?? 90.376;
+    return { firstName, city, district, bloodGroup, isAvailable, initials, userLat, userLng };
+  }, [profile]);
 
-  const handleRefresh = () => {
+  const { firstName, city, district, bloodGroup, isAvailable, initials, userLat, userLng } = profileData;
+
+  // Memoize refresh handler
+  const handleRefresh = useCallback(() => {
     refetchDashboard();
     refetchRequests();
-  };
+  }, [refetchDashboard, refetchRequests]);
+
+  // Memoize navigation handlers to prevent closure recreation
+  const navigateToNotifications = useCallback(() => {
+    router.push('/(activity)/notifications' as any);
+  }, []);
+
+  const navigateToProfile = useCallback(() => {
+    router.push('/(profile)' as any);
+  }, []);
+
+  const navigateToAvailability = useCallback(() => {
+    router.push('/(profile)/availability' as any);
+  }, []);
+
+  const navigateToCreateRequest = useCallback(() => {
+    router.push('/(requests)/create' as any);
+  }, []);
+
+  const navigateToDonors = useCallback(() => {
+    router.push('/(donors)' as any);
+  }, []);
+
+  const navigateToMyRequests = useCallback(() => {
+    router.push('/(requests)' as any);
+  }, []);
+
+  const navigateToHistory = useCallback(() => {
+    router.push('/(activity)/donation-history' as any);
+  }, []);
+
+  const navigateToActivity = useCallback(() => {
+    router.push('/(activity)' as any);
+  }, []);
+
+  const navigateToViewAllDonors = useCallback(() => {
+    router.push({
+      pathname: '/(donors)/search-results',
+      params: {
+        isAvailable: 'true',
+        radiusKm: '10',
+        latitude: userLat.toString(),
+        longitude: userLng.toString(),
+        locationName: `${city}${district ? `, ${district}` : ''}`,
+      },
+    } as any);
+  }, [userLat, userLng, city, district]);
+
+  // Memoized handler factories for dynamic navigation
+  const handleBloodGroupPress = useCallback((bloodGroup: string) => {
+    router.push(`/(donors)?bloodGroup=${bloodGroup}` as any);
+  }, []);
+
+  const handleDonorPress = useCallback((donorId: string) => {
+    router.push(`/(donors)/${donorId}` as any);
+  }, []);
+
+  const handleRequestPress = useCallback((requestId: string) => {
+    router.push(`/(requests)/${requestId}` as any);
+  }, []);
+
+  // Memoize processed donor data to avoid recomputation
+  const processedDonors = useMemo(() => {
+    return nearbyDonors.slice(0, 3).map((donor) => {
+      const distance = donor.location
+        ? calculateDistance(userLat, userLng, donor.location.latitude, donor.location.longitude)
+        : 0;
+      const donorInitials = donor.name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
+      const area = donor.location?.district || donor.location?.city || '';
+      return { ...donor, distance, donorInitials, area };
+    });
+  }, [nearbyDonors, userLat, userLng]);
+
+  // Memoize processed request data to avoid recomputation
+  const processedRequests = useMemo(() => {
+    return activeRequests.slice(0, 3).map((request) => {
+      const distance = request.location
+        ? calculateDistance(userLat, userLng, request.location.latitude, request.location.longitude)
+        : 0;
+      const isUrgent = request.urgency === 'CRITICAL';
+      const expiresAt = new Date(request.expiresAt);
+      const timeStr = expiresAt.toLocaleString('en-US', {
+        weekday: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+      return { ...request, distance, isUrgent, timeStr };
+    });
+  }, [activeRequests, userLat, userLng]);
 
   return (
     <View style={styles.container}>
@@ -106,7 +201,7 @@ export default function HomeScreen() {
 
         <Pressable
           style={styles.notificationButton}
-          onPress={() => router.push('/(activity)/notifications' as any)}
+          onPress={navigateToNotifications}
           accessibilityRole="button"
           accessibilityLabel={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
         >
@@ -121,7 +216,7 @@ export default function HomeScreen() {
         </Pressable>
 
         <Pressable
-          onPress={() => router.push('/(profile)' as any)}
+          onPress={navigateToProfile}
           style={styles.avatar}
           accessibilityRole="button"
           accessibilityLabel="Your profile"
@@ -139,7 +234,7 @@ export default function HomeScreen() {
         {/* Availability Status Card */}
         <Pressable
           style={[styles.availabilityCard, !isAvailable && styles.availabilityCardInactive]}
-          onPress={() => router.push('/(profile)/availability' as any)}
+          onPress={navigateToAvailability}
           accessibilityRole="button"
         >
           <View style={[styles.availabilityDot, !isAvailable && styles.availabilityDotInactive]} />
@@ -172,7 +267,7 @@ export default function HomeScreen() {
           <View style={styles.urgentButtons}>
             <Pressable
               style={styles.urgentButtonPrimary}
-              onPress={() => router.push('/(requests)/create' as any)}
+              onPress={navigateToCreateRequest}
               accessibilityRole="button"
             >
               <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
@@ -182,7 +277,7 @@ export default function HomeScreen() {
             </Pressable>
             <Pressable
               style={styles.urgentButtonSecondary}
-              onPress={() => router.push('/(donors)' as any)}
+              onPress={navigateToDonors}
               accessibilityRole="button"
             >
               <AppText style={styles.urgentButtonTextSecondary}>Find donors</AppText>
@@ -194,7 +289,7 @@ export default function HomeScreen() {
         <View style={styles.quickActionsGrid}>
           <Pressable
             style={styles.quickAction}
-            onPress={() => router.push('/(donors)' as any)}
+            onPress={navigateToDonors}
             accessibilityRole="button"
           >
             <View style={styles.quickActionIcon}>
@@ -208,7 +303,7 @@ export default function HomeScreen() {
 
           <Pressable
             style={styles.quickAction}
-            onPress={() => router.push('/(requests)/create' as any)}
+            onPress={navigateToCreateRequest}
             accessibilityRole="button"
           >
             <View style={styles.quickActionIcon}>
@@ -222,7 +317,7 @@ export default function HomeScreen() {
 
           <Pressable
             style={styles.quickAction}
-            onPress={() => router.push('/(requests)' as any)}
+            onPress={navigateToMyRequests}
             accessibilityRole="button"
           >
             <View style={[styles.quickActionIcon, { backgroundColor: '#E8EDF5' }]}>
@@ -235,7 +330,7 @@ export default function HomeScreen() {
 
           <Pressable
             style={styles.quickAction}
-            onPress={() => router.push('/(activity)/donation-history' as any)}
+            onPress={navigateToHistory}
             accessibilityRole="button"
           >
             <View style={[styles.quickActionIcon, { backgroundColor: '#E8EDF5' }]}>
@@ -264,7 +359,7 @@ export default function HomeScreen() {
                 <Pressable
                   key={group.bloodGroup}
                   style={[styles.bloodGroupChip, group.low && styles.bloodGroupChipLow]}
-                  onPress={() => router.push(`/(donors)?bloodGroup=${group.bloodGroup}` as any)}
+                  onPress={() => handleBloodGroupPress(group.bloodGroup)}
                   accessibilityRole="button"
                 >
                   <AppText style={styles.bloodGroupType}>{group.type}</AppText>
@@ -281,19 +376,7 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <AppText style={styles.sectionTitle}>Available donors nearby</AppText>
-            <Pressable
-              onPress={() => router.push({
-                pathname: '/(donors)/search-results',
-                params: {
-                  isAvailable: 'true',
-                  radiusKm: '10',
-                  latitude: userLat.toString(),
-                  longitude: userLng.toString(),
-                  locationName: `${city}${district ? `, ${district}` : ''}`,
-                },
-              } as any)}
-              accessibilityRole="button"
-            >
+            <Pressable onPress={navigateToViewAllDonors} accessibilityRole="button">
               <AppText style={styles.sectionLink}>View all</AppText>
             </Pressable>
           </View>
@@ -301,50 +384,42 @@ export default function HomeScreen() {
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
-          ) : nearbyDonors.length > 0 ? (
+          ) : processedDonors.length > 0 ? (
             <View style={styles.list}>
-              {nearbyDonors.slice(0, 3).map((donor) => {
-                const distance = donor.location
-                  ? calculateDistance(userLat, userLng, donor.location.latitude, donor.location.longitude)
-                  : 0;
-                const initials = donor.name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
-                const area = donor.location?.district || donor.location?.city || '';
-
-                return (
-                  <Pressable
-                    key={donor.id}
-                    style={styles.donorCard}
-                    onPress={() => router.push(`/(donors)/${donor.id}` as any)}
-                    accessibilityRole="button"
-                  >
-                    <View style={styles.donorAvatar}>
-                      <AppText style={styles.donorAvatarText}>{initials}</AppText>
+              {processedDonors.map((donor) => (
+                <Pressable
+                  key={donor.id}
+                  style={styles.donorCard}
+                  onPress={() => handleDonorPress(donor.id)}
+                  accessibilityRole="button"
+                >
+                  <View style={styles.donorAvatar}>
+                    <AppText style={styles.donorAvatarText}>{donor.donorInitials}</AppText>
+                  </View>
+                  <View style={styles.donorInfo}>
+                    <View style={styles.donorNameRow}>
+                      <AppText style={styles.donorName}>{donor.name}</AppText>
+                      {donor.isVerified && (
+                        <View style={styles.verifiedBadge}>
+                          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#2E9D65" strokeWidth={1.8}>
+                            <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
+                            <Path d="m9 12 2 2 4-4" />
+                          </Svg>
+                          <AppText style={styles.verifiedText}>Verified</AppText>
+                        </View>
+                      )}
                     </View>
-                    <View style={styles.donorInfo}>
-                      <View style={styles.donorNameRow}>
-                        <AppText style={styles.donorName}>{donor.name}</AppText>
-                        {donor.isVerified && (
-                          <View style={styles.verifiedBadge}>
-                            <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#2E9D65" strokeWidth={1.8}>
-                              <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
-                              <Path d="m9 12 2 2 4-4" />
-                            </Svg>
-                            <AppText style={styles.verifiedText}>Verified</AppText>
-                          </View>
-                        )}
-                      </View>
-                      <AppText style={styles.donorLocation}>
-                        {formatDistance(distance)} · {area}
-                      </AppText>
-                    </View>
-                    <View style={styles.bloodGroupBadge}>
-                      <AppText style={styles.bloodGroupBadgeText}>
-                        {formatBloodGroup(donor.bloodGroup)}
-                      </AppText>
-                    </View>
-                  </Pressable>
-                );
-              })}
+                    <AppText style={styles.donorLocation}>
+                      {formatDistance(donor.distance)} · {donor.area}
+                    </AppText>
+                  </View>
+                  <View style={styles.bloodGroupBadge}>
+                    <AppText style={styles.bloodGroupBadgeText}>
+                      {formatBloodGroup(donor.bloodGroup)}
+                    </AppText>
+                  </View>
+                </Pressable>
+              ))}
             </View>
           ) : (
             <View style={styles.emptyCard}>
@@ -357,7 +432,7 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <AppText style={styles.sectionTitle}>Active requests near you</AppText>
-            <Pressable onPress={() => router.push('/(activity)' as any)} accessibilityRole="button">
+            <Pressable onPress={navigateToActivity} accessibilityRole="button">
               <AppText style={styles.sectionLink}>See all</AppText>
             </Pressable>
           </View>
@@ -365,64 +440,51 @@ export default function HomeScreen() {
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
-          ) : activeRequests.length > 0 ? (
+          ) : processedRequests.length > 0 ? (
             <View style={styles.list}>
-              {activeRequests.slice(0, 3).map((request) => {
-                const distance = request.location
-                  ? calculateDistance(userLat, userLng, request.location.latitude, request.location.longitude)
-                  : 0;
-                const isUrgent = request.urgency === 'CRITICAL';
-                const expiresAt = new Date(request.expiresAt);
-                const timeStr = expiresAt.toLocaleString('en-US', {
-                  weekday: 'short',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                });
-
-                return (
-                  <Pressable
-                    key={request.id}
-                    style={styles.requestCard}
-                    onPress={() => router.push(`/(requests)/${request.id}` as any)}
-                    accessibilityRole="button"
-                  >
-                    <View style={styles.requestHeader}>
-                      <View style={styles.bloodGroupBadge}>
-                        <AppText style={styles.bloodGroupBadgeText}>
-                          {formatBloodGroup(request.bloodGroup)}
-                        </AppText>
-                      </View>
-                      <View style={styles.requestInfo}>
-                        <AppText style={styles.requestTitle}>
-                          {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {request.location.address || request.location.city}
-                        </AppText>
-                        <AppText style={styles.requestLocation}>
-                          {request.location.city} · {formatDistance(distance)} away
-                        </AppText>
-                      </View>
-                      <View style={[styles.urgencyBadge, isUrgent && styles.urgencyBadgeUrgent]}>
-                        <AppText style={[styles.urgencyBadgeText, isUrgent && styles.urgencyBadgeTextUrgent]}>
-                          {URGENCY_LABELS[request.urgency] || request.urgency}
-                        </AppText>
-                      </View>
+              {processedRequests.map((request) => (
+                <Pressable
+                  key={request.id}
+                  style={styles.requestCard}
+                  onPress={() => handleRequestPress(request.id)}
+                  accessibilityRole="button"
+                >
+                  <View style={styles.requestHeader}>
+                    <View style={styles.bloodGroupBadge}>
+                      <AppText style={styles.bloodGroupBadgeText}>
+                        {formatBloodGroup(request.bloodGroup)}
+                      </AppText>
                     </View>
-                    <View style={styles.requestFooter}>
-                      <View style={styles.requestTime}>
-                        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                          <Circle cx="12" cy="12" r="9" />
-                          <Path d="M12 7v5l3 2" />
-                        </Svg>
-                        <AppText style={styles.requestTimeText}>By {timeStr}</AppText>
-                      </View>
-                      <View style={[styles.statusBadge, request.status === 'ACCEPTED' && styles.statusBadgeSuccess]}>
-                        <AppText style={styles.statusBadgeText}>
-                          {STATUS_LABELS[request.status] || request.status}
-                        </AppText>
-                      </View>
+                    <View style={styles.requestInfo}>
+                      <AppText style={styles.requestTitle}>
+                        {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {request.location.address || request.location.city}
+                      </AppText>
+                      <AppText style={styles.requestLocation}>
+                        {request.location.city} · {formatDistance(request.distance)} away
+                      </AppText>
                     </View>
-                  </Pressable>
-                );
-              })}
+                    <View style={[styles.urgencyBadge, request.isUrgent && styles.urgencyBadgeUrgent]}>
+                      <AppText style={[styles.urgencyBadgeText, request.isUrgent && styles.urgencyBadgeTextUrgent]}>
+                        {URGENCY_LABELS[request.urgency] || request.urgency}
+                      </AppText>
+                    </View>
+                  </View>
+                  <View style={styles.requestFooter}>
+                    <View style={styles.requestTime}>
+                      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                        <Circle cx="12" cy="12" r="9" />
+                        <Path d="M12 7v5l3 2" />
+                      </Svg>
+                      <AppText style={styles.requestTimeText}>By {request.timeStr}</AppText>
+                    </View>
+                    <View style={[styles.statusBadge, request.status === 'ACCEPTED' && styles.statusBadgeSuccess]}>
+                      <AppText style={styles.statusBadgeText}>
+                        {STATUS_LABELS[request.status] || request.status}
+                      </AppText>
+                    </View>
+                  </View>
+                </Pressable>
+              ))}
             </View>
           ) : (
             <View style={styles.emptyCard}>
@@ -435,7 +497,7 @@ export default function HomeScreen() {
         <View style={styles.impactCard}>
           <View style={styles.sectionHeader}>
             <AppText style={styles.sectionTitle}>Your impact</AppText>
-            <Pressable onPress={() => router.push('/(activity)/donation-history' as any)} accessibilityRole="button">
+            <Pressable onPress={navigateToHistory} accessibilityRole="button">
               <AppText style={styles.sectionLink}>View history</AppText>
             </Pressable>
           </View>
@@ -475,7 +537,7 @@ export default function HomeScreen() {
             <Path d="M12 5v14M5 12h14" />
           </Svg>
         }
-        onPress={() => router.push('/(requests)/create' as any)}
+        onPress={navigateToCreateRequest}
       />
     </View>
   );

@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -46,7 +46,7 @@ export default function IncomingRequestScreen() {
   const declineMutation = useDeclineInvitation();
   const askMutation = useAskQuestion();
 
-  const handleAccept = async () => {
+  const handleAccept = useCallback(async () => {
     if (!invitationId) return;
     try {
       await acceptMutation.mutateAsync(invitationId);
@@ -54,11 +54,11 @@ export default function IncomingRequestScreen() {
     } catch (error) {
       console.error('Failed to accept:', error);
     }
-  };
+  }, [invitationId, acceptMutation]);
 
-  const handleDecline = () => setState('declined');
+  const handleDecline = useCallback(() => setState('declined'), []);
 
-  const handleConfirmDecline = async () => {
+  const handleConfirmDecline = useCallback(async () => {
     if (!invitationId) return;
     try {
       await declineMutation.mutateAsync({
@@ -70,11 +70,11 @@ export default function IncomingRequestScreen() {
     } catch (error) {
       console.error('Failed to decline:', error);
     }
-  };
+  }, [invitationId, selectedReason, declineMutation, router]);
 
-  const handleAsk = () => setState('asked');
+  const handleAsk = useCallback(() => setState('asked'), []);
 
-  const handleSendQuestion = async () => {
+  const handleSendQuestion = useCallback(async () => {
     if (!invitationId || !question.trim()) return;
     try {
       await askMutation.mutateAsync({
@@ -86,9 +86,9 @@ export default function IncomingRequestScreen() {
     } catch (error) {
       console.error('Failed to send question:', error);
     }
-  };
+  }, [invitationId, question, askMutation]);
 
-  const handleUndo = () => setState('pending');
+  const handleUndo = useCallback(() => setState('pending'), []);
 
   // Loading state
   if (isLoading) {

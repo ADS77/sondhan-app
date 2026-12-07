@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -190,15 +190,18 @@ export default function NotificationsScreen() {
 
   const filters: FilterType[] = ['All', 'Requests', 'Chats', 'Donations', 'Reminders'];
 
-  // Filter notifications by category
-  const filteredNotifications = (notifications ?? []).filter((n) => {
-    if (filter === 'All') return true;
-    return getFilterCategory(n.type) === filter;
-  });
-
-  // Group by Today vs Earlier
-  const todayNotifications = filteredNotifications.filter((n) => isToday(n.createdAtEpochMs));
-  const earlierNotifications = filteredNotifications.filter((n) => !isToday(n.createdAtEpochMs));
+  // Memoize filtered and grouped notifications to avoid recomputation on every render
+  const { todayNotifications, earlierNotifications, filteredCount } = useMemo(() => {
+    const filtered = (notifications ?? []).filter((n) => {
+      if (filter === 'All') return true;
+      return getFilterCategory(n.type) === filter;
+    });
+    return {
+      todayNotifications: filtered.filter((n) => isToday(n.createdAtEpochMs)),
+      earlierNotifications: filtered.filter((n) => !isToday(n.createdAtEpochMs)),
+      filteredCount: filtered.length,
+    };
+  }, [notifications, filter]);
 
   const handleMarkAllRead = useCallback(() => {
     markAllAsReadMutation.mutate();
@@ -312,7 +315,7 @@ export default function NotificationsScreen() {
           )}
 
           {/* Empty state */}
-          {!isLoading && filteredNotifications.length === 0 && (
+          {!isLoading && filteredCount === 0 && (
             <View style={styles.emptyState}>
               <AppText style={styles.emptyStateTitle}>No notifications</AppText>
               <AppText style={styles.emptyStateSubtitle}>
