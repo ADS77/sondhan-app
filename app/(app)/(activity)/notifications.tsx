@@ -1,10 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { AppText, ErrorState } from '@/components/ui';
+import { AppHeader, AppText, ErrorState, SecondaryButton } from '@/components/ui';
 import {
   useNotifications,
   useMarkAsRead,
@@ -12,7 +11,7 @@ import {
   type Notification,
   type NotificationType,
 } from '@/features/notifications/use-notifications';
-import { colors } from '@/theme';
+import { colors, components, radii, spacing, typography } from '@/theme';
 
 /**
  * 31 Notifications Screen
@@ -128,7 +127,9 @@ function getNotificationHref(notification: Notification): string {
       return refId ? `/(requests)/${refId}` : '/(requests)';
     case 'DONOR_ALERT':
     case 'URGENT_REQUEST_ALERT':
-      return refId ? `/(activity)/incoming-request?id=${refId}` : '/(activity)/incoming-request';
+      // refId is the REQUEST ID, not invitation ID
+      // Navigate to request details instead of incoming-request
+      return refId ? `/(requests)/${refId}` : '/(activity)';
     case 'DONATION_COMPLETED':
       return refId ? `/(activity)/confirm-donation?id=${refId}` : '/(activity)/confirm-donation';
     case 'DONATION_APPROVED':
@@ -180,7 +181,6 @@ function isToday(epochMs: number): boolean {
 }
 
 export default function NotificationsScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [filter, setFilter] = useState<FilterType>('All');
 
@@ -266,24 +266,22 @@ export default function NotificationsScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityRole="button">
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-            <Path d="m15 18-6-6 6-6" />
-          </Svg>
-        </Pressable>
-        <AppText style={styles.headerTitle}>Notifications</AppText>
-        <Pressable
-          onPress={handleMarkAllRead}
-          style={styles.markReadButton}
-          accessibilityRole="button"
-          disabled={markAllAsReadMutation.isPending}
-        >
-          <AppText style={styles.markReadButtonText}>
-            {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark all read'}
-          </AppText>
-        </Pressable>
-      </View>
+      <AppHeader
+        title="Notifications"
+        backAction="back"
+        rightAction={
+          <Pressable
+            onPress={handleMarkAllRead}
+            style={styles.markReadButton}
+            accessibilityRole="button"
+            disabled={markAllAsReadMutation.isPending}
+          >
+            <AppText variant="body" color="primary" style={styles.markReadButtonText}>
+              {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark all read'}
+            </AppText>
+          </Pressable>
+        }
+      />
 
       {/* Filter pills */}
       <View style={styles.filterContainer}>
@@ -357,57 +355,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: 12,
-    paddingRight: 8,
-    paddingTop: 12,
-    paddingBottom: 10,
-    minHeight: 64,
-    backgroundColor: colors.surface,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.navy,
-    textAlign: 'center',
-  },
   markReadButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1.5,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.sm,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   markReadButtonText: {
-    fontSize: 14,
     fontWeight: '600',
-    color: colors.primary,
   },
   filterContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingBottom: 8,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
   filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
+    paddingHorizontal: spacing['md+'],
+    paddingVertical: spacing['sm+'],
+    borderRadius: radii.full,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
   },
   filterPillActive: {
@@ -415,80 +386,80 @@ const styles = StyleSheet.create({
     borderColor: colors.navy,
   },
   filterPillText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
     color: colors.navy,
   },
   filterPillTextActive: {
-    color: colors.surface,
+    color: colors.textInverse,
   },
   scrollView: {
     flex: 1,
   },
   body: {
-    padding: 20,
-    paddingTop: 8,
-    paddingBottom: 32,
-    gap: 8,
+    padding: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
+    gap: spacing.sm,
   },
   loadingContainer: {
-    padding: 32,
+    padding: spacing.xxl,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: spacing.md,
   },
   loadingText: {
-    fontSize: 14,
+    ...typography.body,
     color: colors.textSecondary,
   },
   emptyState: {
-    padding: 32,
-    borderRadius: 16,
+    padding: spacing.xxl,
+    borderRadius: radii.lg,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   emptyStateTitle: {
-    fontSize: 16,
+    ...typography.body,
     fontWeight: '600',
     color: colors.navy,
   },
   emptyStateSubtitle: {
-    fontSize: 14,
+    ...typography.body,
     color: colors.textSecondary,
     textAlign: 'center',
   },
   sectionLabel: {
-    fontSize: 12,
+    ...typography.caption,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   list: {
-    borderRadius: 16,
+    borderRadius: radii.lg,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
     overflow: 'hidden',
   },
   notificationItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: 14,
-    borderBottomWidth: 1,
+    padding: spacing['md+'],
+    borderBottomWidth: components.border.default,
     borderBottomColor: colors.border,
-    gap: 12,
+    gap: spacing.md,
   },
   notificationItemUnread: {
-    backgroundColor: '#FFF7F8',
+    backgroundColor: colors.primarySurface,
   },
   notificationIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: components.touchTarget.min,
+    height: components.touchTarget.min,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -497,41 +468,40 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   notificationText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#334155',
+    ...typography.body,
+    color: colors.textSecondary,
   },
   notificationTextUnread: {
     fontWeight: '600',
-    color: '#1F2937',
+    color: colors.textPrimary,
   },
   notificationMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing['xs+'],
   },
   bloodGroupBadgeTiny: {
     width: 30,
     height: 20,
-    borderRadius: 6,
+    borderRadius: radii.xs,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bloodGroupBadgeTinyText: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 11,
-    color: colors.surface,
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textInverse,
   },
   notificationTime: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.textSecondary,
   },
   unreadDot: {
     width: 9,
     height: 9,
-    borderRadius: 999,
+    borderRadius: radii.full,
     backgroundColor: colors.primary,
-    marginTop: 6,
+    marginTop: spacing['xs+'],
   },
 });

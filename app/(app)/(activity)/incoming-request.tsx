@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import { AppHeader, AppText, PrimaryButton, SecondaryButton } from '@/components/ui';
 import {
   useInvitationDetail,
   useAcceptInvitation,
@@ -13,7 +13,7 @@ import {
   type DeclineReason,
 } from '@/features/invitations/use-invitations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
-import { colors } from '@/theme';
+import { colors, components, radii, spacing, typography } from '@/theme';
 
 /**
  * 18 Incoming Request Screen
@@ -120,17 +120,17 @@ export default function IncomingRequestScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityRole="button">
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-            <Path d="m15 18-6-6 6-6" />
-          </Svg>
-        </Pressable>
-        <AppText style={styles.headerTitle}>Blood request for you</AppText>
-        <AppText style={styles.expiresText}>
-          {hoursRemaining !== null ? `Expires in ${hoursRemaining} h` : ''}
-        </AppText>
-      </View>
+      <AppHeader
+        title="Blood request for you"
+        backAction="back"
+        rightAction={
+          hoursRemaining !== null ? (
+            <AppText variant="caption" color="textSecondary" style={styles.expiresText}>
+              Expires in {hoursRemaining} h
+            </AppText>
+          ) : undefined
+        }
+      />
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         <View style={styles.body}>
@@ -140,7 +140,7 @@ export default function IncomingRequestScreen() {
             <View style={styles.requestHeader}>
               <View style={styles.bloodGroupBadgeLarge}>
                 <AppText style={styles.bloodGroupBadgeLargeText}>
-                  {formatBloodGroup(invitation.bloodGroup)}
+                  {invitation.bloodGroup ? formatBloodGroup(invitation.bloodGroup as any) : '?'}
                 </AppText>
               </View>
               <View style={styles.requestHeaderContent}>
@@ -192,7 +192,7 @@ export default function IncomingRequestScreen() {
                   Requested by {invitation.requesterName || 'Anonymous'}
                 </AppText>
                 <AppText style={styles.listItemSubtitle}>
-                  Request sent {new Date(invitation.createdAt).toLocaleDateString()}
+                  Request sent {new Date(invitation.createdAt || invitation.invitedAt || Date.now()).toLocaleDateString()}
                 </AppText>
               </View>
             </View>
@@ -279,16 +279,55 @@ export default function IncomingRequestScreen() {
                   </AppText>
                 </View>
               </View>
-              <Pressable
-                style={styles.openChatButton}
-                onPress={() => router.push(`/(activity)/chat/${invitation.requestId}` as any)}
-                accessibilityRole="button"
-              >
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                  <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
-                </Svg>
-                <AppText style={styles.openChatButtonText}>Open chat</AppText>
-              </Pressable>
+
+              {/* Location confirmation */}
+              <View style={styles.locationConfirmCard}>
+                <View style={styles.locationConfirmIcon}>
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.primary} strokeWidth={1.8}>
+                    <Path d="M12 2a7 7 0 0 1 7 7c0 5.25-7 13-7 13S5 14.25 5 9a7 7 0 0 1 7-7z" />
+                    <Circle cx="12" cy="9" r="2.5" />
+                  </Svg>
+                </View>
+                <View style={styles.locationConfirmContent}>
+                  <AppText style={styles.locationConfirmLabel}>Donation location</AppText>
+                  <AppText style={styles.locationConfirmText}>
+                    {invitation.hospitalName || invitation.city || 'Location to be confirmed'}
+                    {invitation.approxDistanceKm ? ` (~${invitation.approxDistanceKm.toFixed(1)} km)` : ''}
+                  </AppText>
+                </View>
+              </View>
+
+              {/* Action buttons */}
+              <View style={styles.acceptedActions}>
+                <Pressable
+                  style={styles.scheduleButton}
+                  onPress={() => router.push({
+                    pathname: '/(activity)/schedule-donation',
+                    params: {
+                      requestId: invitation.requestId,
+                      donorId: invitation.donorId,
+                      requesterName: invitation.requesterName || 'Requester',
+                    },
+                  } as any)}
+                  accessibilityRole="button"
+                >
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
+                    <Rect x="3" y="5" width="18" height="16" rx="2" />
+                    <Path d="M3 10h18M8 3v4M16 3v4" />
+                  </Svg>
+                  <AppText style={styles.scheduleButtonText}>Schedule donation time</AppText>
+                </Pressable>
+                <Pressable
+                  style={styles.openChatButton}
+                  onPress={() => router.push(`/(activity)/chat/${invitation.requestId}` as any)}
+                  accessibilityRole="button"
+                >
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                    <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
+                  </Svg>
+                  <AppText style={styles.openChatButtonText}>Open chat</AppText>
+                </Pressable>
+              </View>
             </View>
           )}
 
@@ -389,274 +428,289 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 10,
-    minHeight: 64,
-    backgroundColor: colors.surface,
-    gap: 8,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.navy,
-  },
   expiresText: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    paddingRight: 12,
+    paddingRight: spacing.md,
   },
   scrollView: {
     flex: 1,
   },
   body: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 28,
-    gap: 16,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xxl,
+    gap: spacing.base,
   },
   requestCard: {
-    borderRadius: 16,
+    borderRadius: radii.lg,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
     overflow: 'hidden',
   },
   requestHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 18,
-    paddingHorizontal: 16,
-    backgroundColor: '#FDECEE',
-    gap: 14,
+    padding: spacing['base+'],
+    paddingHorizontal: spacing.base,
+    backgroundColor: colors.primaryLight,
+    gap: spacing['md+'],
   },
   bloodGroupBadgeLarge: {
     width: 56,
     height: 56,
-    borderRadius: 12,
-    backgroundColor: '#D62839',
+    borderRadius: radii.md,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bloodGroupBadgeLargeText: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 20,
-    color: '#fff',
+    ...typography.h1,
+    color: colors.textInverse,
   },
   requestHeaderContent: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   requestTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+    ...typography.h2,
     color: colors.navy,
   },
   requestUrgency: {
-    fontSize: 13,
-    color: '#8E1824',
+    ...typography.bodySmall,
+    color: colors.primaryDark,
   },
   urgentBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: '#fff',
+    paddingHorizontal: spacing['sm+'],
+    paddingVertical: spacing.xs,
+    borderRadius: radii.full,
+    backgroundColor: colors.surface,
   },
   urgentBadgeText: {
-    fontSize: 13,
+    ...typography.bodySmall,
     fontWeight: '500',
-    color: '#D97706',
+    color: colors.warningDark,
   },
   listItem: {
     flexDirection: 'row',
-    padding: 14,
-    paddingHorizontal: 16,
-    gap: 12,
-    borderTopWidth: 1,
+    padding: spacing['md+'],
+    paddingHorizontal: spacing.base,
+    gap: spacing.md,
+    borderTopWidth: components.border.default,
     borderTopColor: colors.border,
   },
   iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
+    width: components.iconButton.size,
+    height: components.iconButton.size,
+    borderRadius: radii.full,
     backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   listItemContent: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   listItemTitle: {
-    fontSize: 15,
+    ...typography.body,
     fontWeight: '600',
     color: colors.navy,
   },
   listItemSubtitle: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.textSecondary,
   },
   messageSection: {
-    padding: 14,
-    paddingHorizontal: 16,
-    gap: 4,
+    padding: spacing['md+'],
+    paddingHorizontal: spacing.base,
+    gap: spacing.xs,
   },
   messageLabel: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.textSecondary,
   },
   messageText: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#1F2937',
+    ...typography.bodySmall,
+    color: colors.textPrimary,
   },
   note: {
     flexDirection: 'row',
-    gap: 8,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    borderWidth: components.border.default,
     borderColor: colors.border,
   },
   noteText: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#64748B',
+    ...typography.bodySmall,
+    color: colors.textSecondary,
   },
   actionsContainer: {
-    gap: 10,
+    gap: spacing['sm+'],
   },
   acceptButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#2E9D65',
+    gap: spacing.sm,
+    height: components.button.height,
+    borderRadius: components.button.radius,
+    backgroundColor: colors.success,
   },
   acceptButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.surface,
+    ...typography.button,
+    color: colors.textInverse,
   },
   twoColumnGrid: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
   secondaryButton: {
     flex: 1,
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    height: components.button.height,
+    borderRadius: components.button.radius,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.button,
     color: colors.navy,
   },
   privacyNote: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.textSecondary,
     textAlign: 'center',
   },
   acceptedCard: {
-    padding: 16,
-    borderRadius: 16,
-    backgroundColor: '#F3FAF6',
-    borderWidth: 1,
-    borderColor: '#BFE3CF',
-    gap: 12,
+    padding: spacing.base,
+    borderRadius: radii.lg,
+    backgroundColor: colors.successSurface,
+    borderWidth: components.border.default,
+    borderColor: colors.successMuted,
+    gap: spacing.md,
   },
   acceptedRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
   },
   successIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
+    width: components.iconButton.size,
+    height: components.iconButton.size,
+    borderRadius: radii.full,
     backgroundColor: colors.surface,
     borderWidth: 2,
-    borderColor: '#BFE3CF',
+    borderColor: colors.successMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   acceptedContent: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   acceptedTitle: {
-    fontSize: 16,
+    ...typography.body,
     fontWeight: '600',
     color: colors.navy,
   },
   acceptedSubtitle: {
-    fontSize: 12,
+    ...typography.caption,
     color: colors.textSecondary,
+  },
+  locationConfirmCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    borderWidth: components.border.default,
+    borderColor: colors.border,
+    gap: spacing['sm+'],
+  },
+  locationConfirmIcon: {
+    width: components.iconButton.sizeSmall,
+    height: components.iconButton.sizeSmall,
+    borderRadius: radii.sm,
+    backgroundColor: colors.primarySurface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  locationConfirmContent: {
+    flex: 1,
+    gap: spacing.xxs,
+  },
+  locationConfirmLabel: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  locationConfirmText: {
+    ...typography.body,
+    fontWeight: '500',
+    color: colors.navy,
+  },
+  acceptedActions: {
+    gap: spacing['sm+'],
+  },
+  scheduleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    height: components.button.height,
+    borderRadius: components.button.radius,
+    backgroundColor: colors.navy,
+  },
+  scheduleButtonText: {
+    ...typography.button,
+    color: colors.textInverse,
   },
   openChatButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    gap: spacing.sm,
+    height: components.button.height,
+    borderRadius: components.button.radius,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   openChatButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.button,
     color: colors.navy,
   },
   declinedCard: {
-    padding: 16,
-    borderRadius: 16,
+    padding: spacing.base,
+    borderRadius: radii.lg,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
-    gap: 10,
+    gap: spacing['sm+'],
   },
   declinedTitle: {
-    fontSize: 16,
+    ...typography.body,
     fontWeight: '600',
     color: colors.navy,
   },
   declinedSubtitle: {
-    fontSize: 13,
+    ...typography.bodySmall,
     color: colors.textSecondary,
   },
   pillsRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
     flexWrap: 'wrap',
   },
   pill: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
+    paddingHorizontal: spacing['md+'],
+    paddingVertical: spacing['sm+'],
+    borderRadius: radii.full,
     backgroundColor: colors.background,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
   },
   pillSelected: {
@@ -664,58 +718,58 @@ const styles = StyleSheet.create({
     borderColor: colors.navy,
   },
   pillText: {
-    fontSize: 14,
+    ...typography.body,
     color: colors.navy,
   },
   pillTextSelected: {
-    color: colors.surface,
+    color: colors.textInverse,
   },
   undoButton: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 10,
-    borderWidth: 1.5,
+    paddingHorizontal: spacing['md+'],
+    height: components.iconButton.sizeSmall,
+    borderRadius: radii.sm,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   undoButtonText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
-    color: '#D62839',
+    color: colors.primary,
   },
   askedCard: {
-    padding: 16,
-    borderRadius: 16,
+    padding: spacing.base,
+    borderRadius: radii.lg,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: components.border.default,
     borderColor: colors.border,
-    gap: 10,
+    gap: spacing['sm+'],
   },
   askedTitle: {
-    fontSize: 16,
+    ...typography.body,
     fontWeight: '600',
     color: colors.navy,
   },
   input: {
-    minHeight: 52,
+    minHeight: components.input.height,
     maxHeight: 120,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    paddingHorizontal: components.input.horizontalPadding,
+    paddingVertical: spacing['md+'],
+    borderRadius: components.input.radius,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    fontSize: 15,
+    ...typography.body,
     color: colors.navy,
   },
   secondaryButtonSmall: {
     flex: 1,
-    height: 36,
-    borderRadius: 10,
-    borderWidth: 1.5,
+    height: components.iconButton.sizeSmall,
+    borderRadius: radii.sm,
+    borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: 'center',
@@ -723,16 +777,16 @@ const styles = StyleSheet.create({
   },
   primaryButtonSmall: {
     flex: 1,
-    height: 36,
-    borderRadius: 10,
+    height: components.iconButton.sizeSmall,
+    borderRadius: radii.sm,
     backgroundColor: colors.navy,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryButtonSmallText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
-    color: colors.surface,
+    color: colors.textInverse,
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -742,33 +796,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   errorText: {
-    fontSize: 15,
+    ...typography.body,
     color: colors.primary,
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: spacing.base,
   },
   retryButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing['sm+'],
+    borderRadius: radii.sm,
     backgroundColor: colors.navy,
   },
   retryButtonText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
-    color: colors.surface,
+    color: colors.textInverse,
   },
   declineConfirmButton: {
     flex: 1,
-    height: 36,
-    borderRadius: 10,
+    height: components.iconButton.sizeSmall,
+    borderRadius: radii.sm,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   declineConfirmButtonText: {
-    fontSize: 14,
+    ...typography.body,
     fontWeight: '600',
-    color: colors.surface,
+    color: colors.textInverse,
   },
 });
