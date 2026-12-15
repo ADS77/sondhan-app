@@ -75,6 +75,28 @@ const nearbyDonorSearchResponseSchema = z.object({
 
 export type NearbyDonorSearchResponse = z.infer<typeof nearbyDonorSearchResponseSchema>;
 
+/** Home dashboard request */
+export type HomeDashboardRequest = {
+  latitude: number;
+  longitude: number;
+  maxRadiusKm?: number;
+  nearbyDonorLimit?: number;
+};
+
+/** Home dashboard response - combines nearby donors and blood group counts */
+const homeDashboardResponseSchema = z.object({
+  nearbyDonors: z.array(donorSearchDocumentSchema),
+  totalNearbyDonors: z.number(),
+  bloodGroupCounts: z.record(z.string(), z.number()),
+  latitude: z.number(),
+  longitude: z.number(),
+  searchRadiusKm: z.number(),
+  timeMs: z.number(),
+  searchAfter: z.array(z.unknown()).nullish(),
+});
+
+export type HomeDashboardResponse = z.infer<typeof homeDashboardResponseSchema>;
+
 /** Donor detail schema */
 const donorDetailSchema = z.object({
   id: z.string(),
@@ -95,11 +117,11 @@ const donorDetailSchema = z.object({
   rating: z.number().nullish(),
   ratingCount: z.number().nullish(),
   totalDonations: z.number().nullish(),
-  city: z.string(),
-  district: z.string().optional(),
-  country: z.string().optional(),
+  city: z.string().nullish(),
+  district: z.string().nullish(),
+  country: z.string().nullish(),
   imageUrl: z.string().nullish(),
-  memberSince: z.string().optional(),
+  memberSince: z.string().nullish(),
 });
 
 export type DonorDetail = z.infer<typeof donorDetailSchema>;
@@ -119,6 +141,20 @@ export async function searchNearbyDonors(
 }
 
 /**
+ * Get home dashboard data - nearby donors AND blood group stats in one call.
+ * This reduces API round trips and improves home page load time.
+ *
+ * @param request - Dashboard parameters
+ * @returns Combined nearby donors and blood group counts
+ */
+export async function getHomeDashboard(
+  request: HomeDashboardRequest
+): Promise<HomeDashboardResponse> {
+  const response = await publicClient.post('/api/search/home-dashboard', request);
+  return parsePayload(unwrapEnvelope(response.data), homeDashboardResponseSchema);
+}
+
+/**
  * Get donor detail by ID (requires auth).
  * Returns privacy-safe information (no email/phone, no exact coordinates).
  *
@@ -133,5 +169,6 @@ export async function getDonorDetail(donorId: string): Promise<DonorDetail> {
 
 export const donorsApi = {
   searchNearbyDonors,
+  getHomeDashboard,
   getDonorDetail,
 };

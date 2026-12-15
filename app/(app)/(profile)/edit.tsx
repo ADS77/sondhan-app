@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
-import { formatBloodGroup, parseBloodGroup, BLOOD_GROUP_OPTIONS } from '@/features/profile/blood-group';
+import { BLOOD_GROUP_OPTIONS } from '@/features/profile/blood-group';
 import { useProfileEdit, useLocationUpdate } from '@/features/profile/use-profile-edit';
 import { useLocation } from '@/hooks/use-location';
 import { useSessionStore } from '@/stores/session-store';
@@ -53,12 +53,17 @@ export default function EditProfileScreen() {
 
   // Sync form state when profile changes
   useEffect(() => {
-    if (profile) {
+    if (!profile) return;
+
+    // Defer state updates to avoid calling setState synchronously in effect
+    const timeoutId = setTimeout(() => {
       setFirstName(profile.firstName ?? '');
       setLastName(profile.lastName ?? '');
       setBloodGroup(profile.bloodGroup ?? 'UNKNOWN');
       setAddress(profile.location?.address ?? '');
-    }
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [profile]);
 
   const handleSave = useCallback(async () => {

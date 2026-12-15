@@ -12,6 +12,7 @@ import {
   calculateDistance,
   formatDistance,
 } from '@/features/home/use-home-data';
+import { useIncomingInvitations } from '@/features/invitations/use-invitations';
 import { useUnreadCount } from '@/features/notifications/use-notifications';
 import { useSessionStore } from '@/stores/session-store';
 import { colors, components, radii, spacing, typography } from '@/theme';
@@ -47,6 +48,7 @@ export default function HomeScreen() {
   // Data hooks - single API call for dashboard data (donors + stats)
   const { data: dashboardData, isLoading: loadingDashboard, refetch: refetchDashboard } = useHomeDashboard();
   const { data: activeRequests = [], isLoading: loadingRequests, refetch: refetchRequests } = useActiveRequests();
+  const { data: pendingInvitations = [], isLoading: loadingInvitations, refetch: refetchInvitations } = useIncomingInvitations();
 
   const bloodGroupStats = dashboardData?.bloodGroupStats ?? [];
 
@@ -70,7 +72,8 @@ export default function HomeScreen() {
   const handleRefresh = useCallback(() => {
     refetchDashboard();
     refetchRequests();
-  }, [refetchDashboard, refetchRequests]);
+    refetchInvitations();
+  }, [refetchDashboard, refetchRequests, refetchInvitations]);
 
   // Memoize navigation handlers to prevent closure recreation
   const navigateToNotifications = useCallback(() => {
@@ -120,8 +123,18 @@ export default function HomeScreen() {
 
   // Memoized handler factories for dynamic navigation
   const handleBloodGroupPress = useCallback((bloodGroup: string) => {
-    router.push(`/(donors)?bloodGroup=${bloodGroup}` as any);
-  }, []);
+    router.push({
+      pathname: '/(donors)/search-results',
+      params: {
+        bloodGroup,
+        isAvailable: 'true',
+        radiusKm: '10',
+        latitude: userLat.toString(),
+        longitude: userLng.toString(),
+        locationName: `${city}${district ? `, ${district}` : ''}`,
+      },
+    } as any);
+  }, [userLat, userLng, city, district]);
 
   const handleDonorPress = useCallback((donorId: string) => {
     router.push(`/(donors)/${donorId}` as any);
@@ -129,6 +142,10 @@ export default function HomeScreen() {
 
   const handleRequestPress = useCallback((requestId: string) => {
     router.push(`/(requests)/${requestId}` as any);
+  }, []);
+
+  const handleInvitationPress = useCallback((invitationId: string) => {
+    router.push(`/(activity)/incoming-request?id=${invitationId}` as any);
   }, []);
 
   // Memoize processed donor data to avoid recomputation
@@ -160,6 +177,13 @@ export default function HomeScreen() {
       return { ...request, distance, isUrgent, timeStr };
     });
   }, [activeRequests, userLat, userLng]);
+
+  // Filter to only pending invitations (ones awaiting donor response)
+  const pendingForResponse = useMemo(() => {
+    return pendingInvitations
+      .filter((inv) => inv.status === 'PENDING' || inv.status === 'SENT' || inv.status === 'SEEN')
+      .slice(0, 3);
+  }, [pendingInvitations]);
 
   return (
     <View style={styles.container}>
@@ -342,6 +366,59 @@ export default function HomeScreen() {
             <AppText style={styles.quickActionLabel}>History</AppText>
           </Pressable>
         </View>
+
+        {/* Pending Requests For You - only show if there are pending invitations */}
+        {pendingForResponse.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.pendingHeaderRow}>
+                <AppText style={styles.sectionTitle}>Requests for you</AppText>
+                <View style={styles.pendingBadge}>
+                  <AppText style={styles.pendingBadgeText}>{pendingForResponse.length} pending</AppText>
+                </View>
+              </View>
+              <Pressable onPress={navigateToActivity} accessibilityRole="button">
+                <AppText style={styles.sectionLink}>See all</AppText>
+              </Pressable>
+            </View>
+            {loadingInvitations ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator size="small" color={colors.primary} />
+              </View>
+            ) : (
+              <View style={styles.list}>
+                {pendingForResponse.map((invitation) => (
+                  <Pressable
+                    key={invitation.id}
+                    style={styles.pendingCard}
+                    onPress={() => handleInvitationPress(invitation.id)}
+                    accessibilityRole="button"
+                  >
+                    <View style={styles.pendingCardLeft}>
+                      <View style={styles.bloodGroupBadge}>
+                        <AppText style={styles.bloodGroupBadgeText}>
+                          {invitation.bloodGroup ? formatBloodGroup(invitation.bloodGroup as any) : '?'}
+                        </AppText>
+                      </View>
+                      <View style={styles.pendingCardInfo}>
+                        <AppText style={styles.pendingCardTitle} numberOfLines={1}>
+                          {invitation.requesterName || 'Someone'} needs {invitation.requiredQuantity || 1} unit{(invitation.requiredQuantity || 1) > 1 ? 's' : ''}
+                        </AppText>
+                        <AppText style={styles.pendingCardSubtitle} numberOfLines={1}>
+                          {invitation.hospitalName || invitation.city || 'Nearby'}
+                          {invitation.approxDistanceKm ? ` · ~${invitation.approxDistanceKm.toFixed(1)} km` : ''}
+                        </AppText>
+                      </View>
+                    </View>
+                    <View style={styles.respondButton}>
+                      <AppText style={styles.respondButtonText}>Respond</AppText>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Donors Near You by Group */}
         <View style={styles.section}>
@@ -1004,5 +1081,63 @@ const styles = StyleSheet.create({
   impactNote: {
     ...typography.caption,
     color: colors.textSecondary,
+  },
+  // Pending invitations styles
+  pendingHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  pendingBadge: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing['sm+'],
+    borderRadius: radii.full,
+    backgroundColor: colors.primaryLight,
+  },
+  pendingBadgeText: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  pendingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.base,
+    backgroundColor: colors.primaryLight,
+    borderWidth: components.border.thick,
+    borderColor: colors.primaryMuted,
+    borderRadius: radii.lg,
+    gap: spacing.md,
+  },
+  pendingCardLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  pendingCardInfo: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  pendingCardTitle: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.navy,
+  },
+  pendingCardSubtitle: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  respondButton: {
+    paddingVertical: spacing['sm+'],
+    paddingHorizontal: spacing.base,
+    borderRadius: radii.sm,
+    backgroundColor: colors.primary,
+  },
+  respondButtonText: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.textInverse,
   },
 });

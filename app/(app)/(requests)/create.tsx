@@ -1,11 +1,12 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
-import { formatBloodGroup, BLOOD_GROUP_OPTIONS } from '@/features/profile/blood-group';
+import { BLOOD_GROUP_OPTIONS } from '@/features/profile/blood-group';
 import { useLocation } from '@/hooks/use-location';
 import { useSessionStore } from '@/stores/session-store';
 import type { BloodGroup } from '@/types/domain';
@@ -37,12 +38,39 @@ export default function CreateRequestScreen() {
   const [bloodGroup, setBloodGroup] = useState<BloodGroup>('O_NEGATIVE');
   const [units, setUnits] = useState(2);
   const [patientName, setPatientName] = useState('');
+  const [hospital, setHospital] = useState('');
   const [city, setCity] = useState('');
   const [district, setDistrict] = useState('');
   const [address, setAddress] = useState('');
+  const [instructions, setInstructions] = useState('');
   const [message, setMessage] = useState('');
   const [visibility, setVisibility] = useState<'all' | 'selected'>('all');
   const [showDraftSaved, setShowDraftSaved] = useState(false);
+
+  // Date/Time state - default to now + 4 hours for CRITICAL/URGENT, +24h for ROUTINE
+  const getDefaultDateTime = () => {
+    const now = new Date();
+    if (urgency === 'ROUTINE') {
+      now.setDate(now.getDate() + 1);
+    } else {
+      now.setHours(now.getHours() + 4);
+    }
+    return now;
+  };
+  const [neededByDate, setNeededByDate] = useState<Date>(getDefaultDateTime);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+
+  // Update default date when urgency changes
+  useEffect(() => {
+    // Defer state update to avoid calling setState synchronously in effect
+    const timeoutId = setTimeout(() => {
+      setNeededByDate(getDefaultDateTime());
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urgency]);
 
   // Location from device or profile
   const latitude = location?.latitude ?? profile?.location?.latitude ?? 23.7465;
@@ -50,19 +78,70 @@ export default function CreateRequestScreen() {
 
   // Initialize location from profile
   useEffect(() => {
-    if (profile?.location) {
-      setCity(profile.location.city ?? '');
-      setDistrict(profile.location.district ?? '');
-    }
+    if (!profile?.location) return;
+
+    // Defer state updates to avoid calling setState synchronously in effect
+    const timeoutId = setTimeout(() => {
+      setCity(profile.location?.city ?? '');
+      setDistrict(profile.location?.district ?? '');
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [profile]);
 
   // Update location when device location changes
   useEffect(() => {
-    if (location) {
-      setCity(location.city ?? city);
-      setDistrict(location.district ?? district);
-    }
+    if (!location) return;
+
+    // Defer state updates to avoid calling setState synchronously in effect
+    const timeoutId = setTimeout(() => {
+      setCity((prev) => location.city ?? prev);
+      setDistrict((prev) => location.district ?? prev);
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [location]);
+
+  // Format date for display
+  const formatDate = (date: Date) => {
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const isToday = date.toDateString() === today.toDateString();
+    const isTomorrow = date.toDateString() === tomorrow.toDateString();
+
+    if (isToday) {
+      return `Today, ${date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}`;
+    }
+    if (isTomorrow) {
+      return `Tomorrow, ${date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}`;
+    }
+    return date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+  };
+
+  // Format time for display
+  const formatTime = (date: Date) => {
+    return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  };
+
+  const handleDateChange = (_event: any, selectedDate?: Date) => {
+    setShowDatePicker(Platform.OS === 'ios');
+    if (selectedDate) {
+      const newDate = new Date(neededByDate);
+      newDate.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+      setNeededByDate(newDate);
+    }
+  };
+
+  const handleTimeChange = (_event: any, selectedTime?: Date) => {
+    setShowTimePicker(Platform.OS === 'ios');
+    if (selectedTime) {
+      const newDate = new Date(neededByDate);
+      newDate.setHours(selectedTime.getHours(), selectedTime.getMinutes());
+      setNeededByDate(newDate);
+    }
+  };
 
   const handleSaveDraft = () => {
     setShowDraftSaved(true);
@@ -70,6 +149,12 @@ export default function CreateRequestScreen() {
   };
 
   const handleReview = () => {
+    // Validate required fields before proceeding
+    if (!city || city.trim() === '') {
+      Alert.alert('Missing Location', 'Please enter or select a city for the blood request.');
+      return;
+    }
+
     // Navigate to review screen with form data
     router.push({
       pathname: '/(requests)/review',
@@ -77,13 +162,16 @@ export default function CreateRequestScreen() {
         bloodGroup,
         units: units.toString(),
         urgency,
-        city,
-        district,
-        address,
+        hospital,
+        city: city.trim(),
+        district: district?.trim() || '',
+        address: address?.trim() || '',
+        instructions,
         message,
         latitude: latitude.toString(),
         longitude: longitude.toString(),
         patientName,
+        neededByDate: neededByDate.toISOString(),
       },
     } as any);
   };
@@ -243,23 +331,60 @@ export default function CreateRequestScreen() {
             </View>
 
             <View style={styles.twoColumnGrid}>
-              <View style={styles.field}>
+              <View style={[styles.field, { flex: 1 }]}>
                 <AppText style={styles.label}>
                   Date <AppText style={styles.required}>*</AppText>
                 </AppText>
-                <Pressable style={styles.inputLike} accessibilityRole="button">
-                  <AppText style={styles.inputLikeText}>Today, 20 Nov</AppText>
+                <Pressable
+                  style={styles.inputLike}
+                  onPress={() => setShowDatePicker(true)}
+                  accessibilityRole="button"
+                >
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                    <Rect x="3" y="4" width="18" height="18" rx="2" />
+                    <Path d="M16 2v4M8 2v4M3 10h18" />
+                  </Svg>
+                  <AppText style={styles.inputLikeText}>{formatDate(neededByDate)}</AppText>
                 </Pressable>
               </View>
-              <View style={styles.field}>
+              <View style={[styles.field, { flex: 1 }]}>
                 <AppText style={styles.label}>
                   Time <AppText style={styles.required}>*</AppText>
                 </AppText>
-                <Pressable style={styles.inputLike} accessibilityRole="button">
-                  <AppText style={styles.inputLikeText}>6:00 PM</AppText>
+                <Pressable
+                  style={styles.inputLike}
+                  onPress={() => setShowTimePicker(true)}
+                  accessibilityRole="button"
+                >
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                    <Circle cx="12" cy="12" r="9" />
+                    <Path d="M12 7v5l3 2" />
+                  </Svg>
+                  <AppText style={styles.inputLikeText}>{formatTime(neededByDate)}</AppText>
                 </Pressable>
               </View>
             </View>
+
+            {/* Date Picker */}
+            {showDatePicker && (
+              <DateTimePicker
+                value={neededByDate}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={handleDateChange}
+                minimumDate={new Date()}
+              />
+            )}
+
+            {/* Time Picker */}
+            {showTimePicker && (
+              <DateTimePicker
+                value={neededByDate}
+                mode="time"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={handleTimeChange}
+              />
+            )}
           </View>
 
           {/* Section 3: Hospital & location */}
@@ -273,19 +398,34 @@ export default function CreateRequestScreen() {
 
             <View style={styles.field}>
               <AppText style={styles.label}>
-                Hospital <AppText style={styles.required}>*</AppText>
+                Hospital / clinic name <AppText style={styles.required}>*</AppText>
               </AppText>
-              <Pressable style={[styles.inputLike, styles.inputLikeFocused]} accessibilityRole="button">
+              <View style={styles.inputWithIcon}>
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
                   <Rect x="4" y="3" width="16" height="18" rx="2" />
                   <Path d="M12 7v6M9 10h6M10 21v-4h4v4" />
                 </Svg>
-                <AppText style={[styles.inputLikeText, { flex: 1 }]}>Square Hospital Ltd.</AppText>
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#2E9D65" strokeWidth={2.4}>
-                  <Path d="M5 12l5 5L20 7" />
-                </Svg>
-              </Pressable>
-              <AppText style={styles.helpText}>18/F Bir Uttam Qazi Nuruzzaman Sarak, Panthapath</AppText>
+                <TextInput
+                  style={styles.inputWithIconText}
+                  placeholder="e.g. Square Hospital Ltd."
+                  value={hospital}
+                  onChangeText={setHospital}
+                  placeholderTextColor="#94A3B8"
+                />
+              </View>
+            </View>
+
+            <View style={styles.field}>
+              <AppText style={styles.label}>
+                Address <AppText style={styles.optional}>(optional)</AppText>
+              </AppText>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. 18/F Bir Uttam Qazi Nuruzzaman Sarak"
+                value={address}
+                onChangeText={setAddress}
+                placeholderTextColor="#94A3B8"
+              />
             </View>
 
             {/* Map preview */}
@@ -360,8 +500,9 @@ export default function CreateRequestScreen() {
               </AppText>
               <TextInput
                 style={styles.input}
-                placeholder="e.g. ICU, 6th floor"
-                defaultValue="ICU, 6th floor — ask at blood bank desk"
+                placeholder="e.g. ICU, 6th floor — ask at blood bank desk"
+                value={instructions}
+                onChangeText={setInstructions}
                 placeholderTextColor="#94A3B8"
               />
             </View>
@@ -421,16 +562,6 @@ export default function CreateRequestScreen() {
                   </AppText>
                 </Pressable>
               </View>
-            </View>
-
-            <View style={styles.field}>
-              <AppText style={styles.label}>Contact preference</AppText>
-              <Pressable style={styles.inputLike} accessibilityRole="button">
-                <AppText style={[styles.inputLikeText, { flex: 1 }]}>In-app chat first</AppText>
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                  <Path d="m6 9 6 6 6-6" />
-                </Svg>
-              </Pressable>
             </View>
           </View>
 
@@ -660,6 +791,22 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+    fontSize: 15,
+    color: colors.navy,
+  },
+  inputWithIcon: {
+    height: 52,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  inputWithIconText: {
+    flex: 1,
     fontSize: 15,
     color: colors.navy,
   },

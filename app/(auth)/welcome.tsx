@@ -1,10 +1,10 @@
-import { Link, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
-import { colors, radii, spacing } from '@/theme';
+import { colors } from '@/theme';
 
 /**
  * 02 Welcome Screen
@@ -114,7 +114,7 @@ export default function WelcomeScreen() {
 
         {/* Description */}
         <AppText style={styles.description}>
-          Sondhan connects patients' families with voluntary donors close by. Your phone
+          Sondhan connects patients&apos; families with voluntary donors close by. Your phone
           number and address stay hidden until you choose to share them.
         </AppText>
 

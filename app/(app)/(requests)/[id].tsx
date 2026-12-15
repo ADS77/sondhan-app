@@ -1,10 +1,13 @@
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
+import { useBloodRequestDetail, useCancelBloodRequest } from '@/features/requests/use-blood-requests';
+import { useRequestInvitations, useRenotifyDonors, useWithdrawInvitation, type Invitation } from '@/features/invitations/use-invitations';
+import { formatBloodGroup } from '@/features/profile/blood-group';
 import { colors } from '@/theme';
 
 /**
@@ -12,7 +15,112 @@ import { colors } from '@/theme';
  * Design reference: RequestDetails.dc.html
  *
  * Shows comprehensive request details with donor responses and timeline.
+ * Now wired to real API data.
  */
+
+/** Map invitation status to display info */
+function getInvitationStatusDisplay(status: Invitation['status']): { label: string; type: string } {
+  switch (status) {
+    case 'ACCEPTED': return { label: 'Accepted', type: 'accepted' };
+    case 'DECLINED': return { label: 'Declined', type: 'declined' };
+    case 'QUESTION': return { label: 'Question', type: 'question' };
+    case 'PENDING': return { label: 'Pending', type: 'pending' };
+    case 'SENT': return { label: 'Pending', type: 'pending' };
+    case 'SEEN': return { label: 'Seen', type: 'pending' };
+    case 'WITHDRAWN': return { label: 'Withdrawn', type: 'declined' };
+    case 'EXPIRED': return { label: 'Expired', type: 'declined' };
+    default: return { label: 'Pending', type: 'pending' };
+  }
+}
+
+/** Get initials from name */
+function getInitials(name: string): string {
+  if (!name) return '??';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+}
+
+/** Format timestamp for display */
+function formatTime(timestamp: string | null | undefined): string | undefined {
+  if (!timestamp) return undefined;
+  const date = new Date(timestamp);
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+/** Timeline item component */
+function TimelineItem({
+  completed,
+  warning,
+  title,
+  subtitle,
+  isLast,
+}: {
+  completed: boolean;
+  warning?: boolean;
+  title: string;
+  subtitle?: string;
+  isLast?: boolean;
+}) {
+  return (
+    <View style={[timelineStyles.item, isLast && timelineStyles.itemLast]}>
+      <View
+        style={[
+          timelineStyles.dot,
+          completed && !warning && timelineStyles.dotCompleted,
+          warning && timelineStyles.dotWarning,
+        ]}
+      >
+        {completed && !warning && (
+          <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3}>
+            <Path d="M5 12l5 5L20 7" />
+          </Svg>
+        )}
+        {warning && (
+          <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3}>
+            <Path d="M12 9v4M12 17h.01" />
+          </Svg>
+        )}
+      </View>
+      <View style={timelineStyles.content}>
+        <AppText style={[timelineStyles.title, !completed && !warning && timelineStyles.titleInactive]}>
+          {title}
+        </AppText>
+        {subtitle && <AppText style={timelineStyles.subtitle}>{subtitle}</AppText>}
+      </View>
+    </View>
+  );
+}
+
+const timelineStyles = StyleSheet.create({
+  item: { flexDirection: 'row', gap: 12, paddingBottom: 16, position: 'relative' },
+  itemLast: { paddingBottom: 0 },
+  dot: {
+    width: 24,
+    height: 24,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  dotCompleted: { borderColor: '#2E9D65', backgroundColor: '#2E9D65' },
+  dotWarning: { borderColor: '#D97706', backgroundColor: '#D97706' },
+  content: { flex: 1, gap: 2 },
+  title: { fontSize: 14, fontWeight: '600', color: colors.navy },
+  titleInactive: { color: '#64748B' },
+  subtitle: { fontSize: 12, color: colors.textSecondary },
+});
+
 export default function RequestDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -20,38 +128,72 @@ export default function RequestDetailsScreen() {
 
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showToast, setShowToast] = useState(false);
-  const [cancelled, setCancelled] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
 
-  // Mock data
-  const requestData = {
-    id: 'SDN-24-01874',
-    bloodGroup: 'O−',
-    units: 2,
-    hospital: 'Square Hospital',
-    location: 'Panthapath',
-    urgency: 'Emergency',
-    neededBy: 'Today, 6:00 PM',
-    floor: 'ICU, 6th floor',
-    message: 'My father is having surgery this evening. Any help is deeply appreciated. Transport can be arranged.',
-    status: cancelled ? 'Cancelled' : 'Donor accepted',
-    progress: cancelled ? 'Donors informed' : '1 of 2 units covered',
-    createdAt: 'today, 2:05 PM',
+  // API hooks
+  const { data: request, isLoading, isError, refetch } = useBloodRequestDetail(id);
+  const { data: invitations, isLoading: invitationsLoading } = useRequestInvitations(id);
+  const cancelMutation = useCancelBloodRequest();
+  const renotifyMutation = useRenotifyDonors();
+  const withdrawMutation = useWithdrawInvitation();
+
+  const handleResend = async () => {
+    if (!id) return;
+    try {
+      await renotifyMutation.mutateAsync(id);
+      setToastMessage('Reminder sent to donors who haven\'t replied yet.');
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 2600);
+    } catch (error) {
+      console.error('Failed to renotify:', error);
+      setToastMessage('Failed to send reminder. Try again later.');
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 2600);
+    }
   };
 
-  const donors = [
-    { id: '1', initials: 'TA', name: 'Tanvir A.', status: 'Accepted', details: 'Accepted 2:31 PM · ~1.2 km', type: 'accepted' },
-    { id: '2', initials: '#31', name: 'Donor #3107', status: 'Question', details: 'Asked: "Is parking available?"', type: 'question', isAnonymous: true },
-    { id: '3', initials: 'MR', name: 'Mehedi R.', status: 'Declined', details: 'Not available before 6 PM', type: 'declined' },
-  ];
-
-  const handleResend = () => {
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 2600);
+  const handleCancel = async () => {
+    if (!id) return;
+    try {
+      await cancelMutation.mutateAsync(id);
+      setShowCancelModal(false);
+      setToastMessage('Request cancelled. Donors have been notified.');
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 2600);
+    } catch (error) {
+      console.error('Failed to cancel:', error);
+      setShowCancelModal(false);
+    }
   };
 
-  const handleCancel = () => {
-    setShowCancelModal(false);
-    setCancelled(true);
+  const handleFindMoreDonors = () => {
+    if (!request) return;
+    router.push({
+      pathname: '/(donors)',
+      params: {
+        bloodGroup: request.bloodGroup,
+        requestId: id,
+      },
+    } as any);
+  };
+
+  const handleDonorResponsePress = (invitation: Invitation) => {
+    if (invitation.status === 'QUESTION') {
+      // Navigate to donor response screen to answer question
+      router.push({
+        pathname: '/(activity)/donor-response',
+        params: {
+          requestId: id,
+          donorId: invitation.donorId,
+          invitationId: invitation.id,
+          donorName: invitation.requesterName || `Donor #${invitation.donorId.slice(-4)}`,
+          bloodGroup: formatBloodGroup(invitation.bloodGroup),
+        },
+      } as any);
+    } else if (invitation.status === 'ACCEPTED') {
+      // Open chat
+      router.push(`/(activity)/chat/${id}` as any);
+    }
   };
 
   const getStatusStyle = (type: string) => {
@@ -59,9 +201,44 @@ export default function RequestDetailsScreen() {
       case 'accepted': return { backgroundColor: '#E6F5ED', color: '#2E9D65' };
       case 'question': return { backgroundColor: '#FEF3E6', color: '#D97706' };
       case 'declined': return { backgroundColor: '#F1F5F9', color: '#64748B' };
+      case 'pending': return { backgroundColor: '#E0F2FE', color: '#0284C7' };
       default: return { backgroundColor: '#F1F5F9', color: '#64748B' };
     }
   };
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <AppText style={{ marginTop: 16, color: colors.textSecondary }}>Loading request...</AppText>
+      </View>
+    );
+  }
+
+  // Error state
+  if (isError || !request) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <AppText style={{ fontSize: 16, color: colors.primary, textAlign: 'center', marginBottom: 16 }}>
+          Failed to load request details
+        </AppText>
+        <Pressable
+          style={{ paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10, backgroundColor: colors.navy }}
+          onPress={() => void refetch()}
+        >
+          <AppText style={{ fontSize: 14, fontWeight: '600', color: colors.surface }}>Try again</AppText>
+        </Pressable>
+      </View>
+    );
+  }
+
+  // Format data for display
+  const bloodGroupDisplay = formatBloodGroup(request.bloodGroup);
+  const isCancelled = request.status === 'CANCELLED';
+  const acceptedCount = invitations?.filter(i => i.status === 'ACCEPTED').length || 0;
+  const totalInvited = invitations?.length || 0;
+  const pendingCount = invitations?.filter(i => ['PENDING', 'SENT', 'SEEN'].includes(i.status)).length || 0;
 
   return (
     <View style={styles.container}>
@@ -73,14 +250,19 @@ export default function RequestDetailsScreen() {
           </Svg>
         </Pressable>
         <View style={styles.headerContent}>
-          <AppText style={styles.headerTitle}>Request {requestData.id}</AppText>
-          <AppText style={styles.headerSubtitle}>Created {requestData.createdAt}</AppText>
+          <AppText style={styles.headerTitle}>Request {id?.slice(0, 12)}</AppText>
+          <AppText style={styles.headerSubtitle}>
+            Created {new Date(request.requestTime).toLocaleDateString()}
+          </AppText>
         </View>
-        <Pressable onPress={() => router.push('/(requests)/create' as any)} style={styles.editButton} accessibilityRole="button">
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-            <Path d="M4 20h4L19 9l-4-4L4 16z" />
-          </Svg>
-        </Pressable>
+        {!isCancelled && (
+          <Pressable onPress={handleFindMoreDonors} style={styles.editButton} accessibilityRole="button">
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+              <Circle cx="11" cy="11" r="7" />
+              <Path d="m20 20-3.5-3.5" />
+            </Svg>
+          </Pressable>
+        )}
       </View>
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
@@ -89,187 +271,302 @@ export default function RequestDetailsScreen() {
           <View style={styles.requestCard}>
             <View style={styles.requestCardTop}>
               <View style={styles.bloodGroupBadgeLarge}>
-                <AppText style={styles.bloodGroupBadgeLargeText}>{requestData.bloodGroup}</AppText>
+                <AppText style={styles.bloodGroupBadgeLargeText}>{bloodGroupDisplay}</AppText>
               </View>
               <View style={styles.requestCardContent}>
-                <AppText style={styles.requestTitle}>{requestData.units} units needed</AppText>
-                <AppText style={styles.requestSubtitle}>{requestData.hospital} · {requestData.location}</AppText>
+                <AppText style={styles.requestTitle}>{request.requiredQuantity} units needed</AppText>
+                <AppText style={styles.requestSubtitle}>
+                  {request.location.city}{request.location.district ? `, ${request.location.district}` : ''}
+                </AppText>
               </View>
               <View style={styles.urgencyBadge}>
-                <AppText style={styles.urgencyBadgeText}>{requestData.urgency}</AppText>
+                <AppText style={styles.urgencyBadgeText}>
+                  {request.urgency === 'CRITICAL' ? 'Critical' : request.urgency === 'URGENT' ? 'Urgent' : 'Routine'}
+                </AppText>
               </View>
             </View>
 
             <View style={styles.statusBar}>
-              <View style={[styles.statusBadge, cancelled ? { backgroundColor: '#F1F5F9' } : { backgroundColor: '#E6F5ED' }]}>
-                <AppText style={[styles.statusBadgeText, cancelled ? { color: '#64748B' } : { color: '#2E9D65' }]}>
-                  {requestData.status}
+              <View style={[styles.statusBadge, isCancelled ? { backgroundColor: '#F1F5F9' } : { backgroundColor: '#E6F5ED' }]}>
+                <AppText style={[styles.statusBadgeText, isCancelled ? { color: '#64748B' } : { color: '#2E9D65' }]}>
+                  {request.status.replace('_', ' ')}
                 </AppText>
               </View>
-              <AppText style={styles.progressText}>{requestData.progress}</AppText>
+              <AppText style={styles.progressText}>
+                {acceptedCount > 0 ? `${acceptedCount} of ${request.requiredQuantity} units covered` : `${totalInvited} invited`}
+              </AppText>
             </View>
 
             <View style={styles.twoColumnGrid}>
               <View style={styles.gridItem}>
-                <AppText style={styles.gridLabel}>Needed by</AppText>
-                <AppText style={styles.gridValue}>{requestData.neededBy}</AppText>
+                <AppText style={styles.gridLabel}>Expires</AppText>
+                <AppText style={styles.gridValue}>
+                  {new Date(request.expiresAt).toLocaleString()}
+                </AppText>
               </View>
               <View style={styles.gridItem}>
                 <AppText style={styles.gridLabel}>Location</AppText>
-                <AppText style={styles.gridValue}>{requestData.floor}</AppText>
+                <AppText style={styles.gridValue}>{request.location.address || request.location.city}</AppText>
               </View>
             </View>
 
-            <View style={styles.messageSection}>
-              <AppText style={styles.messageLabel}>Your message</AppText>
-              <AppText style={styles.messageText}>{requestData.message}</AppText>
-            </View>
+            {request.message && (
+              <View style={styles.messageSection}>
+                <AppText style={styles.messageLabel}>Your message</AppText>
+                <AppText style={styles.messageText}>{request.message}</AppText>
+              </View>
+            )}
           </View>
 
           {/* Donor responses */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <AppText style={styles.sectionTitle}>Donor responses</AppText>
-              <AppText style={styles.sectionMeta}>14 notified</AppText>
+              <AppText style={styles.sectionMeta}>{totalInvited} invited</AppText>
             </View>
             <View style={styles.donorsList}>
-              {donors.map((donor) => {
-                const statusStyle = getStatusStyle(donor.type);
-                return (
-                  <Pressable
-                    key={donor.id}
-                    style={styles.donorItem}
-                    onPress={() => donor.type === 'question' && router.push('/(activity)/donor-response' as any)}
-                    accessibilityRole="button"
-                  >
-                    <View style={[styles.avatar, donor.isAnonymous && styles.avatarAnonymous]}>
-                      <AppText style={styles.avatarText}>{donor.initials}</AppText>
-                    </View>
-                    <View style={styles.donorContent}>
-                      <AppText style={styles.donorName}>{donor.name}</AppText>
-                      <AppText style={styles.donorDetails}>{donor.details}</AppText>
-                    </View>
-                    <View style={[styles.donorStatusBadge, { backgroundColor: statusStyle.backgroundColor }]}>
-                      <AppText style={[styles.donorStatusText, { color: statusStyle.color }]}>{donor.status}</AppText>
-                    </View>
-                    {donor.type === 'accepted' && (
-                      <Pressable style={styles.chatButton} accessibilityRole="button">
-                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                          <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
-                        </Svg>
-                      </Pressable>
-                    )}
-                    {donor.type === 'question' && (
-                      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth={1.8}>
-                        <Path d="m9 18 6-6-6-6" />
-                      </Svg>
-                    )}
-                  </Pressable>
-                );
-              })}
-              <View style={styles.pendingItem}>
-                <View style={styles.pendingIcon}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
-                    <Circle cx="12" cy="12" r="9" />
-                    <Path d="M12 7v5l3 2" />
-                  </Svg>
+              {invitationsLoading ? (
+                <View style={styles.pendingItem}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <AppText style={styles.pendingText}>Loading responses...</AppText>
                 </View>
-                <AppText style={styles.pendingText}>11 donors haven't replied yet</AppText>
-              </View>
+              ) : invitations && invitations.length > 0 ? (
+                <>
+                  {invitations.map((invitation) => {
+                    const statusDisplay = getInvitationStatusDisplay(invitation.status);
+                    const statusStyle = getStatusStyle(statusDisplay.type);
+                    const donorName = invitation.requesterName || `Donor #${invitation.donorId.slice(-4)}`;
+                    const isAnonymous = !invitation.requesterName;
+
+                    return (
+                      <Pressable
+                        key={invitation.id}
+                        style={styles.donorItem}
+                        onPress={() => handleDonorResponsePress(invitation)}
+                        accessibilityRole="button"
+                        disabled={!['QUESTION', 'ACCEPTED'].includes(invitation.status)}
+                      >
+                        <View style={[styles.avatar, isAnonymous && styles.avatarAnonymous]}>
+                          <AppText style={styles.avatarText}>{getInitials(donorName)}</AppText>
+                        </View>
+                        <View style={styles.donorContent}>
+                          <AppText style={styles.donorName}>{donorName}</AppText>
+                          <AppText style={styles.donorDetails}>
+                            {formatBloodGroup(invitation.bloodGroup)} · {statusDisplay.label}
+                          </AppText>
+                        </View>
+                        <View style={[styles.donorStatusBadge, { backgroundColor: statusStyle.backgroundColor }]}>
+                          <AppText style={[styles.donorStatusText, { color: statusStyle.color }]}>
+                            {statusDisplay.label}
+                          </AppText>
+                        </View>
+                        {invitation.status === 'ACCEPTED' && (
+                          <View style={styles.donorActions}>
+                            <Pressable
+                              style={styles.scheduleIconButton}
+                              onPress={() => router.push({
+                                pathname: '/(activity)/schedule-donation',
+                                params: {
+                                  requestId: id,
+                                  donorId: invitation.donorId,
+                                  requesterName: invitation.requesterName || 'Donor',
+                                },
+                              } as any)}
+                              accessibilityRole="button"
+                              accessibilityLabel="Schedule donation"
+                            >
+                              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                                <Rect x="3" y="5" width="18" height="16" rx="2" />
+                                <Path d="M3 10h18M8 3v4M16 3v4" />
+                              </Svg>
+                            </Pressable>
+                            <Pressable
+                              style={styles.chatButton}
+                              onPress={() => router.push(`/(activity)/chat/${id}` as any)}
+                              accessibilityRole="button"
+                              accessibilityLabel="Open chat"
+                            >
+                              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                                <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
+                              </Svg>
+                            </Pressable>
+                          </View>
+                        )}
+                        {invitation.status === 'QUESTION' && (
+                          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth={1.8}>
+                            <Path d="m9 18 6-6-6-6" />
+                          </Svg>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                  {pendingCount > 0 && (
+                    <View style={styles.pendingItem}>
+                      <View style={styles.pendingIcon}>
+                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
+                          <Circle cx="12" cy="12" r="9" />
+                          <Path d="M12 7v5l3 2" />
+                        </Svg>
+                      </View>
+                      <AppText style={styles.pendingText}>
+                        {pendingCount} donor{pendingCount !== 1 ? 's' : ''} haven&apos;t replied yet
+                      </AppText>
+                    </View>
+                  )}
+                </>
+              ) : (
+                <View style={styles.pendingItem}>
+                  <View style={styles.pendingIcon}>
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
+                      <Circle cx="12" cy="12" r="9" />
+                      <Path d="M12 8v5M12 16h.01" />
+                    </Svg>
+                  </View>
+                  <AppText style={styles.pendingText}>No donors invited yet</AppText>
+                </View>
+              )}
             </View>
           </View>
 
-          {/* Timeline */}
+          {/* Timeline - dynamic based on real lifecycle data */}
           <View style={styles.timelineCard}>
             <AppText style={styles.sectionTitle}>Request timeline</AppText>
             <View style={styles.timeline}>
-              <View style={styles.timelineItem}>
-                <View style={[styles.timelineDot, styles.timelineDotCompleted]}>
-                  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3}>
-                    <Path d="M5 12l5 5L20 7" />
-                  </Svg>
-                </View>
-                <View style={styles.timelineContent}>
-                  <AppText style={styles.timelineTitle}>Submitted</AppText>
-                  <AppText style={styles.timelineSubtitle}>2:05 PM</AppText>
-                </View>
-              </View>
-              <View style={styles.timelineItem}>
-                <View style={[styles.timelineDot, styles.timelineDotCompleted]}>
-                  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3}>
-                    <Path d="M5 12l5 5L20 7" />
-                  </Svg>
-                </View>
-                <View style={styles.timelineContent}>
-                  <AppText style={styles.timelineTitle}>Searching for donors</AppText>
-                  <AppText style={styles.timelineSubtitle}>14 O− donors notified · 2:06 PM</AppText>
-                </View>
-              </View>
-              <View style={styles.timelineItem}>
-                <View style={[styles.timelineDot, styles.timelineDotCompleted]}>
-                  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3}>
-                    <Path d="M5 12l5 5L20 7" />
-                  </Svg>
-                </View>
-                <View style={styles.timelineContent}>
-                  <AppText style={styles.timelineTitle}>Donor contacted</AppText>
-                  <AppText style={styles.timelineSubtitle}>3 responses so far</AppText>
-                </View>
-              </View>
-              <View style={[styles.timelineItem, cancelled && styles.timelineItemWarning]}>
-                <View style={styles.timelineDot} />
-                <View style={styles.timelineContent}>
-                  <AppText style={styles.timelineTitle}>Donor accepted</AppText>
-                  <AppText style={styles.timelineSubtitle}>Tanvir A. · 2:31 PM · chat open</AppText>
-                </View>
-              </View>
-              <View style={styles.timelineItem}>
-                <View style={styles.timelineDot} />
-                <View style={styles.timelineContent}>
-                  <AppText style={[styles.timelineTitle, styles.timelineTitleInactive]}>Donation scheduled</AppText>
-                </View>
-              </View>
-              <View style={styles.timelineItem}>
-                <View style={styles.timelineDot} />
-                <View style={styles.timelineContent}>
-                  <AppText style={[styles.timelineTitle, styles.timelineTitleInactive]}>Donation completed by donor</AppText>
-                </View>
-              </View>
-              <View style={styles.timelineItem}>
-                <View style={styles.timelineDot} />
-                <View style={styles.timelineContent}>
-                  <AppText style={[styles.timelineTitle, styles.timelineTitleInactive]}>Awaiting your confirmation</AppText>
-                </View>
-              </View>
-              <View style={styles.timelineItem}>
-                <View style={styles.timelineDot} />
-                <View style={styles.timelineContent}>
-                  <AppText style={[styles.timelineTitle, styles.timelineTitleInactive]}>Verified completed</AppText>
-                </View>
-              </View>
+              {/* 1. Request Created - always completed */}
+              <TimelineItem
+                completed
+                title="Submitted"
+                subtitle={formatTime(request.requestTime)}
+              />
+
+              {/* 2. Donors Notified - completed if any invitations sent */}
+              <TimelineItem
+                completed={request.timeline.invitationsSent > 0 || request.timeline.alertedDonorCount > 0}
+                title="Searching for donors"
+                subtitle={
+                  request.timeline.invitationsSent > 0 || request.timeline.alertedDonorCount > 0
+                    ? `${request.timeline.alertedDonorCount + request.timeline.invitationsSent} ${bloodGroupDisplay} donors notified`
+                    : undefined
+                }
+              />
+
+              {/* 3. Responses Received - completed if any responses */}
+              <TimelineItem
+                completed={request.timeline.invitationsAccepted > 0 || request.timeline.invitationsDeclined > 0}
+                title="Donor responses"
+                subtitle={
+                  request.timeline.invitationsAccepted > 0 || request.timeline.invitationsDeclined > 0
+                    ? `${request.timeline.invitationsAccepted} accepted · ${request.timeline.invitationsPending} pending`
+                    : request.timeline.invitationsPending > 0
+                    ? `${request.timeline.invitationsPending} awaiting response`
+                    : undefined
+                }
+              />
+
+              {/* 4. Donor Accepted - completed if status is ACCEPTED or later */}
+              <TimelineItem
+                completed={['ACCEPTED', 'PENDING_APPROVAL', 'FULFILLED', 'DISPUTED'].includes(request.status)}
+                title="Donor accepted"
+                subtitle={
+                  request.acceptedCount > 0
+                    ? `${request.acceptedCount} donor${request.acceptedCount > 1 ? 's' : ''} confirmed · chat open`
+                    : undefined
+                }
+              />
+
+              {/* 5. Donation Marked - completed if donatedAt exists */}
+              <TimelineItem
+                completed={!!request.timeline.donatedAt}
+                title="Donation completed by donor"
+                subtitle={request.timeline.donatedAt ? formatTime(request.timeline.donatedAt) : undefined}
+              />
+
+              {/* 6. Awaiting Confirmation - completed if completionRequestedAt exists */}
+              <TimelineItem
+                completed={!!request.timeline.completionRequestedAt}
+                title="Awaiting your confirmation"
+                subtitle={request.timeline.completionRequestedAt ? formatTime(request.timeline.completionRequestedAt) : undefined}
+              />
+
+              {/* 7. Verified Completed - completed if status is FULFILLED */}
+              <TimelineItem
+                completed={request.status === 'FULFILLED'}
+                title="Verified completed"
+                subtitle={request.timeline.completedAt ? formatTime(request.timeline.completedAt) : undefined}
+                isLast
+              />
+
+              {/* Show disputed status if applicable */}
+              {request.status === 'DISPUTED' && (
+                <TimelineItem
+                  completed
+                  warning
+                  title="Disputed"
+                  subtitle={request.timeline.disputeReason || 'Under review'}
+                  isLast
+                />
+              )}
+
+              {/* Show cancelled status if applicable */}
+              {isCancelled && (
+                <TimelineItem
+                  completed
+                  warning
+                  title="Cancelled"
+                  subtitle="Request was cancelled"
+                  isLast
+                />
+              )}
             </View>
           </View>
 
-          {/* Action buttons */}
-          <View style={styles.twoColumnGrid}>
-            <Pressable style={styles.secondaryButton} onPress={handleResend} accessibilityRole="button">
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />
-              </Svg>
-              <AppText style={styles.secondaryButtonText}>Resend alerts</AppText>
-            </Pressable>
-            <Pressable style={styles.secondaryButton} accessibilityRole="button">
-              <AppText style={styles.secondaryButtonText}>View responses</AppText>
-            </Pressable>
-          </View>
+          {/* Action buttons - only show if not cancelled */}
+          {!isCancelled && (
+            <>
+              <View style={styles.twoColumnGrid}>
+                <Pressable
+                  style={[styles.secondaryButton, renotifyMutation.isPending && { opacity: 0.6 }]}
+                  onPress={handleResend}
+                  disabled={renotifyMutation.isPending}
+                  accessibilityRole="button"
+                >
+                  {renotifyMutation.isPending ? (
+                    <ActivityIndicator size="small" color={colors.navy} />
+                  ) : (
+                    <>
+                      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                        <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />
+                      </Svg>
+                      <AppText style={styles.secondaryButtonText}>Resend alerts</AppText>
+                    </>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={styles.secondaryButton}
+                  onPress={handleFindMoreDonors}
+                  accessibilityRole="button"
+                >
+                  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                    <Circle cx="11" cy="11" r="7" />
+                    <Path d="m20 20-3.5-3.5" />
+                  </Svg>
+                  <AppText style={styles.secondaryButtonText}>Find donors</AppText>
+                </Pressable>
+              </View>
 
-          <Pressable style={[styles.disabledButton]} accessibilityRole="button" disabled>
-            <AppText style={styles.disabledButtonText}>Confirm donation (after donor marks it)</AppText>
-          </Pressable>
+              <Pressable style={[styles.disabledButton]} accessibilityRole="button" disabled>
+                <AppText style={styles.disabledButtonText}>Confirm donation (after donor marks it)</AppText>
+              </Pressable>
 
-          <Pressable style={styles.cancelButton} onPress={() => setShowCancelModal(true)} accessibilityRole="button">
-            <AppText style={styles.cancelButtonText}>Cancel request</AppText>
-          </Pressable>
+              <Pressable
+                style={styles.cancelButton}
+                onPress={() => setShowCancelModal(true)}
+                accessibilityRole="button"
+              >
+                <AppText style={styles.cancelButtonText}>Cancel request</AppText>
+              </Pressable>
+            </>
+          )}
         </View>
       </ScrollView>
 
@@ -280,7 +577,7 @@ export default function RequestDetailsScreen() {
           <View style={styles.modalContent}>
             <AppText style={styles.modalTitle}>Cancel this request?</AppText>
             <AppText style={styles.modalText}>
-              Tanvir A. and other donors will be told it's no longer needed. The chat will be archived.
+              Invited donors will be notified that the request is cancelled. Any active chats will be archived.
             </AppText>
             <View style={styles.reasonField}>
               <AppText style={styles.reasonLabel}>Reason</AppText>
@@ -289,11 +586,25 @@ export default function RequestDetailsScreen() {
               </View>
             </View>
             <View style={styles.modalButtons}>
-              <Pressable style={styles.modalButtonSecondary} onPress={() => setShowCancelModal(false)} accessibilityRole="button">
+              <Pressable
+                style={styles.modalButtonSecondary}
+                onPress={() => setShowCancelModal(false)}
+                disabled={cancelMutation.isPending}
+                accessibilityRole="button"
+              >
                 <AppText style={styles.modalButtonSecondaryText}>Keep it</AppText>
               </Pressable>
-              <Pressable style={styles.modalButtonPrimary} onPress={handleCancel} accessibilityRole="button">
-                <AppText style={styles.modalButtonPrimaryText}>Cancel request</AppText>
+              <Pressable
+                style={[styles.modalButtonPrimary, cancelMutation.isPending && { opacity: 0.6 }]}
+                onPress={handleCancel}
+                disabled={cancelMutation.isPending}
+                accessibilityRole="button"
+              >
+                {cancelMutation.isPending ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <AppText style={styles.modalButtonPrimaryText}>Cancel request</AppText>
+                )}
               </Pressable>
             </View>
           </View>
@@ -306,7 +617,7 @@ export default function RequestDetailsScreen() {
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#7FD6A8" strokeWidth={2.4}>
             <Path d="M5 12l5 5L20 7" />
           </Svg>
-          <AppText style={styles.toastText}>Reminder sent to 11 donors. You can resend again in 30 min.</AppText>
+          <AppText style={styles.toastText}>{toastMessage}</AppText>
         </View>
       )}
     </View>
@@ -357,20 +668,14 @@ const styles = StyleSheet.create({
   donorDetails: { fontSize: 12, color: colors.textSecondary },
   donorStatusBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, marginRight: 4 },
   donorStatusText: { fontSize: 13, fontWeight: '500' },
-  chatButton: { width: 44, height: 44, borderRadius: 999, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  donorActions: { flexDirection: 'row', gap: 6 },
+  scheduleIconButton: { width: 36, height: 36, borderRadius: 999, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  chatButton: { width: 36, height: 36, borderRadius: 999, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   pendingItem: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
   pendingIcon: { width: 44, height: 44, borderRadius: 999, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
   pendingText: { flex: 1, fontSize: 14, color: '#64748B' },
   timelineCard: { padding: 16, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: 16 },
   timeline: { gap: 0 },
-  timelineItem: { flexDirection: 'row', gap: 12, paddingBottom: 16, position: 'relative' },
-  timelineItemWarning: { borderColor: '#D97706' },
-  timelineDot: { width: 24, height: 24, borderRadius: 999, borderWidth: 2, borderColor: '#E5E7EB', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  timelineDotCompleted: { borderColor: '#2E9D65', backgroundColor: '#2E9D65' },
-  timelineContent: { flex: 1, gap: 2 },
-  timelineTitle: { fontSize: 14, fontWeight: '600', color: colors.navy },
-  timelineTitleInactive: { color: '#64748B' },
-  timelineSubtitle: { fontSize: 12, color: colors.textSecondary },
   secondaryButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 36, borderRadius: 10, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
   secondaryButtonText: { fontSize: 14, fontWeight: '600', color: colors.navy },
   disabledButton: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },

@@ -17,6 +17,7 @@ import {
   useChatMessages,
   useSendMessage,
   useMarkAsRead,
+  useOpenChat,
   type ChatMessage,
 } from '@/features/chat/use-chat';
 import { useSessionStore } from '@/stores/session-store';
@@ -27,6 +28,9 @@ import { colors } from '@/theme';
  * Design reference: Chat.dc.html
  *
  * Private chat interface between donor and requester.
+ *
+ * The `id` param is a **requestId**. We first call openChat(requestId)
+ * to get/create the conversation, then use the returned chatId.
  */
 
 const QUICK_REPLIES = [
@@ -57,29 +61,54 @@ function formatTime(epochMs: number): string {
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { id: chatId, counterpartName } = useLocalSearchParams<{ id: string; counterpartName?: string }>();
+  // The `id` param is actually a requestId - we need to open/get the chat first
+  const { id: requestId, counterpartName: paramCounterpartName } = useLocalSearchParams<{ id: string; counterpartName?: string }>();
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList>(null);
 
   const profile = useSessionStore((s) => s.profile);
   const userId = profile?.id;
 
+  // First, open/get the chat by requestId
+  const openChatMutation = useOpenChat();
+  const [chatId, setChatId] = useState<string | null>(null);
+  const [counterpartName, setCounterpartName] = useState<string>(paramCounterpartName || 'Chat');
+
+  // Open chat on mount
+  useEffect(() => {
+    if (requestId && !chatId && !openChatMutation.isPending) {
+      openChatMutation.mutate(requestId, {
+        onSuccess: (chat) => {
+          setChatId(chat.chatId);
+          if (chat.counterpartName) {
+            setCounterpartName(chat.counterpartName);
+          }
+        },
+      });
+    }
+  }, [requestId, chatId, openChatMutation]);
+
+  // Fetch messages once we have chatId
   const {
     data: messages = [],
-    isLoading,
-    error,
+    isLoading: isLoadingMessages,
+    error: messagesError,
     refetch,
-  } = useChatMessages(chatId || '');
+  } = useChatMessages(chatId || '', !!chatId);
   const sendMutation = useSendMessage();
   const markAsReadMutation = useMarkAsRead();
 
-  // Mark messages as read when entering screen
+  // Mark messages as read when chat is opened
   useEffect(() => {
     if (chatId) {
       markAsReadMutation.mutate(chatId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId]);
+
+  // Combined loading state
+  const isLoading = openChatMutation.isPending || (!chatId && !openChatMutation.isError) || isLoadingMessages;
+  const error = openChatMutation.error || messagesError;
 
   const handleQuickReply = (text: string) => {
     if (!chatId) return;

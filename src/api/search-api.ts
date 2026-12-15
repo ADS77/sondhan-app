@@ -11,8 +11,7 @@ import {
  * Returns donors within expanding radius from the given location.
  */
 export async function searchNearbyDonors(
-  request: NearbyDonorSearchRequest,
-): Promise<NearbyDonorSearchResponse> {
+  request: NearbyDonorSearchRequest,): Promise<NearbyDonorSearchResponse> {
   const response = await publicClient.post<unknown>('/api/search/donors/nearby', request);
   const unwrapped = unwrapEnvelope(response.data);
   return parsePayload(unwrapped, donorSearchResponseSchema);

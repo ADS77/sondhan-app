@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppHeader, AppText, ErrorState } from '@/components/ui';
@@ -117,6 +117,7 @@ function getNotificationText(notification: Notification): string {
 /** Get navigation href based on notification type and payload */
 function getNotificationHref(notification: Notification): string {
   const refId = notification.referenceId;
+  const payload = notification.payload as Record<string, string>;
 
   switch (notification.type) {
     case 'CHAT_MESSAGE':
@@ -126,11 +127,19 @@ function getNotificationHref(notification: Notification): string {
       return refId ? `/(requests)/${refId}` : '/(requests)';
     case 'DONOR_ALERT':
     case 'URGENT_REQUEST_ALERT':
-      // refId is the REQUEST ID, not invitation ID
-      // Navigate to request details instead of incoming-request
-      return refId ? `/(requests)/${refId}` : '/(activity)';
+      // Navigate to incoming-request screen
+      // Try invitationId from payload first, then use requestId from payload or referenceId
+      if (payload.invitationId) {
+        return `/(activity)/incoming-request?id=${payload.invitationId}`;
+      }
+      // Use requestId from payload or referenceId - incoming-request screen handles lookup
+      if (payload.requestId || refId) {
+        return `/(activity)/incoming-request?requestId=${payload.requestId || refId}`;
+      }
+      // Fallback to activity screen which shows pending invitations
+      return '/(activity)';
     case 'DONATION_COMPLETED':
-      return refId ? `/(activity)/confirm-donation?id=${refId}` : '/(activity)/confirm-donation';
+      return refId ? `/(activity)/confirm-donation?requestId=${refId}` : '/(activity)/confirm-donation';
     case 'DONATION_APPROVED':
       return '/(activity)/donation-history';
     case 'DONATION_DISPUTED':
@@ -202,9 +211,21 @@ export default function NotificationsScreen() {
     };
   }, [notifications, filter]);
 
+  const hasUnread = useMemo(
+    () => (notifications ?? []).some((n) => !n.readAtEpochMs),
+    [notifications]
+  );
+
+  const isMarkingAll = markAllAsReadMutation.isPending;
+
   const handleMarkAllRead = useCallback(() => {
-    markAllAsReadMutation.mutate();
-  }, [markAllAsReadMutation]);
+    if (!hasUnread || markAllAsReadMutation.isPending) return;
+    markAllAsReadMutation.mutate(undefined, {
+      onError: () => {
+        Alert.alert('Error', 'Failed to mark notifications as read. Please try again.');
+      },
+    });
+  }, [hasUnread, markAllAsReadMutation]);
 
   const handleNotificationPress = useCallback(
     (notification: Notification) => {
@@ -274,12 +295,20 @@ export default function NotificationsScreen() {
         rightAction={
           <Pressable
             onPress={handleMarkAllRead}
-            style={styles.markReadButton}
+            style={[styles.markReadButton, (!hasUnread || isMarkingAll) && styles.markReadButtonDisabled]}
             accessibilityRole="button"
-            disabled={markAllAsReadMutation.isPending}
+            accessibilityLabel="Mark all notifications as read"
+            accessibilityState={{ disabled: !hasUnread || isMarkingAll, busy: isMarkingAll }}
+            disabled={!hasUnread || isMarkingAll}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <AppText variant="body" color="primary" style={styles.markReadButtonText}>
-              {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark all read'}
+            <AppText
+              variant="body"
+              color={!hasUnread || isMarkingAll ? 'textDisabled' : 'primary'}
+              style={styles.markReadButtonText}
+              numberOfLines={1}
+            >
+              {isMarkingAll ? 'Marking…' : 'Mark all read'}
             </AppText>
           </Pressable>
         }
@@ -364,6 +393,9 @@ const styles = StyleSheet.create({
     borderWidth: components.border.thick,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+  },
+  markReadButtonDisabled: {
+    opacity: 0.6,
   },
   markReadButtonText: {
     fontWeight: '600',

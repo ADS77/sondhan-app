@@ -33,13 +33,14 @@ export function useConversations(enablePolling = true) {
  * Hook to fetch messages for a conversation with polling.
  *
  * @param chatId - Chat ID
+ * @param enabled - Whether the query is enabled (default: true if chatId is truthy)
  * @param enablePolling - If true, poll for new messages every 5s
  */
-export function useChatMessages(chatId: string, enablePolling = true) {
+export function useChatMessages(chatId: string, enabled = true, enablePolling = true) {
   return useQuery({
     queryKey: chatKeys.messages(chatId),
     queryFn: () => chatApi.getMessages(chatId),
-    enabled: !!chatId,
+    enabled: !!chatId && enabled,
     refetchInterval: enablePolling ? 5000 : false,
     refetchOnWindowFocus: true,
     select: (data: ChatMessagesResponse) => data.messages,

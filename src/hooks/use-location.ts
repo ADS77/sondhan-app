@@ -87,9 +87,15 @@ export function useLocation(autoRequest = false): UseLocationResult {
   }, []);
 
   useEffect(() => {
-    if (autoRequest) {
+    if (!autoRequest) return;
+
+    // Schedule the location request for the next tick to avoid
+    // calling setState during render (ESLint react-hooks/set-state-in-effect)
+    const timeoutId = setTimeout(() => {
       void requestLocation();
-    }
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [autoRequest, requestLocation]);
 
   return {

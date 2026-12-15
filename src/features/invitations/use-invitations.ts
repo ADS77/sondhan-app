@@ -14,6 +14,7 @@ export const invitationKeys = {
   incoming: () => [...invitationKeys.all, 'incoming'] as const,
   detail: (id: string) => [...invitationKeys.all, 'detail', id] as const,
   nearbyRequests: () => [...invitationKeys.all, 'nearbyRequests'] as const,
+  forRequest: (requestId: string) => [...invitationKeys.all, 'forRequest', requestId] as const,
 };
 
 /**
@@ -40,6 +41,25 @@ export function useInvitationDetail(invitationId: string) {
 }
 
 /**
+ * Hook to find an invitation by request ID from the incoming invitations list.
+ * Used when navigating from notifications that only have requestId.
+ */
+export function useInvitationByRequestId(requestId: string | undefined) {
+  const { data: invitations, isLoading, isError } = useIncomingInvitations();
+
+  const invitation = requestId
+    ? invitations?.find((inv) => inv.requestId === requestId)
+    : undefined;
+
+  return {
+    data: invitation,
+    isLoading,
+    isError,
+    invitationId: invitation?.id,
+  };
+}
+
+/**
  * Hook to fetch nearby open requests.
  */
 export function useNearbyRequests(
@@ -52,6 +72,18 @@ export function useNearbyRequests(
     queryFn: () => invitationsApi.getNearbyRequests(latitude, longitude, radiusKm),
     enabled: latitude !== undefined && longitude !== undefined,
     refetchInterval: 60000, // Refresh every minute
+  });
+}
+
+/**
+ * Hook to fetch invitations for a specific request (requester's view).
+ */
+export function useRequestInvitations(requestId: string | undefined) {
+  return useQuery({
+    queryKey: invitationKeys.forRequest(requestId!),
+    queryFn: () => invitationsApi.getRequestInvitations(requestId!),
+    enabled: !!requestId,
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 }
 
@@ -172,6 +204,9 @@ export function useWithdrawInvitation() {
 
 /**
  * Hook to schedule a donation.
+ *
+ * Donors call this to schedule their own donation time.
+ * Requesters can call this with donorId to schedule on behalf of a donor.
  */
 export function useScheduleRequest() {
   const queryClient = useQueryClient();
@@ -179,13 +214,13 @@ export function useScheduleRequest() {
   return useMutation({
     mutationFn: ({
       requestId,
+      scheduledTime,
       donorId,
-      scheduledAt,
     }: {
       requestId: string;
-      donorId: string;
-      scheduledAt: string;
-    }) => invitationsApi.scheduleRequest(requestId, donorId, scheduledAt),
+      scheduledTime: string;
+      donorId?: string;
+    }) => invitationsApi.scheduleRequest(requestId, scheduledTime, donorId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: invitationKeys.all });
     },

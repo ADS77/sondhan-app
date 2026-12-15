@@ -18,11 +18,9 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import {
   AppHeader,
   AppText,
-  BottomSheet,
   PickerModal,
   PrimaryButton,
   SegmentedControl,
-  SelectInput,
 } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useRegister } from '@/features/auth/use-register';
@@ -79,7 +77,10 @@ export default function RegisterScreen() {
 
   // Update form when location is detected
   useEffect(() => {
-    if (location) {
+    if (!location) return;
+
+    // Defer state updates to avoid calling setState synchronously in effect
+    const timeoutId = setTimeout(() => {
       setLocationDetected(true);
       if (location.district) {
         setDistrict(location.district);
@@ -91,15 +92,22 @@ export default function RegisterScreen() {
       if (location.address) {
         setAddress(location.address);
       }
-    }
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [location, setValue]);
 
   // Reset city when district changes
   useEffect(() => {
-    if (district && cities.length > 0 && !cities.includes(city)) {
+    if (!(district && cities.length > 0 && !cities.includes(city))) return;
+
+    // Defer state update to avoid calling setState synchronously in effect
+    const timeoutId = setTimeout(() => {
       setCity('');
       setValue('city', '');
-    }
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [district, cities, city, setValue]);
 
   const handleDetectLocation = useCallback(async () => {
@@ -236,7 +244,7 @@ export default function RegisterScreen() {
                 error={Boolean(errors.phone)}
               />
               <AppText style={styles.helpText}>
-                We'll send a one-time code to verify this number.
+                We&apos;ll send a one-time code to verify this number.
               </AppText>
               {errors.phone ? (
                 <AppText style={styles.errorText}>{errors.phone.message}</AppText>

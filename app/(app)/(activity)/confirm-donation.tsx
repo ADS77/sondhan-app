@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
@@ -35,6 +35,7 @@ export default function ConfirmDonationScreen() {
 
   const [confirmed, setConfirmed] = useState(false);
   const [selectedThankYou, setSelectedThankYou] = useState<string | null>(null);
+  const [rating, setRating] = useState<number>(0);
 
   const { data: request, isLoading } = useBloodRequestDetail(requestId);
   const approveMutation = useApproveDonation();
@@ -45,6 +46,7 @@ export default function ConfirmDonationScreen() {
       await approveMutation.mutateAsync({
         requestId,
         body: {
+          rating: rating > 0 ? rating : undefined,
           thankYouMessage: selectedThankYou || undefined,
         },
       });
@@ -139,7 +141,7 @@ export default function ConfirmDonationScreen() {
             {request?.message && (
               <View style={styles.detailItem}>
                 <AppText style={styles.detailLabel}>Note</AppText>
-                <AppText style={styles.noteText}>"{request.message}"</AppText>
+                <AppText style={styles.noteText}>&quot;{request.message}&quot;</AppText>
               </View>
             )}
           </View>
@@ -190,7 +192,7 @@ export default function ConfirmDonationScreen() {
                   <AppText style={[styles.timelineTitle, !confirmed && styles.timelineTitleInactive]}>
                     Verified
                   </AppText>
-                  <AppText style={styles.timelineSubtitle}>Counts toward {donorName}'s verified donations</AppText>
+                  <AppText style={styles.timelineSubtitle}>Counts toward {donorName}&apos;s verified donations</AppText>
                 </View>
               </View>
             </View>
@@ -199,9 +201,50 @@ export default function ConfirmDonationScreen() {
           {/* Pending state */}
           {!confirmed && (
             <>
+              {/* Star rating */}
+              <View style={styles.ratingSection}>
+                <AppText style={styles.ratingSectionTitle}>
+                  Rate your experience <AppText style={styles.optional}>(optional)</AppText>
+                </AppText>
+                <View
+                  style={styles.starsRow}
+                  accessible={true}
+                  accessibilityRole="adjustable"
+                  accessibilityLabel={`Rating: ${rating > 0 ? `${rating} of 5 stars` : 'No rating selected'}`}
+                  accessibilityHint="Swipe up or down to change rating"
+                >
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Pressable
+                      key={star}
+                      onPress={() => setRating(star)}
+                      style={styles.starButton}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${star} star${star > 1 ? 's' : ''}`}
+                      accessibilityState={{ selected: star === rating }}
+                    >
+                      <Svg
+                        width={32}
+                        height={32}
+                        viewBox="0 0 24 24"
+                        fill={star <= rating ? '#F59E0B' : 'none'}
+                        stroke={star <= rating ? '#F59E0B' : '#CBD5E1'}
+                        strokeWidth={1.5}
+                      >
+                        <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                      </Svg>
+                    </Pressable>
+                  ))}
+                </View>
+                {rating > 0 && (
+                  <AppText style={styles.ratingHint}>
+                    {rating === 5 ? 'Excellent!' : rating === 4 ? 'Great experience' : rating === 3 ? 'Good' : rating === 2 ? 'Could be better' : 'Poor experience'}
+                  </AppText>
+                )}
+              </View>
+
               <AppText style={styles.disclaimerText}>
-                Confirming means the donation happened as described. It doesn't certify the blood was medically
-                used — that's the hospital's record.
+                Confirming means the donation happened as described. It doesn&apos;t certify the blood was medically
+                used — that&apos;s the hospital&apos;s record.
               </AppText>
 
               <View style={{ flex: 1 }} />
@@ -241,7 +284,7 @@ export default function ConfirmDonationScreen() {
               <View style={styles.successCard}>
                 <AppText style={styles.successTitle}>Donation verified</AppText>
                 <AppText style={styles.successText}>
-                  {donorName}'s history, your request and community impact have been updated. Want to say thanks?
+                  {donorName}&apos;s history, your request and community impact have been updated. Want to say thanks?
                 </AppText>
                 <View style={styles.thanksPills}>
                   <Pressable
@@ -254,7 +297,7 @@ export default function ConfirmDonationScreen() {
                     style={[styles.thanksPill, selectedThankYou === `You're a hero, ${donorName}.` && styles.thanksPillSelected]}
                     onPress={() => setSelectedThankYou(`You're a hero, ${donorName}.`)}
                   >
-                    <AppText style={styles.thanksPillText}>You're a hero, {donorName}.</AppText>
+                    <AppText style={styles.thanksPillText}>You&apos;re a hero, {donorName}.</AppText>
                   </Pressable>
                 </View>
               </View>
@@ -498,6 +541,37 @@ const styles = StyleSheet.create({
   timelineSubtitle: {
     fontSize: 12,
     color: colors.textSecondary,
+  },
+  ratingSection: {
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 12,
+    alignItems: 'center',
+  },
+  ratingSectionTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.navy,
+    textAlign: 'center',
+  },
+  optional: {
+    fontWeight: '400',
+    color: colors.textSecondary,
+  },
+  starsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  starButton: {
+    padding: 4,
+  },
+  ratingHint: {
+    fontSize: 13,
+    color: '#F59E0B',
+    fontWeight: '500',
   },
   disclaimerText: {
     fontSize: 12,

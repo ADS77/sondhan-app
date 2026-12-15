@@ -2,7 +2,7 @@ import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { LoadingState } from '@/components/ui';
 import { useUnreadMessageCount } from '@/features/chat/use-chat';
@@ -45,7 +45,6 @@ export default function AppLayout() {
         },
         // Performance optimizations
         lazy: false, // Preload all tabs instead of lazy loading
-        unmountOnBlur: false, // Keep screens mounted when switching tabs
       }}
     >
       <Tabs.Screen
@@ -121,7 +120,7 @@ export default function AppLayout() {
 }
 
 /** Tab icon wrapper with active state indicator */
-const TabIconWrapper = React.memo(({ focused, children }: { focused: boolean; children: React.ReactNode }) => {
+function TabIconWrapperComponent({ focused, children }: { focused: boolean; children: React.ReactNode }) {
   return (
     <View
       style={{
@@ -136,4 +135,6 @@ const TabIconWrapper = React.memo(({ focused, children }: { focused: boolean; ch
       {children}
     </View>
   );
-});
+}
+
+const TabIconWrapper = React.memo(TabIconWrapperComponent);

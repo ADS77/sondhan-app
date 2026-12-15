@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { requestsApi, type BloodRequestView, type BloodRequestListParams } from '@/api/requests-api';
+import { invitationsApi, type Invitation } from '@/api/invitations-api';
+import { requestsApi, type BloodRequestView } from '@/api/requests-api';
 
 /** Query keys for activity */
 export const activityKeys = {
@@ -102,7 +103,39 @@ function formatRelativeTime(isoString: string): string {
   return date.toLocaleDateString('en-US', { month: 'short' });
 }
 
-/** Convert blood request to activity item for donor view */
+/** Convert invitation to activity item for donor view (pending invitations) */
+function invitationToActivity(invitation: Invitation): ActivityItem {
+  const locationStr = [invitation.city, invitation.district].filter(Boolean).join(' · ');
+  const statusMap: Record<string, { status: string; color: ActivityItem['statusColor']; filter: ActivityItem['filterKey'] }> = {
+    PENDING: { status: 'Awaiting your reply', color: 'warning', filter: 'Pending' },
+    SENT: { status: 'Awaiting your reply', color: 'warning', filter: 'Pending' },
+    SEEN: { status: 'Awaiting your reply', color: 'warning', filter: 'Pending' },
+    QUESTION: { status: 'Question sent', color: 'info', filter: 'Pending' },
+    ACCEPTED: { status: 'You accepted', color: 'success', filter: 'Accepted' },
+    DECLINED: { status: 'Declined', color: 'neutral', filter: 'Closed' },
+    WITHDRAWN: { status: 'Withdrawn by requester', color: 'neutral', filter: 'Closed' },
+    EXPIRED: { status: 'Expired', color: 'neutral', filter: 'Closed' },
+  };
+  const mapped = statusMap[invitation.status] ?? { status: invitation.status, color: 'neutral' as const, filter: 'Pending' as const };
+
+  return {
+    id: invitation.id,
+    bloodGroup: (invitation.bloodGroup ?? '').replace('_POSITIVE', '+').replace('_NEGATIVE', '−'),
+    title: `${invitation.requesterName || 'Someone'} · ${invitation.hospitalName || locationStr}`,
+    subtitle: invitation.status === 'PENDING' || invitation.status === 'SENT' || invitation.status === 'SEEN'
+      ? `Incoming request · ${invitation.requiredQuantity || 1} unit${(invitation.requiredQuantity || 1) > 1 ? 's' : ''}`
+      : invitation.status === 'ACCEPTED'
+      ? 'Chat active'
+      : `Invitation ${invitation.status.toLowerCase()}`,
+    status: mapped.status,
+    statusColor: mapped.color,
+    time: formatRelativeTime(invitation.createdAt ?? ''),
+    href: `/(activity)/incoming-request?id=${invitation.id}`,
+    filterKey: mapped.filter,
+  };
+}
+
+/** Convert blood request to activity item for donor view (accepted requests) */
 function requestToDonorActivity(request: BloodRequestView): ActivityItem {
   const locationStr = [request.location.city, request.location.district].filter(Boolean).join(' · ');
 
@@ -110,17 +143,13 @@ function requestToDonorActivity(request: BloodRequestView): ActivityItem {
     id: request.id,
     bloodGroup: request.bloodGroup.replace('_POSITIVE', '+').replace('_NEGATIVE', '−'),
     title: `${request.requester.name} · ${request.location.address || locationStr}`,
-    subtitle: request.status === 'PENDING'
-      ? `Incoming request · ${request.requiredQuantity} unit${request.requiredQuantity > 1 ? 's' : ''}`
-      : request.status === 'ACCEPTED'
+    subtitle: request.status === 'ACCEPTED'
       ? 'Chat active'
       : `Request ${request.status.toLowerCase()}`,
     status: getStatusText(request.status, 'donor'),
     statusColor: getStatusColor(request.status),
     time: formatRelativeTime(request.requestTime),
-    href: request.status === 'PENDING'
-      ? `/(activity)/incoming-request?id=${request.id}`
-      : `/(requests)/${request.id}`,
+    href: `/(requests)/${request.id}`,
     filterKey: getFilterKey(request.status),
   };
 }
@@ -148,29 +177,37 @@ function requestToRequesterActivity(request: BloodRequestView): ActivityItem {
 }
 
 /**
- * Hook to fetch donor activity (requests user has accepted or been invited to)
+ * Hook to fetch donor activity (invitations and accepted requests)
  */
 export function useDonorActivity() {
   return useQuery({
     queryKey: activityKeys.donor(),
     queryFn: async () => {
+      // Get incoming invitations (pending, question asked, etc.)
+      const invitations = await invitationsApi.getIncomingInvitations();
+
       // Get accepted requests (ones the user has accepted as donor)
       const accepted = await requestsApi.listBloodRequests({ scope: 'ACCEPTED', size: 20 });
-      // Also get open requests (potential incoming requests) - only PENDING
-      const open = await requestsApi.listBloodRequests({ scope: 'OPEN', size: 10 });
 
       const activities: ActivityItem[] = [
+        ...invitations.map(invitationToActivity),
         ...accepted.data.map(requestToDonorActivity),
-        ...open.data.map(requestToDonorActivity),
       ];
 
-      // Sort by time, newest first
-      activities.sort((a, b) => {
-        // Parse time strings - this is a simple sort for demo
-        return 0; // Keep original order which is already sorted by API
+      // Deduplicate - if an invitation is ACCEPTED, the request might also show
+      // Keep invitation entries, they have more context
+      const seenRequestIds = new Set(invitations.map((inv) => inv.requestId));
+      const dedupedActivities = activities.filter((a, i) => {
+        // Keep invitation-based activities
+        const isFromInvitation = i < invitations.length;
+        if (isFromInvitation) return true;
+
+        // For request-based activities, only keep if we don't have an invitation for it
+        const requestId = a.id;
+        return !seenRequestIds.has(requestId);
       });
 
-      return activities;
+      return dedupedActivities;
     },
     staleTime: 1000 * 30, // 30 seconds
   });

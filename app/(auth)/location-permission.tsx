@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
-import { colors, spacing } from '@/theme';
+import { colors } from '@/theme';
 
 /**
  * 05 Location Permission Screen
@@ -67,7 +67,7 @@ export default function LocationPermissionScreen() {
         {/* Location label */}
         <View style={styles.locationLabel}>
           <AppText style={styles.locationLabelText}>
-            Shown to others as "Dhanmondi · ~2 km"
+            Shown to others as &quot;Dhanmondi · ~2 km&quot;
           </AppText>
         </View>
       </View>

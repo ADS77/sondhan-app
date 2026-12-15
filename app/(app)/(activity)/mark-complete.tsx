@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
@@ -28,8 +29,51 @@ export default function MarkCompleteScreen() {
   const [note, setNote] = useState('');
   const [hospitalName, setHospitalName] = useState('');
 
+  // Date and time state
+  const [donationDate, setDonationDate] = useState<Date>(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+
   const { data: request, isLoading } = useBloodRequestDetail(requestId);
   const markCompleteMutation = useMarkComplete();
+
+  const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+    if (selectedDate) {
+      const newDate = new Date(selectedDate);
+      newDate.setHours(donationDate.getHours(), donationDate.getMinutes());
+      setDonationDate(newDate);
+    }
+  };
+
+  const handleTimeChange = (event: DateTimePickerEvent, selectedTime?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowTimePicker(false);
+    }
+    if (selectedTime) {
+      const newDate = new Date(donationDate);
+      newDate.setHours(selectedTime.getHours(), selectedTime.getMinutes());
+      setDonationDate(newDate);
+    }
+  };
+
+  const formatDate = (date: Date): string => {
+    return date.toLocaleDateString('en-US', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+
+  const formatTime = (date: Date): string => {
+    return date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  };
 
   const handleSubmit = async () => {
     if (!requestId) return;
@@ -39,7 +83,7 @@ export default function MarkCompleteScreen() {
         body: {
           note: note || undefined,
           hospitalName: hospitalName || request?.location?.address || undefined,
-          donatedAt: new Date().toISOString(),
+          donatedAt: donationDate.toISOString(),
         },
       });
       setShowModal(false);
@@ -92,19 +136,31 @@ export default function MarkCompleteScreen() {
               <AppText style={styles.fieldLabel}>
                 Donation date <AppText style={styles.required}>*</AppText>
               </AppText>
-              <View style={styles.inputWithIcon}>
-                <AppText style={styles.inputText}>20 Nov 2026</AppText>
+              <Pressable
+                style={styles.inputWithIcon}
+                onPress={() => setShowDatePicker(true)}
+                accessibilityRole="button"
+              >
+                <AppText style={styles.inputText}>{formatDate(donationDate)}</AppText>
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
                   <Rect x="3" y="5" width="18" height="16" rx="2" />
                   <Path d="M3 10h18M8 3v4M16 3v4" />
                 </Svg>
-              </View>
+              </Pressable>
             </View>
             <View style={styles.field}>
               <AppText style={styles.fieldLabel}>Time</AppText>
-              <View style={styles.input}>
-                <AppText style={styles.inputText}>9:40 AM</AppText>
-              </View>
+              <Pressable
+                style={styles.inputWithIcon}
+                onPress={() => setShowTimePicker(true)}
+                accessibilityRole="button"
+              >
+                <AppText style={styles.inputText}>{formatTime(donationDate)}</AppText>
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                  <Circle cx="12" cy="12" r="9" />
+                  <Path d="M12 7v5l3 2" />
+                </Svg>
+              </Pressable>
             </View>
           </View>
 
@@ -118,7 +174,13 @@ export default function MarkCompleteScreen() {
                 <Rect x="4" y="3" width="16" height="18" rx="2" />
                 <Path d="M12 7v6M9 10h6M10 21v-4h4v4" />
               </Svg>
-              <AppText style={styles.inputText}>Popular Medical College Hospital</AppText>
+              <TextInput
+                style={styles.inputTextEditable}
+                value={hospitalName || request?.location?.address || request?.location?.city || ''}
+                onChangeText={setHospitalName}
+                placeholder="Enter hospital name"
+                placeholderTextColor="#9CA3AF"
+              />
             </View>
           </View>
 
@@ -215,9 +277,71 @@ export default function MarkCompleteScreen() {
         </View>
       </ScrollView>
 
+      {/* Date picker */}
+      {showDatePicker && (
+        Platform.OS === 'ios' ? (
+          <View style={styles.pickerModal}>
+            <View style={styles.pickerHeader}>
+              <Pressable onPress={() => setShowDatePicker(false)}>
+                <AppText style={styles.pickerCancel}>Cancel</AppText>
+              </Pressable>
+              <AppText style={styles.pickerTitle}>Select Date</AppText>
+              <Pressable onPress={() => setShowDatePicker(false)}>
+                <AppText style={styles.pickerDone}>Done</AppText>
+              </Pressable>
+            </View>
+            <DateTimePicker
+              value={donationDate}
+              mode="date"
+              display="spinner"
+              onChange={handleDateChange}
+              maximumDate={new Date()}
+            />
+          </View>
+        ) : (
+          <DateTimePicker
+            value={donationDate}
+            mode="date"
+            display="default"
+            onChange={handleDateChange}
+            maximumDate={new Date()}
+          />
+        )
+      )}
+
+      {/* Time picker */}
+      {showTimePicker && (
+        Platform.OS === 'ios' ? (
+          <View style={styles.pickerModal}>
+            <View style={styles.pickerHeader}>
+              <Pressable onPress={() => setShowTimePicker(false)}>
+                <AppText style={styles.pickerCancel}>Cancel</AppText>
+              </Pressable>
+              <AppText style={styles.pickerTitle}>Select Time</AppText>
+              <Pressable onPress={() => setShowTimePicker(false)}>
+                <AppText style={styles.pickerDone}>Done</AppText>
+              </Pressable>
+            </View>
+            <DateTimePicker
+              value={donationDate}
+              mode="time"
+              display="spinner"
+              onChange={handleTimeChange}
+            />
+          </View>
+        ) : (
+          <DateTimePicker
+            value={donationDate}
+            mode="time"
+            display="default"
+            onChange={handleTimeChange}
+          />
+        )
+      )}
+
       {/* Confirmation modal */}
-      <Modal visible={showModal} transparent animationType="fade" onRequestClose={() => !markCompleteMutation.isPending && setShowModal(false)}>
-        <Pressable style={styles.scrim} onPress={() => !markCompleteMutation.isPending && setShowModal(false)} accessibilityLabel="Go back" />
+      <Modal visible={showModal} transparent animationType="fade" onRequestClose={() => { if (!markCompleteMutation.isPending) setShowModal(false); }}>
+        <Pressable style={styles.scrim} onPress={() => { if (!markCompleteMutation.isPending) setShowModal(false); }} accessibilityLabel="Go back" />
         <View style={styles.modalContainer}>
           <View style={styles.modal}>
             <AppText style={styles.modalTitle}>Submit donation for confirmation?</AppText>
@@ -539,5 +663,48 @@ const styles = StyleSheet.create({
   centered: {
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  inputTextEditable: {
+    flex: 1,
+    fontSize: 15,
+    color: colors.navy,
+    paddingVertical: 0,
+  },
+  pickerModal: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  pickerCancel: {
+    fontSize: 16,
+    color: colors.textSecondary,
+  },
+  pickerTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.navy,
+  },
+  pickerDone: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.primary,
   },
 });

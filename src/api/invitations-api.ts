@@ -22,7 +22,7 @@ import type { BloodGroup } from '@/types/domain';
  */
 
 /** Invitation status */
-export type InvitationStatus = 'SENT' | 'SEEN' | 'QUESTION' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED';
+export type InvitationStatus = 'PENDING' | 'SENT' | 'SEEN' | 'QUESTION' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED';
 
 /** Decline reason */
 export type DeclineReason = 'NOT_AVAILABLE' | 'RECENTLY_DONATED' | 'TOO_FAR' | 'OTHER';
@@ -32,18 +32,19 @@ const invitationSchema = z.object({
   id: z.string(),
   requestId: z.string(),
   donorId: z.string(),
-  status: z.string() as z.ZodType<InvitationStatus>,
-  bloodGroup: z.string() as z.ZodType<BloodGroup>,
-  requiredQuantity: z.number().optional(),
-  urgency: z.string().optional(),
+  status: z.string(),
+  bloodGroup: z.string().nullish(),
+  requiredQuantity: z.number().nullish(),
+  urgency: z.string().nullish(),
   message: z.string().nullish(),
-  requesterName: z.string().optional(),
+  requesterName: z.string().nullish(),
   hospitalName: z.string().nullish(),
   city: z.string().nullish(),
   district: z.string().nullish(),
   approxDistanceKm: z.number().nullish(),
   expiresAt: z.string().nullish(),
-  createdAt: z.string(),
+  createdAt: z.string().nullish(),
+  invitedAt: z.string().nullish(),
 });
 
 export type Invitation = z.infer<typeof invitationSchema>;
@@ -77,13 +78,17 @@ const donorQuestionSchema = z.object({
 
 export type DonorQuestion = z.infer<typeof donorQuestionSchema>;
 
-/** Schedule schema */
+/** Schedule schema - matches backend ScheduleDto */
 const scheduleSchema = z.object({
-  requestId: z.string(),
-  donorId: z.string(),
-  scheduledAt: z.string(),
-  location: z.string().nullish(),
+  id: z.string().nullish(),
+  donorId: z.string().nullish(),
+  scheduledTime: z.string(), // ISO Instant
+  locationName: z.string().nullish(),
+  locationAddress: z.string().nullish(),
+  locationLatitude: z.number().nullish(),
+  locationLongitude: z.number().nullish(),
   notes: z.string().nullish(),
+  isConfirmed: z.boolean().nullish(),
 });
 
 export type Schedule = z.infer<typeof scheduleSchema>;
@@ -187,6 +192,17 @@ export async function getNearbyRequests(
 }
 
 /**
+ * Get invitations sent for a specific request (for requester to view responses).
+ *
+ * @param requestId - Request ID
+ * @returns List of invitations
+ */
+export async function getRequestInvitations(requestId: string): Promise<Invitation[]> {
+  const response = await apiClient.get(`/api/v1/requests/${requestId}/invitations`);
+  return parsePayload(unwrapEnvelope(response.data), z.array(invitationSchema));
+}
+
+/**
  * Send invitations to specific donors.
  *
  * @param requestId - Request ID
@@ -214,21 +230,25 @@ export async function withdrawInvitation(requestId: string, donorId: string): Pr
 }
 
 /**
- * Schedule a donation time with a donor.
+ * Schedule a donation time.
+ *
+ * Either the donor or requester can call this:
+ * - Donors schedule their own availability (most common)
+ * - Requesters can schedule on behalf of a donor by specifying donorId
  *
  * @param requestId - Request ID
- * @param donorId - Donor ID
- * @param scheduledAt - ISO date string for scheduled time
+ * @param scheduledTime - ISO date string for scheduled time
+ * @param donorId - Optional donor ID (only needed when requester is scheduling)
  * @returns Schedule info
  */
 export async function scheduleRequest(
   requestId: string,
-  donorId: string,
-  scheduledAt: string
+  scheduledTime: string,
+  donorId?: string
 ): Promise<Schedule> {
   const response = await apiClient.post(`/api/v1/requests/${requestId}/schedule`, {
-    donorId,
-    scheduledAt,
+    scheduledTime,
+    ...(donorId && { donorId }),
   });
   return parsePayload(unwrapEnvelope(response.data), scheduleSchema);
 }
@@ -250,6 +270,7 @@ export const invitationsApi = {
   askQuestion,
   answerQuestion,
   getNearbyRequests,
+  getRequestInvitations,
   sendInvitations,
   withdrawInvitation,
   scheduleRequest,

@@ -6,6 +6,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText, ErrorState, LoadingState } from '@/components/ui';
 import { useDonorDetail } from '@/features/donors';
+import { formatBloodGroup } from '@/features/profile/blood-group';
 import { colors } from '@/theme';
 
 /**
@@ -15,42 +16,56 @@ import { colors } from '@/theme';
  * Shows privacy-safe donor information with stats, badges, and request action.
  * Route: /(donors)/[id]
  */
+
+/** Get initials from name */
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+}
+
+/** Format member since date */
+function formatMemberSince(isoString: string | null | undefined): string {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  return `Member since ${date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
+}
+
+/** Build badges based on donor data */
+function buildBadges(donor: { totalDonations?: number | null; isVerified?: boolean }) {
+  const badges: { label: string; color: 'red' | 'navy' | 'green' }[] = [];
+
+  const donations = donor.totalDonations ?? 0;
+  if (donations >= 10) {
+    badges.push({ label: '10+ donations', color: 'red' });
+  } else if (donations >= 5) {
+    badges.push({ label: '5+ donations', color: 'red' });
+  } else if (donations >= 1) {
+    badges.push({ label: `${donations} donation${donations > 1 ? 's' : ''}`, color: 'red' });
+  }
+
+  if (donor.isVerified) {
+    badges.push({ label: 'Verified donor', color: 'green' });
+  }
+
+  return badges;
+}
+
 export default function DonorProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [requestSent, setRequestSent] = useState(false);
 
-  // TODO: Replace with real API call
   const { data: donor, isLoading, error, refetch } = useDonorDetail(id);
-
-  // Mock data for now - matching design
-  const mockDonor = {
-    initials: 'TA',
-    name: 'Tanvir A.',
-    bloodGroup: 'O−',
-    verified: true,
-    distance: '~1.2 km away',
-    area: 'Dhanmondi, Dhaka',
-    memberSince: 'Member since 2023',
-    isAvailable: true,
-    stats: {
-      donations: '8',
-      responseRate: '96%',
-      typicalReply: '~1 h',
-    },
-    badges: [
-      { label: '5+ donations', color: 'red' },
-      { label: 'Quick responder', color: 'navy' },
-      { label: 'Phone & ID verified', color: 'green' },
-    ],
-  };
 
   if (isLoading) {
     return <LoadingState message="Loading donor profile..." />;
   }
 
-  if (error) {
+  if (error || !donor) {
     return (
       <ErrorState
         title="Profile unavailable"
@@ -59,6 +74,14 @@ export default function DonorProfileScreen() {
       />
     );
   }
+
+  // Derive display values from real donor data
+  const initials = getInitials(donor.name);
+  const bloodGroup = formatBloodGroup(donor.bloodGroup);
+  const area = [donor.city, donor.district].filter(Boolean).join(', ') || 'Location not set';
+  const memberSince = formatMemberSince(donor.memberSince);
+  const badges = buildBadges(donor);
+  const firstName = donor.name.split(' ')[0];
 
   const handleSendRequest = () => {
     setRequestSent(true);
@@ -89,18 +112,18 @@ export default function DonorProfileScreen() {
             {/* Avatar with blood group badge */}
             <View style={styles.avatarContainer}>
               <View style={styles.avatarLarge}>
-                <AppText style={styles.avatarText}>{mockDonor.initials}</AppText>
+                <AppText style={styles.avatarText}>{initials}</AppText>
               </View>
               <View style={styles.bloodGroupBadgeSmall}>
-                <AppText style={styles.bloodGroupBadgeSmallText}>{mockDonor.bloodGroup}</AppText>
+                <AppText style={styles.bloodGroupBadgeSmallText}>{bloodGroup}</AppText>
               </View>
             </View>
 
             {/* Name and verification */}
             <View style={styles.nameContainer}>
               <View style={styles.nameRow}>
-                <AppText style={styles.name}>{mockDonor.name}</AppText>
-                {mockDonor.verified && (
+                <AppText style={styles.name}>{donor.name}</AppText>
+                {donor.isVerified && (
                   <View style={styles.verifiedBadge}>
                     <Svg width={16} height={16} viewBox="0 0 24 24" fill="#fff" stroke="#fff" strokeWidth={1.8}>
                       <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
@@ -111,60 +134,69 @@ export default function DonorProfileScreen() {
                 )}
               </View>
               <AppText style={styles.locationText}>
-                {mockDonor.distance} · {mockDonor.area} · {mockDonor.memberSince}
+                {area}{memberSince ? ` · ${memberSince}` : ''}
               </AppText>
             </View>
 
             {/* Availability badge */}
-            <View style={styles.availabilityBadge}>
-              <AppText style={styles.availabilityBadgeText}>Available to donate</AppText>
-            </View>
+            {donor.isAvailable && (
+              <View style={styles.availabilityBadge}>
+                <AppText style={styles.availabilityBadgeText}>Available to donate</AppText>
+              </View>
+            )}
+            {!donor.isAvailable && (
+              <View style={[styles.availabilityBadge, styles.unavailableBadge]}>
+                <AppText style={[styles.availabilityBadgeText, styles.unavailableBadgeText]}>Not available</AppText>
+              </View>
+            )}
           </View>
 
           {/* Stats grid */}
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
-              <AppText style={styles.statNumber}>{mockDonor.stats.donations}</AppText>
+              <AppText style={styles.statNumber}>{donor.totalDonations ?? 0}</AppText>
               <AppText style={styles.statLabel}>Verified donations</AppText>
             </View>
             <View style={styles.statCard}>
-              <AppText style={styles.statNumber}>{mockDonor.stats.responseRate}</AppText>
-              <AppText style={styles.statLabel}>Response rate</AppText>
+              <AppText style={styles.statNumber}>{donor.rating ? `${(donor.rating * 20).toFixed(0)}%` : '—'}</AppText>
+              <AppText style={styles.statLabel}>Rating</AppText>
             </View>
             <View style={styles.statCard}>
-              <AppText style={styles.statNumber}>{mockDonor.stats.typicalReply}</AppText>
-              <AppText style={styles.statLabel}>Typical reply</AppText>
+              <AppText style={styles.statNumber}>{donor.ratingCount ?? 0}</AppText>
+              <AppText style={styles.statLabel}>Reviews</AppText>
             </View>
           </View>
 
           {/* Badges section */}
-          <View style={styles.badgesCard}>
-            <AppText style={styles.badgesTitle}>Badges</AppText>
-            <View style={styles.badgesRow}>
-              {mockDonor.badges.map((badge, index) => (
-                <View
-                  key={index}
-                  style={[
-                    styles.badge,
-                    badge.color === 'red' && styles.badgeRed,
-                    badge.color === 'navy' && styles.badgeNavy,
-                    badge.color === 'green' && styles.badgeGreen,
-                  ]}
-                >
-                  <AppText
+          {badges.length > 0 && (
+            <View style={styles.badgesCard}>
+              <AppText style={styles.badgesTitle}>Badges</AppText>
+              <View style={styles.badgesRow}>
+                {badges.map((badge, index) => (
+                  <View
+                    key={index}
                     style={[
-                      styles.badgeText,
-                      badge.color === 'red' && styles.badgeTextRed,
-                      badge.color === 'navy' && styles.badgeTextNavy,
-                      badge.color === 'green' && styles.badgeTextGreen,
+                      styles.badge,
+                      badge.color === 'red' && styles.badgeRed,
+                      badge.color === 'navy' && styles.badgeNavy,
+                      badge.color === 'green' && styles.badgeGreen,
                     ]}
                   >
-                    {badge.label}
-                  </AppText>
-                </View>
-              ))}
+                    <AppText
+                      style={[
+                        styles.badgeText,
+                        badge.color === 'red' && styles.badgeTextRed,
+                        badge.color === 'navy' && styles.badgeTextNavy,
+                        badge.color === 'green' && styles.badgeTextGreen,
+                      ]}
+                    >
+                      {badge.label}
+                    </AppText>
+                  </View>
+                ))}
+              </View>
             </View>
-          </View>
+          )}
 
           {/* Privacy card */}
           <View style={styles.privacyCard}>
@@ -181,7 +213,7 @@ export default function DonorProfileScreen() {
               <View style={[styles.skeleton, { width: 80 }]} />
             </View>
             <AppText style={styles.privacyText}>
-              If {mockDonor.name.split(' ')[0]} accepts your request, a private chat opens. Phone numbers
+              If {firstName} accepts your request, a private chat opens. Phone numbers
               are shared only if either of you chooses.
             </AppText>
           </View>
@@ -375,6 +407,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#2E9D65',
+  },
+  unavailableBadge: {
+    backgroundColor: '#FEE2E2',
+  },
+  unavailableBadgeText: {
+    color: '#B01E2E',
   },
   statsGrid: {
     flexDirection: 'row',

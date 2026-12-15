@@ -195,15 +195,20 @@ const styles = StyleSheet.create({
   leftContainer: {
     width: components.iconButton.size,
     alignItems: 'flex-start',
+    flexShrink: 0,
   },
   centerContainer: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rightContainer: {
-    width: components.iconButton.size,
+    // Icon buttons occupy iconButton.size; text actions (e.g. "Mark all read")
+    // need to grow to their intrinsic width instead of being squeezed.
+    minWidth: components.iconButton.size,
     alignItems: 'flex-end',
+    flexShrink: 0,
   },
   iconButton: {
     width: components.iconButton.size,

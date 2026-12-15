@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppHeader, AppText, PrimaryButton, SelectInput } from '@/components/ui';
+import { AppHeader, AppText, PrimaryButton } from '@/components/ui';
 import { colors, components, radii, shadows, spacing, typography } from '@/theme';
 
 /**

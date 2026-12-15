@@ -48,11 +48,6 @@ const unreadCountSchema = z.object({
 
 export type UnreadCount = z.infer<typeof unreadCountSchema>;
 
-/** Mark all read response */
-const markAllReadResponseSchema = z.object({
-  updatedCount: z.number(),
-});
-
 /**
  * Fetch paginated notification feed.
  *
@@ -98,12 +93,13 @@ export async function markAsRead(id: string): Promise<void> {
 /**
  * Mark all notifications as read.
  *
- * @returns Number of notifications marked as read
+ * The server returns `success: { message }` with no data payload (see
+ * NotificationController#markAllRead), so the response must not be parsed as
+ * `{ updatedCount }`. Doing so made every call fail schema validation and
+ * left the "Mark all read" action silently doing nothing.
  */
-export async function markAllAsRead(): Promise<number> {
-  const response = await apiClient.post('/api/notifications/read-all');
-  const data = parsePayload(unwrapEnvelope(response.data), markAllReadResponseSchema);
-  return data.updatedCount;
+export async function markAllAsRead(): Promise<void> {
+  await apiClient.post('/api/notifications/read-all');
 }
 
 export const notificationsApi = {

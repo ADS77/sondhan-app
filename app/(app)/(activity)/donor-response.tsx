@@ -1,10 +1,11 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
+import { useAnswerQuestion, useWithdrawInvitation } from '@/features/invitations/use-invitations';
 import { colors } from '@/theme';
 
 /**
@@ -12,22 +13,75 @@ import { colors } from '@/theme';
  * Design reference: DonorResponse.dc.html
  *
  * Chat-like interface for communicating with a donor who responded to a blood request.
+ * Now wired to real API for answering questions and withdrawing invitations.
  */
 
 export default function DonorResponseScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    questionId: string;
+    invitationId: string;
+    requestId: string;
+    donorId: string;
+    donorName: string;
+    donorInitials: string;
+    question: string;
+    bloodGroup: string;
+    distance: string;
+  }>();
+
   const [replied, setReplied] = useState(false);
+  const [withdrawn, setWithdrawn] = useState(false);
   const [message, setMessage] = useState('');
+
+  const answerMutation = useAnswerQuestion();
+  const withdrawMutation = useWithdrawInvitation();
+
+  // Parse params with defaults for mock/testing
+  const donorName = params.donorName || 'Donor #3107';
+  const donorInitials = params.donorInitials || '#31';
+  const questionText = params.question || 'Is parking available near the hospital, and which entrance should I use?';
+  const bloodGroup = params.bloodGroup || 'O−';
+  const distance = params.distance || '~2.6 km';
 
   const handleQuickReply = (text: string) => {
     setMessage(text);
   };
 
-  const handleSend = () => {
-    if (message.trim()) {
+  const handleSend = async () => {
+    if (!message.trim()) return;
+
+    // If we have a questionId, use the API
+    if (params.questionId) {
+      try {
+        await answerMutation.mutateAsync({
+          questionId: params.questionId,
+          answer: message.trim(),
+        });
+        setReplied(true);
+        setMessage('');
+      } catch (error) {
+        console.error('Failed to send answer:', error);
+      }
+    } else {
+      // Fallback for mock/testing
       setReplied(true);
       setMessage('');
+    }
+  };
+
+  const handleWithdraw = async () => {
+    if (!params.requestId || !params.donorId) return;
+
+    try {
+      await withdrawMutation.mutateAsync({
+        requestId: params.requestId,
+        donorId: params.donorId,
+      });
+      setWithdrawn(true);
+    } catch (error) {
+      console.error('Failed to withdraw invitation:', error);
     }
   };
 
@@ -49,17 +103,17 @@ export default function DonorResponseScreen() {
           {/* Donor card */}
           <View style={styles.donorCard}>
             <View style={styles.avatarAnonymous}>
-              <AppText style={styles.avatarText}>#31</AppText>
+              <AppText style={styles.avatarText}>{donorInitials}</AppText>
             </View>
             <View style={styles.donorContent}>
-              <AppText style={styles.donorName}>Donor #3107</AppText>
-              <AppText style={styles.donorDetails}>~2.6 km · Kalabagan · 1 verified donation</AppText>
+              <AppText style={styles.donorName}>{donorName}</AppText>
+              <AppText style={styles.donorDetails}>{distance} · 1 verified donation</AppText>
               <View style={styles.donorBadges}>
                 <View style={styles.bloodGroupBadgeSmall}>
-                  <AppText style={styles.bloodGroupBadgeSmallText}>O−</AppText>
+                  <AppText style={styles.bloodGroupBadgeSmallText}>{bloodGroup}</AppText>
                 </View>
                 <View style={styles.warningBadge}>
-                  <AppText style={styles.warningBadgeText}>Needs more info</AppText>
+                  <AppText style={styles.warningBadgeText}>Asked a question</AppText>
                 </View>
               </View>
             </View>
@@ -77,14 +131,11 @@ export default function DonorResponseScreen() {
               </AppText>
             </View>
 
-            {/* Incoming message */}
+            {/* Incoming message - the question */}
             <View style={styles.bubbleIn}>
-              <AppText style={styles.bubbleText}>
-                Hi, I can donate this evening. Is parking available near Square Hospital, and which entrance
-                should I use?
-              </AppText>
+              <AppText style={styles.bubbleText}>{questionText}</AppText>
             </View>
-            <AppText style={styles.timestamp}>2:44 PM</AppText>
+            <AppText style={styles.timestamp}>Just now</AppText>
 
             {/* Outgoing message (shown after reply) */}
             {replied && (
@@ -112,7 +163,7 @@ export default function DonorResponseScreen() {
                     <Path d="M12 7v5l3 2" />
                   </Svg>
                   <AppText style={styles.noteText}>
-                    Waiting for Donor #3107 to accept or decline. We'll notify you.
+                    Waiting for {donorName} to accept or decline. We'll notify you.
                   </AppText>
                 </View>
               </>
@@ -152,28 +203,54 @@ export default function DonorResponseScreen() {
                   multiline
                 />
                 <Pressable
-                  style={styles.sendButton}
+                  style={[styles.sendButton, answerMutation.isPending && styles.sendButtonDisabled]}
                   onPress={handleSend}
+                  disabled={answerMutation.isPending || !message.trim()}
                   accessibilityRole="button"
                   accessibilityLabel="Send reply"
                 >
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
-                    <Path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" />
-                  </Svg>
+                  {answerMutation.isPending ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
+                      <Path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" />
+                    </Svg>
+                  )}
                 </Pressable>
               </View>
             </View>
           )}
 
           {/* Bottom action buttons */}
-          <View style={styles.bottomActions}>
-            <Pressable style={styles.bottomButton} accessibilityRole="button">
-              <AppText style={styles.bottomButtonText}>Withdraw request for this donor</AppText>
-            </Pressable>
-            <Pressable style={styles.bottomButton} accessibilityRole="button">
-              <AppText style={styles.bottomButtonText}>Report</AppText>
-            </Pressable>
-          </View>
+          {!withdrawn ? (
+            <View style={styles.bottomActions}>
+              <Pressable
+                style={[styles.bottomButton, withdrawMutation.isPending && styles.bottomButtonDisabled]}
+                onPress={handleWithdraw}
+                disabled={withdrawMutation.isPending}
+                accessibilityRole="button"
+              >
+                {withdrawMutation.isPending ? (
+                  <ActivityIndicator size="small" color="#64748B" />
+                ) : (
+                  <AppText style={styles.bottomButtonText}>Withdraw request for this donor</AppText>
+                )}
+              </Pressable>
+              <Pressable style={styles.bottomButton} accessibilityRole="button">
+                <AppText style={styles.bottomButtonText}>Report</AppText>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.withdrawnNote}>
+              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
+                <Circle cx="12" cy="12" r="9" />
+                <Path d="M12 8v5M12 16h.01" />
+              </Svg>
+              <AppText style={styles.withdrawnNoteText}>
+                Invitation withdrawn. {donorName} will no longer be able to respond.
+              </AppText>
+            </View>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -400,6 +477,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  sendButtonDisabled: {
+    opacity: 0.6,
+  },
   bottomActions: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -419,5 +499,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#64748B',
+  },
+  bottomButtonDisabled: {
+    opacity: 0.5,
+  },
+  withdrawnNote: {
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  withdrawnNoteText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textSecondary,
   },
 });

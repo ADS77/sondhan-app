@@ -1,6 +1,6 @@
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii } from '@/theme';
 
 import { AppText } from './app-text';
 

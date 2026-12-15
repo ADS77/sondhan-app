@@ -1,14 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { useCreateBloodRequest } from '@/features/requests/use-blood-requests';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import type { BloodGroup } from '@/types/domain';
 import { colors } from '@/theme';
+import { ApiError } from '@/api/errors';
 
 /**
  * 13b Request Review Screen
@@ -60,20 +61,40 @@ export default function RequestReviewScreen() {
   };
 
   const handleConfirm = async () => {
+    // Validate required fields
+    if (!city || city.trim() === '') {
+      setShowModal(false);
+      Alert.alert('Missing Location', 'City is required. Please go back and select a location.');
+      return;
+    }
+
+    // Validate coordinates are valid numbers
+    if (isNaN(latitude) || isNaN(longitude)) {
+      setShowModal(false);
+      Alert.alert('Invalid Location', 'Could not determine your location. Please try again.');
+      return;
+    }
+
     try {
-      const result = await createRequest.mutateAsync({
+      // Round coordinates to 6 decimal places (backend constraint)
+      const roundedLat = Math.round(latitude * 1_000_000) / 1_000_000;
+      const roundedLng = Math.round(longitude * 1_000_000) / 1_000_000;
+
+      const payload = {
         neededBloodGroup: bloodGroup,
         quantity: units,
         urgency,
         geoLocation: {
-          city,
-          district,
-          address: address || undefined,
-          latitude,
-          longitude,
+          city: city.trim(),
+          district: district?.trim() || undefined,
+          address: address?.trim() || undefined,
+          latitude: roundedLat,
+          longitude: roundedLng,
         },
-        message: message || undefined,
-      });
+        message: message?.trim() || undefined,
+      };
+      console.log('[CreateRequest] Sending payload:', JSON.stringify(payload, null, 2));
+      const result = await createRequest.mutateAsync(payload);
       setShowModal(false);
       // Navigate to success screen with created request data
       router.push({
@@ -82,7 +103,19 @@ export default function RequestReviewScreen() {
       } as any);
     } catch (error) {
       setShowModal(false);
-      // TODO: Show error toast
+      // Show user-friendly error message
+      if (error instanceof ApiError) {
+        console.error('[CreateRequest] API Error details:', {
+          message: error.message,
+          status: error.status,
+          code: error.code,
+          details: error.details,
+        });
+        const detailsMsg = error.details ? `\n\nDetails: ${JSON.stringify(error.details)}` : '';
+        Alert.alert('Request Failed', error.message + detailsMsg);
+      } else {
+        Alert.alert('Request Failed', 'Something went wrong. Please try again.');
+      }
       console.error('Failed to create request:', error);
     }
   };
@@ -184,7 +217,7 @@ export default function RequestReviewScreen() {
                 <AppText style={styles.stepNumberText}>2</AppText>
               </View>
               <AppText style={styles.stepText}>
-                Donors accept or decline — you'll get a notification for each reply.
+                Donors accept or decline — you&apos;ll get a notification for each reply.
               </AppText>
             </View>
             <View style={styles.nextStep}>
@@ -227,9 +260,9 @@ export default function RequestReviewScreen() {
       </ScrollView>
 
       {/* Confirmation modal */}
-      <Modal visible={showModal} transparent animationType="fade" onRequestClose={() => !createRequest.isPending && setShowModal(false)}>
+      <Modal visible={showModal} transparent animationType="fade" onRequestClose={() => { if (!createRequest.isPending) setShowModal(false); }}>
         <View style={styles.modalOverlay}>
-          <Pressable style={styles.scrim} onPress={() => !createRequest.isPending && setShowModal(false)} />
+          <Pressable style={styles.scrim} onPress={() => { if (!createRequest.isPending) setShowModal(false); }} />
           <View style={styles.modalContent}>
             <View style={styles.modalIcon}>
               <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>

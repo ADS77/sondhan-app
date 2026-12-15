@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
+import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -41,6 +42,87 @@ type BadgeCardProps = {
   label: string;
   locked?: boolean;
 };
+
+/** Timeline item component */
+function TimelineItem({ title, subtitle, completed }: TimelineItemProps) {
+  return (
+    <View style={styles.timelineItem}>
+      <View style={[styles.timelineDot, completed && styles.timelineDotCompleted]}>
+        {completed && (
+          <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3}>
+            <Path d="M5 12l5 5L20 7" />
+          </Svg>
+        )}
+      </View>
+      <View style={styles.timelineContent}>
+        <AppText style={styles.timelineTitle}>{title}</AppText>
+        <AppText style={styles.timelineSubtitle}>{subtitle}</AppText>
+      </View>
+    </View>
+  );
+}
+
+/** Badge card component */
+function BadgeCard({ icon, label, locked }: BadgeCardProps) {
+  return (
+    <View style={[styles.badgeCard, locked && styles.badgeCardLocked]}>
+      <View style={[styles.badgeIcon, locked && styles.badgeIconLocked]}>{icon}</View>
+      <AppText style={styles.badgeLabel}>{label}</AppText>
+    </View>
+  );
+}
+
+/** Stat card component */
+function StatCard({ icon, number, label, link, highlighted }: StatCardProps & { color: string }) {
+  const router = useRouter();
+  const CardContent = (
+    <View
+      style={[
+        styles.statCard,
+        highlighted && { backgroundColor: '#FFFBF3', borderColor: '#F7D8A0' },
+      ]}
+    >
+      <View style={styles.statIcon}>{icon}</View>
+      <View style={styles.statContent}>
+        <AppText style={styles.statNumber}>{number}</AppText>
+        <AppText style={styles.statLabel}>{label}</AppText>
+      </View>
+    </View>
+  );
+
+  if (link) {
+    return (
+      <Pressable onPress={() => router.push(link as Href)} accessibilityRole="button">
+        {CardContent}
+      </Pressable>
+    );
+  }
+
+  return CardContent;
+}
+
+/** Pending action card component */
+function PendingAction({ icon, title, subtitle, link, iconColor }: PendingActionProps) {
+  const router = useRouter();
+  return (
+    <Pressable
+      style={styles.pendingActionCard}
+      onPress={() => router.push(link as Href)}
+      accessibilityRole="button"
+    >
+      <View style={[styles.pendingActionIcon, iconColor === 'yellow' && styles.iconYellow]}>
+        {icon}
+      </View>
+      <View style={styles.pendingActionContent}>
+        <AppText style={styles.pendingActionTitle}>{title}</AppText>
+        <AppText style={styles.pendingActionSubtitle}>{subtitle}</AppText>
+      </View>
+      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth={1.8}>
+        <Path d="m9 18 6-6-6-6" />
+      </Svg>
+    </Pressable>
+  );
+}
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
@@ -176,75 +258,6 @@ export default function DashboardScreen() {
     },
   ];
 
-  const StatCard = ({ icon, number, label, link, highlighted }: StatCardProps & { color: string }) => {
-    const CardContent = (
-      <View
-        style={[
-          styles.statCard,
-          highlighted && { backgroundColor: '#FFFBF3', borderColor: '#F7D8A0' },
-        ]}
-      >
-        <View style={styles.statIcon}>{icon}</View>
-        <View style={styles.statContent}>
-          <AppText style={styles.statNumber}>{number}</AppText>
-          <AppText style={styles.statLabel}>{label}</AppText>
-        </View>
-      </View>
-    );
-
-    if (link) {
-      return (
-        <Pressable onPress={() => router.push(link)} accessibilityRole="button">
-          {CardContent}
-        </Pressable>
-      );
-    }
-
-    return CardContent;
-  };
-
-  const PendingAction = ({ icon, title, subtitle, link, iconColor }: PendingActionProps) => (
-    <Pressable
-      style={styles.pendingActionCard}
-      onPress={() => router.push(link)}
-      accessibilityRole="button"
-    >
-      <View style={[styles.pendingActionIcon, iconColor === 'yellow' && styles.iconYellow]}>
-        {icon}
-      </View>
-      <View style={styles.pendingActionContent}>
-        <AppText style={styles.pendingActionTitle}>{title}</AppText>
-        <AppText style={styles.pendingActionSubtitle}>{subtitle}</AppText>
-      </View>
-      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth={1.8}>
-        <Path d="m9 18 6-6-6-6" />
-      </Svg>
-    </Pressable>
-  );
-
-  const TimelineItem = ({ title, subtitle, completed }: TimelineItemProps) => (
-    <View style={styles.timelineItem}>
-      <View style={[styles.timelineDot, completed && styles.timelineDotCompleted]}>
-        {completed && (
-          <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3}>
-            <Path d="M5 12l5 5L20 7" />
-          </Svg>
-        )}
-      </View>
-      <View style={styles.timelineContent}>
-        <AppText style={styles.timelineTitle}>{title}</AppText>
-        <AppText style={styles.timelineSubtitle}>{subtitle}</AppText>
-      </View>
-    </View>
-  );
-
-  const BadgeCard = ({ icon, label, locked }: BadgeCardProps) => (
-    <View style={[styles.badgeCard, locked && styles.badgeCardLocked]}>
-      <View style={[styles.badgeIcon, locked && styles.badgeIconLocked]}>{icon}</View>
-      <AppText style={styles.badgeLabel}>{label}</AppText>
-    </View>
-  );
-
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -277,9 +290,10 @@ export default function DashboardScreen() {
                 yellow: '#D97706',
                 gray: '#6B7280',
               };
-              const IconWithColor = React.cloneElement(stat.icon as React.ReactElement, {
-                stroke: '#fff',
-              });
+              const IconWithColor = React.cloneElement(
+                stat.icon as React.ReactElement<{ stroke?: string }>,
+                { stroke: '#fff' }
+              );
               return (
                 <StatCard
                   key={index}
@@ -315,7 +329,7 @@ export default function DashboardScreen() {
                 }
                 title="Confirm Rakib H.'s donation"
                 subtitle="Marked complete 2 h ago · SDN-1873"
-                link="/(activity)/confirm-donation" as any
+                link="/(app)/(activity)/confirm-donation"
                 iconColor="yellow"
               />
               <PendingAction
@@ -326,7 +340,7 @@ export default function DashboardScreen() {
                 }
                 title="New B+ request needs a reply"
                 subtitle="Labaid Hospital · 3.1 km · expires in 5 h"
-                link="/(activity)/incoming-request" as any
+                link="/(app)/(activity)/incoming-request"
                 iconColor="red"
               />
             </View>

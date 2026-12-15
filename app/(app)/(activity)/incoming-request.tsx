@@ -6,12 +6,15 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { AppHeader, AppText } from '@/components/ui';
 import {
   useInvitationDetail,
+  useInvitationByRequestId,
   useAcceptInvitation,
   useDeclineInvitation,
   useAskQuestion,
   type DeclineReason,
 } from '@/features/invitations/use-invitations';
+import { useBloodRequestDetail, useAcceptBloodRequest } from '@/features/requests/use-blood-requests';
 import { formatBloodGroup } from '@/features/profile/blood-group';
+import { useSessionStore } from '@/stores/session-store';
 import { colors, components, radii, spacing, typography } from '@/theme';
 
 /**
@@ -31,28 +34,135 @@ const DECLINE_REASONS: { label: string; value: DeclineReason }[] = [
 
 export default function IncomingRequestScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ id: string }>();
-  const invitationId = params.id;
+  const params = useLocalSearchParams<{ id?: string; requestId?: string }>();
+
+  // Support both invitationId (via id param) and requestId
+  // Notifications typically send requestId, while activity items send invitationId
+  const invitationIdFromParam = params.id;
+  const requestIdFromParam = params.requestId;
+
+  // Debug: log params to understand what's being received
+  console.log('[IncomingRequest] params:', { id: invitationIdFromParam, requestId: requestIdFromParam });
 
   const [state, setState] = useState<RequestState>('pending');
   const [question, setQuestion] = useState('');
   const [selectedReason, setSelectedReason] = useState<DeclineReason>('NOT_AVAILABLE');
 
-  // Hooks
-  const { data: invitation, isLoading, isError } = useInvitationDetail(invitationId || '');
-  const acceptMutation = useAcceptInvitation();
+  // If we have invitationId directly, use it
+  // Otherwise, look up invitation from incoming list using requestId
+  const {
+    data: invitationFromRequestId,
+    isLoading: isLoadingByRequestId,
+    isError: isErrorByRequestId,
+    invitationId: resolvedInvitationId,
+  } = useInvitationByRequestId(invitationIdFromParam ? undefined : requestIdFromParam);
+
+  // The effective invitation ID to use for all operations
+  const invitationId = invitationIdFromParam || resolvedInvitationId;
+
+  // Hooks - fetch detail if we have an invitation ID
+  // Only fetch if we have a valid invitationId
+  const {
+    data: invitationDetail,
+    isLoading: isLoadingDetail,
+    isError: isErrorDetail,
+  } = useInvitationDetail(invitationId || '');
+
+  // Use direct lookup data if available, otherwise use detail fetch
+  const invitation = invitationDetail || invitationFromRequestId;
+
+  // Check if we need to fall back to direct request mode
+  // This happens when auto-escalation sends URGENT_REQUEST_ALERT without creating an invitation
+  const noInvitationFound = !isLoadingByRequestId && requestIdFromParam && !resolvedInvitationId && !invitationIdFromParam;
+
+  // Fetch blood request directly if no invitation found (for auto-escalation alerts)
+  const {
+    data: directRequest,
+    isLoading: isLoadingDirectRequest,
+    isError: isErrorDirectRequest,
+  } = useBloodRequestDetail(noInvitationFound ? requestIdFromParam : undefined);
+
+  // Determine if we're in "direct request" mode (no invitation, using blood request directly)
+  const isDirectRequestMode = noInvitationFound && !!directRequest;
+
+  // Get current user ID to check if they've already accepted
+  const currentUserId = useSessionStore((s) => s.profile?.id);
+
+  // Check if the current user has already accepted this request
+  const userAlreadyAccepted = useMemo(() => {
+    if (!currentUserId) return false;
+
+    // Check in directRequest acceptances
+    if (directRequest?.acceptances) {
+      return directRequest.acceptances.some(
+        (a) => a.donorId === currentUserId && a.status === 'ACTIVE'
+      );
+    }
+
+    // Check if invitation is already accepted
+    if (invitation?.status === 'ACCEPTED') {
+      return true;
+    }
+
+    return false;
+  }, [currentUserId, directRequest?.acceptances, invitation?.status]);
+
+  // Compute the effective display state - if user already accepted, show accepted UI
+  // This takes precedence over local state to handle navigation from notifications
+  const effectiveState = userAlreadyAccepted && state === 'pending' ? 'accepted' : state;
+
+  // Loading: either lookup is loading OR (we have invitationId and detail is loading) OR loading direct request
+  const isLoading = isLoadingByRequestId || (!!invitationId && isLoadingDetail) || (noInvitationFound && isLoadingDirectRequest);
+
+  // Error scenarios:
+  // 1. We had requestId but lookup failed (API error)
+  // 2. We had invitationId but detail fetch failed
+  // 3. We tried direct request fallback but that also failed
+  const isError = isErrorByRequestId || isErrorDetail || (noInvitationFound && isErrorDirectRequest && !directRequest);
+
+  // Debug: log state to understand what's happening
+  console.log('[IncomingRequest] state:', {
+    invitationId,
+    resolvedInvitationId,
+    isLoading,
+    isDirectRequestMode,
+    noInvitationFound,
+    hasInvitation: !!invitation,
+    hasDirectRequest: !!directRequest,
+    userAlreadyAccepted,
+    currentUserId,
+  });
+
+  // Mutations - use invitation accept or direct request accept based on mode
+  const acceptInvitationMutation = useAcceptInvitation();
+  const acceptRequestMutation = useAcceptBloodRequest();
   const declineMutation = useDeclineInvitation();
   const askMutation = useAskQuestion();
 
+  // Unified accept mutation state
+  const acceptMutation = isDirectRequestMode ? acceptRequestMutation : acceptInvitationMutation;
+
   const handleAccept = useCallback(async () => {
-    if (!invitationId) return;
-    try {
-      await acceptMutation.mutateAsync(invitationId);
-      setState('accepted');
-    } catch (error) {
-      console.error('Failed to accept:', error);
+    if (isDirectRequestMode) {
+      // Direct request acceptance - no invitation exists
+      if (!requestIdFromParam) return;
+      try {
+        await acceptRequestMutation.mutateAsync(requestIdFromParam);
+        setState('accepted');
+      } catch (error) {
+        console.error('Failed to accept request:', error);
+      }
+    } else {
+      // Standard invitation acceptance
+      if (!invitationId) return;
+      try {
+        await acceptInvitationMutation.mutateAsync(invitationId);
+        setState('accepted');
+      } catch (error) {
+        console.error('Failed to accept invitation:', error);
+      }
     }
-  }, [invitationId, acceptMutation]);
+  }, [isDirectRequestMode, requestIdFromParam, invitationId, acceptRequestMutation, acceptInvitationMutation]);
 
   const handleDecline = useCallback(() => setState('declined'), []);
 
@@ -88,14 +198,63 @@ export default function IncomingRequestScreen() {
 
   const handleUndo = useCallback(() => setState('pending'), []);
 
-  // Calculate time remaining - memoized to avoid calling Date.now() on every render
+  // Create a unified display object that works for both invitation and direct request modes
+  // This normalizes the data structure so the UI can render consistently
   // Must be before early returns to satisfy Rules of Hooks
-  const hoursRemaining = useMemo(() => {
-    if (!invitation?.expiresAt) return null;
-    const expiresAt = new Date(invitation.expiresAt);
+  const displayData = useMemo(() => {
+    if (invitation) {
+      return {
+        bloodGroup: invitation.bloodGroup,
+        requiredQuantity: invitation.requiredQuantity || 1,
+        urgency: invitation.urgency,
+        hospitalName: invitation.hospitalName,
+        city: invitation.city,
+        district: invitation.district,
+        approxDistanceKm: invitation.approxDistanceKm,
+        requesterName: invitation.requesterName,
+        message: invitation.message,
+        createdAt: invitation.createdAt || invitation.invitedAt,
+        expiresAt: invitation.expiresAt,
+        requestId: invitation.requestId,
+        // Multi-donor fields (not available from invitation, default to full quantity needed)
+        acceptedCount: 0,
+        remainingUnits: invitation.requiredQuantity || 1,
+      };
+    }
+    if (directRequest) {
+      return {
+        bloodGroup: directRequest.bloodGroup,
+        requiredQuantity: directRequest.requiredQuantity || 1,
+        urgency: directRequest.urgency,
+        hospitalName: directRequest.location?.address,
+        city: directRequest.location?.city,
+        district: directRequest.location?.district,
+        approxDistanceKm: undefined, // Not available from blood request directly
+        requesterName: directRequest.requester?.name || 'Someone',
+        message: directRequest.message,
+        createdAt: directRequest.requestTime,
+        expiresAt: directRequest.expiresAt,
+        requestId: directRequest.id,
+        // Multi-donor fields from blood request
+        acceptedCount: directRequest.acceptedCount ?? 0,
+        remainingUnits: directRequest.remainingUnits ?? (directRequest.requiredQuantity || 1),
+      };
+    }
+    return null;
+  }, [invitation, directRequest]);
+
+  // Check if the request still needs donors
+  const needsMoreDonors = displayData ? displayData.remainingUnits > 0 : true;
+
+  // Calculate time remaining
+  // Note: This recalculates on each render which is acceptable since it's a simple calculation
+  // and we want to show accurate time remaining
+  const hoursRemaining = (() => {
+    if (!displayData?.expiresAt) return null;
+    const expiresAt = new Date(displayData.expiresAt);
     const now = Date.now();
     return Math.max(0, Math.round((expiresAt.getTime() - now) / (1000 * 60 * 60)));
-  }, [invitation?.expiresAt]);
+  })();
 
   // Loading state
   if (isLoading) {
@@ -106,11 +265,28 @@ export default function IncomingRequestScreen() {
     );
   }
 
-  // Error state
-  if (isError || !invitation) {
+  // Error state - provide more context based on the error type
+  // Allow rendering if we have either invitation OR directRequest data
+  if (isError || (!invitation && !isDirectRequestMode)) {
+    const errorMessage = noInvitationFound && !directRequest
+      ? 'This request may have expired or already been responded to.'
+      : 'Failed to load invitation';
+
     return (
       <View style={[styles.container, styles.centered]}>
-        <AppText style={styles.errorText}>Failed to load invitation</AppText>
+        <AppText style={styles.errorText}>{errorMessage}</AppText>
+        <Pressable style={styles.retryButton} onPress={() => router.back()}>
+          <AppText style={styles.retryButtonText}>Go back</AppText>
+        </Pressable>
+      </View>
+    );
+  }
+
+  // Final check - ensure we have display data
+  if (!displayData) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <AppText style={styles.errorText}>Unable to load request details</AppText>
         <Pressable style={styles.retryButton} onPress={() => router.back()}>
           <AppText style={styles.retryButtonText}>Go back</AppText>
         </Pressable>
@@ -141,21 +317,24 @@ export default function IncomingRequestScreen() {
             <View style={styles.requestHeader}>
               <View style={styles.bloodGroupBadgeLarge}>
                 <AppText style={styles.bloodGroupBadgeLargeText}>
-                  {invitation.bloodGroup ? formatBloodGroup(invitation.bloodGroup as any) : '?'}
+                  {displayData.bloodGroup ? formatBloodGroup(displayData.bloodGroup as any) : '?'}
                 </AppText>
               </View>
               <View style={styles.requestHeaderContent}>
                 <AppText style={styles.requestTitle}>
-                  {invitation.requiredQuantity || 1} {(invitation.requiredQuantity || 1) === 1 ? 'unit' : 'units'} needed
+                  {displayData.acceptedCount > 0
+                    ? `${displayData.remainingUnits} of ${displayData.requiredQuantity} ${displayData.requiredQuantity === 1 ? 'unit' : 'units'} still needed`
+                    : `${displayData.requiredQuantity} ${displayData.requiredQuantity === 1 ? 'unit' : 'units'} needed`}
                 </AppText>
                 <AppText style={styles.requestUrgency}>
-                  {invitation.urgency === 'CRITICAL' ? 'Emergency' : invitation.urgency === 'URGENT' ? 'Within 24h' : 'Scheduled'}
+                  {displayData.urgency === 'CRITICAL' ? 'Emergency' : displayData.urgency === 'URGENT' ? 'Within 24h' : 'Scheduled'}
+                  {displayData.acceptedCount > 0 && ` · ${displayData.acceptedCount} donor${displayData.acceptedCount === 1 ? '' : 's'} accepted`}
                 </AppText>
               </View>
-              {invitation.urgency !== 'ROUTINE' && (
+              {displayData.urgency !== 'ROUTINE' && (
                 <View style={styles.urgentBadge}>
                   <AppText style={styles.urgentBadgeText}>
-                    {invitation.urgency === 'CRITICAL' ? 'Critical' : 'Urgent'}
+                    {displayData.urgency === 'CRITICAL' ? 'Critical' : 'Urgent'}
                   </AppText>
                 </View>
               )}
@@ -171,11 +350,11 @@ export default function IncomingRequestScreen() {
               </View>
               <View style={styles.listItemContent}>
                 <AppText style={styles.listItemTitle}>
-                  {invitation.hospitalName || 'Hospital location'}
+                  {displayData.hospitalName || 'Hospital location'}
                 </AppText>
                 <AppText style={styles.listItemSubtitle}>
-                  {invitation.city || invitation.district || 'Unknown location'}
-                  {invitation.approxDistanceKm ? ` · ~${invitation.approxDistanceKm.toFixed(1)} km from you` : ''}
+                  {displayData.city || displayData.district || 'Unknown location'}
+                  {displayData.approxDistanceKm ? ` · ~${displayData.approxDistanceKm.toFixed(1)} km from you` : ''}
                 </AppText>
               </View>
             </View>
@@ -190,19 +369,19 @@ export default function IncomingRequestScreen() {
               </View>
               <View style={styles.listItemContent}>
                 <AppText style={styles.listItemTitle}>
-                  Requested by {invitation.requesterName || 'Anonymous'}
+                  Requested by {displayData.requesterName || 'Anonymous'}
                 </AppText>
                 <AppText style={styles.listItemSubtitle}>
-                  Request sent {(invitation.createdAt || invitation.invitedAt) ? new Date(invitation.createdAt || invitation.invitedAt!).toLocaleDateString() : 'Recently'}
+                  Request sent {displayData.createdAt ? new Date(displayData.createdAt).toLocaleDateString() : 'Recently'}
                 </AppText>
               </View>
             </View>
 
             {/* Message */}
-            {invitation.message && (
+            {displayData.message && (
               <View style={styles.messageSection}>
                 <AppText style={styles.messageLabel}>Message</AppText>
-                <AppText style={styles.messageText}>&quot;{invitation.message}&quot;</AppText>
+                <AppText style={styles.messageText}>&quot;{displayData.message}&quot;</AppText>
               </View>
             )}
           </View>
@@ -228,15 +407,30 @@ export default function IncomingRequestScreen() {
           </View>
 
           {/* Pending state - action buttons */}
-          {state === 'pending' && (
+          {effectiveState === 'pending' && (
             <>
               <View style={{ flex: 1 }} />
               <View style={styles.actionsContainer}>
+                {/* Show message if no more donors needed */}
+                {!needsMoreDonors && (
+                  <View style={styles.fullyMetBanner}>
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.success} strokeWidth={2}>
+                      <Circle cx="12" cy="12" r="10" />
+                      <Path d="M9 12l2 2 4-4" />
+                    </Svg>
+                    <AppText style={styles.fullyMetText}>
+                      This request has enough donors. Thank you for your willingness to help!
+                    </AppText>
+                  </View>
+                )}
                 <Pressable
-                  style={[styles.acceptButton, acceptMutation.isPending && styles.buttonDisabled]}
+                  style={[
+                    styles.acceptButton,
+                    (acceptMutation.isPending || !needsMoreDonors) && styles.buttonDisabled,
+                  ]}
                   onPress={handleAccept}
                   accessibilityRole="button"
-                  disabled={acceptMutation.isPending}
+                  disabled={acceptMutation.isPending || !needsMoreDonors}
                 >
                   {acceptMutation.isPending ? (
                     <ActivityIndicator color="#fff" size="small" />
@@ -245,18 +439,23 @@ export default function IncomingRequestScreen() {
                       <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4}>
                         <Path d="M5 12l5 5L20 7" />
                       </Svg>
-                      <AppText style={styles.acceptButtonText}>Accept request</AppText>
+                      <AppText style={styles.acceptButtonText}>
+                        {needsMoreDonors ? 'Accept request' : 'Request fulfilled'}
+                      </AppText>
                     </>
                   )}
                 </Pressable>
-                <View style={styles.twoColumnGrid}>
-                  <Pressable style={styles.secondaryButton} onPress={handleAsk} accessibilityRole="button">
-                    <AppText style={styles.secondaryButtonText}>Ask for info</AppText>
-                  </Pressable>
-                  <Pressable style={styles.secondaryButton} onPress={handleDecline} accessibilityRole="button">
-                    <AppText style={styles.secondaryButtonText}>Decline</AppText>
-                  </Pressable>
-                </View>
+                {/* Ask and Decline only available in invitation mode */}
+                {!isDirectRequestMode && (
+                  <View style={styles.twoColumnGrid}>
+                    <Pressable style={styles.secondaryButton} onPress={handleAsk} accessibilityRole="button">
+                      <AppText style={styles.secondaryButtonText}>Ask for info</AppText>
+                    </Pressable>
+                    <Pressable style={styles.secondaryButton} onPress={handleDecline} accessibilityRole="button">
+                      <AppText style={styles.secondaryButtonText}>Decline</AppText>
+                    </Pressable>
+                  </View>
+                )}
                 <AppText style={styles.privacyNote}>
                   Accepting opens a private chat. Your phone number stays hidden unless you share it.
                 </AppText>
@@ -265,7 +464,7 @@ export default function IncomingRequestScreen() {
           )}
 
           {/* Accepted state */}
-          {state === 'accepted' && (
+          {effectiveState === 'accepted' && (
             <View style={styles.acceptedCard}>
               <View style={styles.acceptedRow}>
                 <View style={styles.successIcon}>
@@ -276,7 +475,7 @@ export default function IncomingRequestScreen() {
                 <View style={styles.acceptedContent}>
                   <AppText style={styles.acceptedTitle}>You accepted — thank you</AppText>
                   <AppText style={styles.acceptedSubtitle}>
-                    {invitation.requesterName || 'The requester'} has been notified. Chat is now open.
+                    {displayData.requesterName || 'The requester'} has been notified. Chat is now open.
                   </AppText>
                 </View>
               </View>
@@ -292,8 +491,8 @@ export default function IncomingRequestScreen() {
                 <View style={styles.locationConfirmContent}>
                   <AppText style={styles.locationConfirmLabel}>Donation location</AppText>
                   <AppText style={styles.locationConfirmText}>
-                    {invitation.hospitalName || invitation.city || 'Location to be confirmed'}
-                    {invitation.approxDistanceKm ? ` (~${invitation.approxDistanceKm.toFixed(1)} km)` : ''}
+                    {displayData.hospitalName || displayData.city || 'Location to be confirmed'}
+                    {displayData.approxDistanceKm ? ` (~${displayData.approxDistanceKm.toFixed(1)} km)` : ''}
                   </AppText>
                 </View>
               </View>
@@ -305,9 +504,8 @@ export default function IncomingRequestScreen() {
                   onPress={() => router.push({
                     pathname: '/(activity)/schedule-donation',
                     params: {
-                      requestId: invitation.requestId,
-                      donorId: invitation.donorId,
-                      requesterName: invitation.requesterName || 'Requester',
+                      requestId: displayData.requestId,
+                      requesterName: displayData.requesterName || 'Requester',
                     },
                   } as any)}
                   accessibilityRole="button"
@@ -320,7 +518,7 @@ export default function IncomingRequestScreen() {
                 </Pressable>
                 <Pressable
                   style={styles.openChatButton}
-                  onPress={() => router.push(`/(activity)/chat/${invitation.requestId}` as any)}
+                  onPress={() => router.push(`/(activity)/chat/${displayData.requestId}` as any)}
                   accessibilityRole="button"
                 >
                   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
@@ -332,12 +530,12 @@ export default function IncomingRequestScreen() {
             </View>
           )}
 
-          {/* Declined state */}
-          {state === 'declined' && (
+          {/* Declined state - only available in invitation mode */}
+          {effectiveState === 'declined' && !isDirectRequestMode && (
             <View style={styles.declinedCard}>
               <AppText style={styles.declinedTitle}>Decline request?</AppText>
               <AppText style={styles.declinedSubtitle}>
-                We&apos;ll let {invitation.requesterName || 'the requester'} know you&apos;re unavailable — no reason is shared unless you add one.
+                We&apos;ll let {displayData.requesterName || 'the requester'} know you&apos;re unavailable — no reason is shared unless you add one.
               </AppText>
               <View style={styles.pillsRow}>
                 {DECLINE_REASONS.map((reason) => (
@@ -373,11 +571,11 @@ export default function IncomingRequestScreen() {
             </View>
           )}
 
-          {/* Asked state */}
-          {state === 'asked' && (
+          {/* Asked state - only available in invitation mode */}
+          {effectiveState === 'asked' && !isDirectRequestMode && (
             <View style={styles.askedCard}>
               <AppText style={styles.askedTitle}>
-                Ask {invitation.requesterName || 'requester'} a question
+                Ask {displayData.requesterName || 'requester'} a question
               </AppText>
               <View style={styles.pillsRow}>
                 {['Is parking available?', 'Which ward?', 'Can the time change?'].map((q) => (
@@ -550,6 +748,21 @@ const styles = StyleSheet.create({
   },
   actionsContainer: {
     gap: spacing['sm+'],
+  },
+  fullyMetBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.successSurface,
+    borderWidth: components.border.default,
+    borderColor: colors.successMuted,
+  },
+  fullyMetText: {
+    flex: 1,
+    ...typography.bodySmall,
+    color: colors.success,
   },
   acceptButton: {
     flexDirection: 'row',

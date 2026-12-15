@@ -15,6 +15,41 @@ import type { BloodGroup } from '@/types/domain';
  * - POST /api/blood-request/:id/accept - Accept request (donor)
  */
 
+/** Donor acceptance schema */
+const acceptanceViewSchema = z.object({
+  id: z.string(),
+  donorId: z.string(),
+  donorName: z.string().nullish(),
+  status: z.enum(['ACTIVE', 'DONATED', 'WITHDRAWN']),
+  acceptedAt: z.string(),
+  donatedAt: z.string().nullish(),
+});
+
+export type AcceptanceView = z.infer<typeof acceptanceViewSchema>;
+
+/** Timeline view schema for lifecycle tracking */
+const timelineViewSchema = z.object({
+  // Escalation tracking
+  escalationLevel: z.number(),
+  lastEscalatedAt: z.string().nullish(),
+  alertedDonorCount: z.number(),
+
+  // Invitation aggregates
+  invitationsSent: z.number(),
+  invitationsAccepted: z.number(),
+  invitationsDeclined: z.number(),
+  invitationsPending: z.number(),
+
+  // Donation lifecycle timestamps
+  donatedAt: z.string().nullish(),
+  completionRequestedAt: z.string().nullish(),
+  completedAt: z.string().nullish(),
+  disputedAt: z.string().nullish(),
+  disputeReason: z.string().nullish(),
+});
+
+export type TimelineView = z.infer<typeof timelineViewSchema>;
+
 /** Blood request schema (matches backend BloodRequestViewDto) */
 const bloodRequestViewSchema = z.object({
   id: z.string(),
@@ -43,9 +78,9 @@ const bloodRequestViewSchema = z.object({
   location: z.object({
     latitude: z.number(),
     longitude: z.number(),
-    address: z.string().optional(),
+    address: z.string().nullish(),
     city: z.string(),
-    district: z.string().optional(),
+    district: z.string().nullish(),
   }),
   requester: z.object({
     id: z.string(),
@@ -56,6 +91,25 @@ const bloodRequestViewSchema = z.object({
   requestTime: z.string(),
   expiresAt: z.string(),
   chatAvailable: z.boolean(),
+  // Multi-donor acceptance fields
+  acceptedCount: z.number(),
+  remainingUnits: z.number(),
+  acceptances: z.array(acceptanceViewSchema),
+  // Lifecycle tracking - optional for backward compatibility
+  timeline: timelineViewSchema.optional().default({
+    escalationLevel: 0,
+    lastEscalatedAt: null,
+    alertedDonorCount: 0,
+    invitationsSent: 0,
+    invitationsAccepted: 0,
+    invitationsDeclined: 0,
+    invitationsPending: 0,
+    donatedAt: null,
+    completionRequestedAt: null,
+    completedAt: null,
+    disputedAt: null,
+    disputeReason: null,
+  }),
 });
 
 export type BloodRequestView = z.infer<typeof bloodRequestViewSchema>;

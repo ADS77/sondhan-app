@@ -6,6 +6,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { useDonorSearch } from '@/features/donors/use-donor-search';
+import { useSendInvitations } from '@/features/invitations/use-invitations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import type { BloodGroup } from '@/types/domain';
 import { colors } from '@/theme';
@@ -58,17 +59,22 @@ export default function SearchResultsScreen() {
     latitude: string;
     longitude: string;
     locationName: string;
+    requestId: string; // Optional: If provided, we can send invitations
   }>();
 
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [sentRequests, setSentRequests] = useState<Set<string>>(new Set());
   const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+
+  // Invitation mutation
+  const sendInvitationsMutation = useSendInvitations();
 
   // Parse search params
   const latitude = parseFloat(params.latitude || '23.7465');
   const longitude = parseFloat(params.longitude || '90.3760');
   const radiusKm = parseInt(params.radiusKm || '10', 10);
-  const bloodGroup = (params.bloodGroup || 'O_NEGATIVE') as BloodGroup;
+  const bloodGroup = params.bloodGroup ? (params.bloodGroup as BloodGroup) : undefined;
   const units = parseInt(params.units || '2', 10);
   const locationName = params.locationName || 'Unknown';
 
@@ -76,22 +82,42 @@ export default function SearchResultsScreen() {
   const { data, isLoading, isError, error } = useDonorSearch({
     latitude,
     longitude,
-    bloodGroup,
+    ...(bloodGroup && { bloodGroup }),
     isAvailable: params.isAvailable === 'true',
-    isVerified: params.isVerified === 'true',
+    isVerified: params.isVerified === 'true' ? true : undefined,
     maxRadiusKm: radiusKm,
   });
 
   const donors = data?.donors || [];
   const totalHits = data?.totalHits || 0;
 
-  const handleSendRequest = (donorId: string) => {
+  const handleSendRequest = async (donorId: string) => {
     if (sentRequests.has(donorId)) return;
 
-    // TODO: Call invitationsApi.sendInvitations() when request exists
-    setSentRequests(new Set([...sentRequests, donorId]));
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 2600);
+    // If we have a requestId, send actual invitation via API
+    if (params.requestId) {
+      try {
+        await sendInvitationsMutation.mutateAsync({
+          requestId: params.requestId,
+          donorIds: [donorId],
+        });
+        setSentRequests(new Set([...sentRequests, donorId]));
+        setToastMessage('Invitation sent! We\'ll notify you when they respond.');
+        setShowToast(true);
+        setTimeout(() => setShowToast(false), 2600);
+      } catch (error) {
+        console.error('Failed to send invitation:', error);
+        setToastMessage('Failed to send invitation. Please try again.');
+        setShowToast(true);
+        setTimeout(() => setShowToast(false), 2600);
+      }
+    } else {
+      // No request linked - prompt to create one first or show info
+      setSentRequests(new Set([...sentRequests, donorId]));
+      setToastMessage('Create a blood request first to invite donors.');
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 2600);
+    }
   };
 
   const handleViewProfile = (donorId: string) => {
@@ -114,10 +140,10 @@ export default function SearchResultsScreen() {
         </Pressable>
         <View style={styles.headerContent}>
           <AppText style={styles.headerTitle}>
-            {formatBloodGroup(bloodGroup)} donors near {locationName.split(',')[0]}
+            {bloodGroup ? `${formatBloodGroup(bloodGroup)} donors` : 'Available donors'} near {locationName.split(',')[0]}
           </AppText>
           <AppText style={styles.headerSubtitle}>
-            {totalHits} found · {units} {units === 1 ? 'unit' : 'units'} · within {radiusKm} km
+            {totalHits} found{bloodGroup ? ` · ${units} ${units === 1 ? 'unit' : 'units'}` : ''} · within {radiusKm} km
           </AppText>
         </View>
         <Pressable
@@ -286,103 +312,70 @@ export default function SearchResultsScreen() {
 
             return (
               <View key={donor.id} style={styles.donorCard}>
-                {/* Top row */}
-                <View style={styles.donorCardTop}>
-                  {/* Avatar */}
-                  <View style={styles.avatar}>
-                    <AppText style={styles.avatarText}>{initials}</AppText>
+                {/* Main row: Avatar + Info + Blood Group */}
+                <View style={styles.donorCardMain}>
+                  {/* Avatar with availability indicator */}
+                  <View style={styles.avatarWrapper}>
+                    <View style={styles.avatar}>
+                      <AppText style={styles.avatarText}>{initials}</AppText>
+                    </View>
+                    <View style={[styles.availabilityDot, !donor.isAvailable && styles.availabilityDotInactive]} />
                   </View>
 
                   {/* Info */}
                   <View style={styles.donorInfo}>
-                    {/* Name and verified badge */}
+                    {/* Name row with blood group */}
                     <View style={styles.nameRow}>
-                      <AppText style={styles.donorName}>{donor.name}</AppText>
-                      {donor.isVerified && (
-                        <View style={styles.verifiedBadge}>
-                          <Svg width={14} height={14} viewBox="0 0 24 24" fill="#fff" stroke="#fff" strokeWidth={1.8}>
-                            <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
-                            <Path d="m9 12 2 2 4-4" />
-                          </Svg>
-                          <AppText style={styles.verifiedText}>Verified</AppText>
-                        </View>
-                      )}
-                    </View>
-
-                    {/* Distance and area */}
-                    <AppText style={styles.locationText}>
-                      {distance !== null ? `~${distance.toFixed(1)} km` : 'Unknown'} · {area}
-                    </AppText>
-
-                    {/* Badges row */}
-                    <View style={styles.badgesRow}>
-                      <View
-                        style={[
-                          styles.availabilityBadge,
-                          donor.isAvailable ? styles.availabilityBadgeGreen : styles.availabilityBadgeYellow,
-                        ]}
-                      >
-                        <AppText
-                          style={[
-                            styles.availabilityBadgeText,
-                            donor.isAvailable
-                              ? styles.availabilityBadgeTextGreen
-                              : styles.availabilityBadgeTextYellow,
-                          ]}
-                        >
-                          {donor.isAvailable ? 'Available now' : 'Not available'}
+                      <AppText style={styles.donorName} numberOfLines={1}>{donor.name}</AppText>
+                      <View style={styles.bloodGroupBadgeSmall}>
+                        <AppText style={styles.bloodGroupBadgeSmallText}>
+                          {donor.bloodGroup ? formatBloodGroup(donor.bloodGroup) : '?'}
                         </AppText>
                       </View>
-                      {donor.lastDonationDate && (
-                        <View style={styles.donationsBadge}>
-                          <AppText style={styles.donationsBadgeText}>
-                            Last donated {new Date(donor.lastDonationDate).toLocaleDateString()}
-                          </AppText>
-                        </View>
+                      {donor.isVerified && (
+                        <Svg width={16} height={16} viewBox="0 0 24 24" fill="#3B82F6" stroke="#3B82F6" strokeWidth={1.5}>
+                          <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
+                          <Path d="m9 12 2 2 4-4" stroke="#fff" strokeWidth={2} />
+                        </Svg>
                       )}
                     </View>
-                  </View>
 
-                  {/* Blood group badge */}
-                  <View style={styles.bloodGroupBadge}>
-                    <AppText style={styles.bloodGroupBadgeText}>
-                      {donor.bloodGroup ? formatBloodGroup(donor.bloodGroup) : '?'}
+                    {/* Location + availability */}
+                    <AppText style={styles.locationText} numberOfLines={1}>
+                      {distance !== null ? `~${distance.toFixed(1)} km` : ''} · {area} · {donor.isAvailable ? 'Available' : 'Unavailable'}
                     </AppText>
                   </View>
                 </View>
 
-                {/* Bottom row */}
+                {/* Action buttons */}
                 <View style={styles.donorCardBottom}>
-                  <AppText style={styles.activeStatus}>
-                    {donor.updatedAt
-                      ? `Active ${new Date(donor.updatedAt).toLocaleDateString()}`
-                      : 'Recently active'}
-                  </AppText>
-                  <View style={styles.actionButtons}>
-                    <Pressable
-                      style={styles.secondaryButton}
-                      onPress={() => handleViewProfile(donor.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${donor.name}'s profile`}
-                    >
-                      <AppText style={styles.secondaryButtonText}>View profile</AppText>
-                    </Pressable>
-                    <Pressable
-                      style={[styles.primaryButton, isRequestSent && styles.primaryButtonDisabled]}
-                      onPress={() => handleSendRequest(donor.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        isRequestSent ? 'Request already sent' : `Send request to ${donor.name}`
-                      }
-                      disabled={isRequestSent}
-                    >
+                  <Pressable
+                    style={styles.secondaryButton}
+                    onPress={() => handleViewProfile(donor.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${donor.name}'s profile`}
+                  >
+                    <AppText style={styles.secondaryButtonText}>View profile</AppText>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.primaryButton, (isRequestSent || sendInvitationsMutation.isPending) && styles.primaryButtonDisabled]}
+                    onPress={() => handleSendRequest(donor.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isRequestSent ? 'Request already sent' : `Send request to ${donor.name}`
+                    }
+                    disabled={isRequestSent || sendInvitationsMutation.isPending}
+                  >
+                    {sendInvitationsMutation.isPending && !isRequestSent ? (
+                      <ActivityIndicator size="small" color={colors.textSecondary} />
+                    ) : (
                       <AppText
                         style={[styles.primaryButtonText, isRequestSent && styles.primaryButtonTextDisabled]}
                       >
-                        {isRequestSent ? 'Request sent' : 'Send request'}
+                        {isRequestSent ? 'Sent' : params.requestId ? 'Invite' : 'Send request'}
                       </AppText>
-                    </Pressable>
-                  </View>
+                    )}
+                  </Pressable>
                 </View>
               </View>
             );
@@ -405,7 +398,7 @@ export default function SearchResultsScreen() {
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#7FD6A8" strokeWidth={2.4}>
             <Path d="M5 12l5 5L20 7" />
           </Svg>
-          <AppText style={styles.toastText}>Request sent. We'll notify you when they reply.</AppText>
+          <AppText style={styles.toastText}>{toastMessage || 'Request sent. We\'ll notify you when they reply.'}</AppText>
         </View>
       )}
     </View>
@@ -626,42 +619,51 @@ const styles = StyleSheet.create({
     color: colors.navy,
   },
   donorCard: {
-    padding: 16,
-    borderRadius: 16,
+    padding: 14,
+    borderRadius: 14,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    shadowColor: 'rgba(15,23,42,0.03)',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 2,
-    elevation: 1,
-    gap: 14,
-  },
-  donorCardTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     gap: 12,
   },
+  donorCardMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  avatarWrapper: {
+    position: 'relative',
+  },
   avatar: {
-    width: 56,
-    height: 56,
+    width: 44,
+    height: 44,
     borderRadius: 999,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarAnonymous: {
-    backgroundColor: '#6B7280',
-  },
   avatarText: {
     fontFamily: 'Manrope_700Bold',
-    fontSize: 16,
+    fontSize: 14,
     color: colors.surface,
+  },
+  availabilityDot: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 12,
+    height: 12,
+    borderRadius: 999,
+    backgroundColor: '#2E9D65',
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
+  availabilityDotInactive: {
+    backgroundColor: '#94A3B8',
   },
   donorInfo: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   nameRow: {
     flexDirection: 'row',
@@ -669,99 +671,27 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   donorName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
     color: colors.navy,
-  },
-  verifiedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 999,
-    backgroundColor: '#3B82F6',
-  },
-  verifiedText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.surface,
+    flexShrink: 1,
   },
   locationText: {
     fontSize: 13,
     color: colors.textSecondary,
   },
-  badgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
-  },
-  availabilityBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  availabilityBadgeGreen: {
-    backgroundColor: '#E6F5ED',
-  },
-  availabilityBadgeYellow: {
-    backgroundColor: '#FEF3E6',
-  },
-  availabilityBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  availabilityBadgeTextGreen: {
-    color: '#2E9D65',
-  },
-  availabilityBadgeTextYellow: {
-    color: '#D97706',
-  },
-  donationsBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: colors.background,
-  },
-  donationsBadgeText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: colors.textSecondary,
-  },
-  bloodGroupBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bloodGroupBadgeText: {
-    fontFamily: 'Manrope_800ExtraBold',
-    fontSize: 16,
-    color: colors.surface,
-  },
   donorCardBottom: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  activeStatus: {
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    gap: 8,
-  },
   secondaryButton: {
-    paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 10,
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -774,9 +704,9 @@ const styles = StyleSheet.create({
     color: colors.navy,
   },
   primaryButton: {
-    paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 10,
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
