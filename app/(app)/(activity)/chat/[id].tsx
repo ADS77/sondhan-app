@@ -18,7 +18,6 @@ import {
   useSendMessage,
   useMarkAsRead,
   useOpenChat,
-  type ChatMessage,
 } from '@/features/chat/use-chat';
 import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';

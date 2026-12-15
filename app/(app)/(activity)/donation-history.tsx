@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppText, ErrorState, ScreenContainer } from '@/components/ui';
-import { useMyDonationHistory, type Donation, type DonationStatus } from '@/features/donations/use-donations';
+import { useMyDonationHistory, type DonationStatus } from '@/features/donations/use-donations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { colors } from '@/theme';
 
@@ -218,7 +218,7 @@ export default function DonationHistoryScreen() {
                   <AppText style={styles.confirmationText}>{confirmationText}</AppText>
                 </View>
 
-                {donation.note && <AppText style={styles.noteText}>Your note: "{donation.note}"</AppText>}
+                {donation.note && <AppText style={styles.noteText}>Your note: &quot;{donation.note}&quot;</AppText>}
               </View>
             );
           })}

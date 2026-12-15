@@ -125,7 +125,7 @@ export default function DisputeScreen() {
                   <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
                 </Svg>
                 <AppText style={styles.infoNoteText}>
-                  The donation stays <AppText style={{ fontWeight: '600' }}>disputed</AppText> and won't count as
+                  The donation stays <AppText style={{ fontWeight: '600' }}>disputed</AppText> and won&apos;t count as
                   verified. Rakib can add his side, and Sondhan support reviews both within 48 h. Be kind —
                   misunderstandings are common.
                 </AppText>
@@ -169,14 +169,14 @@ export default function DisputeScreen() {
                     <View style={[styles.timelineDot, styles.timelineDotWarning]} />
                     <View style={styles.timelineContent}>
                       <AppText style={styles.timelineTitle}>Disputed by you</AppText>
-                      <AppText style={styles.timelineSubtitle}>"{REASON_OPTIONS[selectedReason]}" · just now</AppText>
+                      <AppText style={styles.timelineSubtitle}>&quot;{REASON_OPTIONS[selectedReason]}&quot; · just now</AppText>
                     </View>
                   </View>
 
                   <View style={styles.timelineItem}>
                     <View style={styles.timelineDot} />
                     <View style={styles.timelineContent}>
-                      <AppText style={styles.timelineTitle}>Waiting for donor's clarification</AppText>
+                      <AppText style={styles.timelineTitle}>Waiting for donor&apos;s clarification</AppText>
                       <AppText style={styles.timelineSubtitle}>Rakib has 48 h to respond</AppText>
                     </View>
                   </View>

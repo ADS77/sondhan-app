@@ -52,8 +52,6 @@ if (!parsed.success) {
 
 export type AppEnv = z.infer<typeof appEnvSchema>;
 
-console.log('[env-debug] resolved apiBaseUrl =', parsed.data.apiBaseUrl);
-
 export const env = Object.freeze({
   apiBaseUrl: parsed.data.apiBaseUrl,
   appEnv: parsed.data.appEnv,

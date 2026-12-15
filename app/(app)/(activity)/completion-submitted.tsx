@@ -83,7 +83,7 @@ export default function CompletionSubmittedScreen() {
                 <View style={styles.timelineDot} />
                 <View style={styles.timelineContent}>
                   <AppText style={styles.timelineTitle}>Awaiting requester confirmation</AppText>
-                  <AppText style={styles.timelineSubtitle}>Usually within a day · we'll remind them</AppText>
+                  <AppText style={styles.timelineSubtitle}>Usually within a day · we&apos;ll remind them</AppText>
                 </View>
               </View>
 
@@ -109,7 +109,7 @@ export default function CompletionSubmittedScreen() {
 
           {/* Footer note */}
           <AppText style={styles.footerNote}>
-            "Verified" means both of you confirmed it on Sondhan. It is not a medical record.
+            &quot;Verified&quot; means both of you confirmed it on Sondhan. It is not a medical record.
           </AppText>
 
           <View style={{ flex: 1 }} />

@@ -209,7 +209,7 @@ export default function CommunityScreen() {
               {/* Disclaimer */}
               <View style={styles.disclaimer}>
                 <AppText style={styles.disclaimerText}>
-                  Always follow the blood bank's medical assessment. These are general guidelines only.
+                  Always follow the blood bank&apos;s medical assessment. These are general guidelines only.
                 </AppText>
               </View>
             </>

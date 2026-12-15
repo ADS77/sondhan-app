@@ -96,7 +96,7 @@ export default function EditProfileScreen() {
       }
 
       router.back();
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to save profile. Please try again.');
     }
   }, [

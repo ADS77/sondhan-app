@@ -79,7 +79,7 @@ export default function AvailabilityScreen() {
       }
       await refreshProfile();
       router.back();
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to save changes. Please try again.');
     } finally {
       setIsSaving(false);
@@ -207,7 +207,7 @@ export default function AvailabilityScreen() {
               <Path d="M12 8v4M12 16h.01" />
             </Svg>
             <AppText style={styles.infoText}>
-              When available, you'll receive notifications for matching blood requests in your area.
+              When available, you&apos;ll receive notifications for matching blood requests in your area.
               You can always decline individual requests.
             </AppText>
           </View>

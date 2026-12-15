@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
-import { useDonorActivity, useRequesterActivity, type ActivityItem } from '@/features/activity/use-activity';
+import { useDonorActivity, useRequesterActivity } from '@/features/activity/use-activity';
 import { colors } from '@/theme';
 
 /**
@@ -29,7 +29,10 @@ export default function ActivityScreen() {
 
   const isLoading = role === 'donor' ? donorQuery.isLoading : requesterQuery.isLoading;
   const isRefetching = role === 'donor' ? donorQuery.isRefetching : requesterQuery.isRefetching;
-  const activities = role === 'donor' ? (donorQuery.data ?? []) : (requesterQuery.data ?? []);
+  const activities = useMemo(
+    () => role === 'donor' ? (donorQuery.data ?? []) : (requesterQuery.data ?? []),
+    [role, donorQuery.data, requesterQuery.data]
+  );
 
   const filters: FilterType[] = ['All', 'Pending', 'Accepted', 'Verification', 'Completed', 'Closed'];
 

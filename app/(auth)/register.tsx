@@ -1,6 +1,6 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Controller } from 'react-hook-form';
 import {
   ActivityIndicator,
@@ -46,8 +46,9 @@ export default function RegisterScreen() {
   const { form, onSubmit, submitting, submitError, clearSubmitError } = useRegister(country.code);
   const { location, requestLocation, isLoading: isLocationLoading } = useLocation(false);
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  // Password visibility is always hidden (no toggle UI implemented yet)
+  const showPassword = false;
+  const showConfirmPassword = false;
   const [userType, setUserType] = useState<'donor' | 'requester'>('donor');
   const [termsAccepted, setTermsAccepted] = useState(false);
 
@@ -67,7 +68,7 @@ export default function RegisterScreen() {
   const [address, setAddress] = useState('');
   const [locationDetected, setLocationDetected] = useState(false);
 
-  const cities = district ? getCitiesByDistrict(district) : [];
+  const cities = useMemo(() => district ? getCitiesByDistrict(district) : [], [district]);
 
   const {
     control,

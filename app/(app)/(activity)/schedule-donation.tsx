@@ -79,8 +79,8 @@ export default function ScheduleDonationScreen() {
         // No donorId needed - backend uses authenticated user
       });
       setScheduled(true);
-    } catch (error) {
-      console.error('Failed to schedule donation:', error);
+    } catch {
+      // Error handled silently - UI remains unchanged on failure
     }
   };
 
@@ -104,8 +104,9 @@ export default function ScheduleDonationScreen() {
   // Calculate min date (today) and max date (request expires)
   const minDate = useMemo(() => new Date(), []);
   const maxDate = useMemo(() => {
-    return request?.expiresAt ? new Date(request.expiresAt) : new Date(minDate.getTime() + 7 * 24 * 60 * 60 * 1000);
-  }, [request?.expiresAt, minDate]);
+    const now = new Date();
+    return request?.expiresAt ? new Date(request.expiresAt) : new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  }, [request]);
 
   if (isLoading) {
     return (
@@ -139,7 +140,7 @@ export default function ScheduleDonationScreen() {
                     <AppText style={styles.bloodGroupBadgeText}>{formatBloodGroup(request.bloodGroup)}</AppText>
                   </View>
                   <View style={styles.requestContent}>
-                    <AppText style={styles.requestTitle}>{requesterName}'s request</AppText>
+                    <AppText style={styles.requestTitle}>{requesterName}&apos;s request</AppText>
                     <AppText style={styles.requestSubtitle}>
                       {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {request.location?.city || 'Unknown'}
                     </AppText>
@@ -265,7 +266,7 @@ export default function ScheduleDonationScreen() {
                 onPress={() => router.back()}
                 accessibilityRole="button"
               >
-                <AppText style={styles.skipButtonText}>I'll schedule later</AppText>
+                <AppText style={styles.skipButtonText}>I&apos;ll schedule later</AppText>
               </Pressable>
             </>
           ) : (
@@ -279,7 +280,7 @@ export default function ScheduleDonationScreen() {
                 </View>
                 <AppText style={styles.successTitle}>Donation scheduled</AppText>
                 <AppText style={styles.successText}>
-                  {requesterName} has been notified that you'll donate on:
+                  {requesterName} has been notified that you&apos;ll donate on:
                 </AppText>
                 <View style={styles.scheduleSummary}>
                   <View style={styles.summaryRow}>
@@ -305,7 +306,7 @@ export default function ScheduleDonationScreen() {
                   <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />
                 </Svg>
                 <AppText style={styles.reminderNoteText}>
-                  You'll receive a reminder 2 hours before. You can also chat with {requesterName} if plans change.
+                  You&apos;ll receive a reminder 2 hours before. You can also chat with {requesterName} if plans change.
                 </AppText>
               </View>
 

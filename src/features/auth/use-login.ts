@@ -35,14 +35,8 @@ export function useLogin() {
         normalizeIdentifier(values.identifier),
         values.password,
       );
-      console.log('Login successful, tokens received:', {
-        hasAccessToken: !!tokens.accessToken,
-        hasRefreshToken: !!tokens.refreshToken,
-      });
       await startSession(tokens);
-      console.log('Session started successfully');
     } catch (error) {
-      console.error('Login error:', error);
       setSubmitError(loginErrorMessage(error));
     } finally {
       setSubmitting(false);

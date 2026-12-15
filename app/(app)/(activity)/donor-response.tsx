@@ -61,8 +61,8 @@ export default function DonorResponseScreen() {
         });
         setReplied(true);
         setMessage('');
-      } catch (error) {
-        console.error('Failed to send answer:', error);
+      } catch {
+        // Error handled silently - UI remains unchanged on failure
       }
     } else {
       // Fallback for mock/testing
@@ -80,8 +80,8 @@ export default function DonorResponseScreen() {
         donorId: params.donorId,
       });
       setWithdrawn(true);
-    } catch (error) {
-      console.error('Failed to withdraw invitation:', error);
+    } catch {
+      // Error handled silently - UI remains unchanged on failure
     }
   };
 
@@ -142,7 +142,7 @@ export default function DonorResponseScreen() {
               <>
                 <View style={styles.bubbleOut}>
                   <AppText style={styles.bubbleTextOut}>
-                    Yes — parking is at the basement, use the main Panthapath gate. I'll meet you at the blood
+                    Yes — parking is at the basement, use the main Panthapath gate. I&apos;ll meet you at the blood
                     bank desk.
                   </AppText>
                 </View>
@@ -163,7 +163,7 @@ export default function DonorResponseScreen() {
                     <Path d="M12 7v5l3 2" />
                   </Svg>
                   <AppText style={styles.noteText}>
-                    Waiting for {donorName} to accept or decline. We'll notify you.
+                    Waiting for {donorName} to accept or decline. We&apos;ll notify you.
                   </AppText>
                 </View>
               </>

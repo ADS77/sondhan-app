@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { useDonorSearch } from '@/features/donors/use-donor-search';
@@ -105,8 +105,7 @@ export default function SearchResultsScreen() {
         setToastMessage('Invitation sent! We\'ll notify you when they respond.');
         setShowToast(true);
         setTimeout(() => setShowToast(false), 2600);
-      } catch (error) {
-        console.error('Failed to send invitation:', error);
+      } catch {
         setToastMessage('Failed to send invitation. Please try again.');
         setShowToast(true);
         setTimeout(() => setShowToast(false), 2600);
@@ -387,7 +386,7 @@ export default function SearchResultsScreen() {
             onPress={() => router.back()}
             accessibilityRole="button"
           >
-            <AppText style={styles.widenSearchText}>Can't find a match? Widen your search</AppText>
+            <AppText style={styles.widenSearchText}>Can&apos;t find a match? Widen your search</AppText>
           </Pressable>
         </View>
       </ScrollView>

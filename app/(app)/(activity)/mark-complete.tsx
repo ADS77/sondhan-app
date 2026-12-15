@@ -88,9 +88,9 @@ export default function MarkCompleteScreen() {
       });
       setShowModal(false);
       router.push('/(activity)/completion-submitted' as any);
-    } catch (error) {
+    } catch {
       setShowModal(false);
-      console.error('Failed to mark complete:', error);
+      // Error handled silently - modal closes on failure
     }
   };
 
@@ -123,7 +123,7 @@ export default function MarkCompleteScreen() {
               <AppText style={styles.bloodGroupBadgeText}>{formatBloodGroup(request.bloodGroup)}</AppText>
             </View>
             <View style={styles.requestContent}>
-              <AppText style={styles.requestTitle}>{request.requester?.name || 'Requester'}'s request</AppText>
+              <AppText style={styles.requestTitle}>{request.requester?.name || 'Requester'}&apos;s request</AppText>
               <AppText style={styles.requestSubtitle}>
                 {request.id.slice(0, 8)} · {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {request.location?.address || request.location?.city || 'Unknown'}
               </AppText>

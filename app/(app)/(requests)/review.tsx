@@ -93,7 +93,6 @@ export default function RequestReviewScreen() {
         },
         message: message?.trim() || undefined,
       };
-      console.log('[CreateRequest] Sending payload:', JSON.stringify(payload, null, 2));
       const result = await createRequest.mutateAsync(payload);
       setShowModal(false);
       // Navigate to success screen with created request data
@@ -105,18 +104,11 @@ export default function RequestReviewScreen() {
       setShowModal(false);
       // Show user-friendly error message
       if (error instanceof ApiError) {
-        console.error('[CreateRequest] API Error details:', {
-          message: error.message,
-          status: error.status,
-          code: error.code,
-          details: error.details,
-        });
         const detailsMsg = error.details ? `\n\nDetails: ${JSON.stringify(error.details)}` : '';
         Alert.alert('Request Failed', error.message + detailsMsg);
       } else {
         Alert.alert('Request Failed', 'Something went wrong. Please try again.');
       }
-      console.error('Failed to create request:', error);
     }
   };
 

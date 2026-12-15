@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { colors } from '@/theme';
@@ -175,7 +175,7 @@ export default function PrivacyScreen() {
                 </View>
               ) : (
                 <View style={styles.listItem}>
-                  <AppText style={styles.emptyText}>You haven't blocked anyone.</AppText>
+                  <AppText style={styles.emptyText}>You haven&apos;t blocked anyone.</AppText>
                 </View>
               )}
             </View>

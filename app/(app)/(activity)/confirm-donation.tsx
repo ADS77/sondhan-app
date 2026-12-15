@@ -51,8 +51,8 @@ export default function ConfirmDonationScreen() {
         },
       });
       setConfirmed(true);
-    } catch (error) {
-      console.error('Failed to approve donation:', error);
+    } catch {
+      // Error handled silently - UI remains unchanged on failure
     }
   };
 

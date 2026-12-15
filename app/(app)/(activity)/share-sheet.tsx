@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
@@ -92,7 +92,7 @@ export default function ShareSheetScreen() {
                 </View>
                 <View style={styles.listItemContent}>
                   <AppText style={styles.listItemTitle}>My phone number</AppText>
-                  <AppText style={styles.listItemSubtitle}>Only if you're comfortable</AppText>
+                  <AppText style={styles.listItemSubtitle}>Only if you&apos;re comfortable</AppText>
                 </View>
               </Pressable>
             </View>
@@ -131,7 +131,7 @@ export default function ShareSheetScreen() {
 
             <AppText style={styles.phoneText}>
               Tanvir will see <AppText style={styles.phoneNumber}>+880 1712-345678</AppText> in this chat. This
-              can't be unshared once seen.
+              can&apos;t be unshared once seen.
             </AppText>
 
             <View style={styles.buttonRow}>

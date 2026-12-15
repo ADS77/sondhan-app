@@ -41,9 +41,6 @@ export default function IncomingRequestScreen() {
   const invitationIdFromParam = params.id;
   const requestIdFromParam = params.requestId;
 
-  // Debug: log params to understand what's being received
-  console.log('[IncomingRequest] params:', { id: invitationIdFromParam, requestId: requestIdFromParam });
-
   const [state, setState] = useState<RequestState>('pending');
   const [question, setQuestion] = useState('');
   const [selectedReason, setSelectedReason] = useState<DeclineReason>('NOT_AVAILABLE');
@@ -120,19 +117,6 @@ export default function IncomingRequestScreen() {
   // 3. We tried direct request fallback but that also failed
   const isError = isErrorByRequestId || isErrorDetail || (noInvitationFound && isErrorDirectRequest && !directRequest);
 
-  // Debug: log state to understand what's happening
-  console.log('[IncomingRequest] state:', {
-    invitationId,
-    resolvedInvitationId,
-    isLoading,
-    isDirectRequestMode,
-    noInvitationFound,
-    hasInvitation: !!invitation,
-    hasDirectRequest: !!directRequest,
-    userAlreadyAccepted,
-    currentUserId,
-  });
-
   // Mutations - use invitation accept or direct request accept based on mode
   const acceptInvitationMutation = useAcceptInvitation();
   const acceptRequestMutation = useAcceptBloodRequest();
@@ -149,8 +133,8 @@ export default function IncomingRequestScreen() {
       try {
         await acceptRequestMutation.mutateAsync(requestIdFromParam);
         setState('accepted');
-      } catch (error) {
-        console.error('Failed to accept request:', error);
+      } catch {
+        // Error handled silently - UI remains unchanged on failure
       }
     } else {
       // Standard invitation acceptance
@@ -158,8 +142,8 @@ export default function IncomingRequestScreen() {
       try {
         await acceptInvitationMutation.mutateAsync(invitationId);
         setState('accepted');
-      } catch (error) {
-        console.error('Failed to accept invitation:', error);
+      } catch {
+        // Error handled silently - UI remains unchanged on failure
       }
     }
   }, [isDirectRequestMode, requestIdFromParam, invitationId, acceptRequestMutation, acceptInvitationMutation]);
@@ -175,8 +159,8 @@ export default function IncomingRequestScreen() {
         shareReason: false,
       });
       router.back();
-    } catch (error) {
-      console.error('Failed to decline:', error);
+    } catch {
+      // Error handled silently - stay on page on failure
     }
   }, [invitationId, selectedReason, declineMutation, router]);
 
@@ -191,8 +175,8 @@ export default function IncomingRequestScreen() {
       });
       setState('pending');
       setQuestion('');
-    } catch (error) {
-      console.error('Failed to send question:', error);
+    } catch {
+      // Error handled silently - UI remains unchanged on failure
     }
   }, [invitationId, question, askMutation]);
 

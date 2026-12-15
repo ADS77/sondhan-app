@@ -6,7 +6,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { useBloodRequestDetail, useCancelBloodRequest } from '@/features/requests/use-blood-requests';
-import { useRequestInvitations, useRenotifyDonors, useWithdrawInvitation, type Invitation } from '@/features/invitations/use-invitations';
+import { useRequestInvitations, useRenotifyDonors, type Invitation } from '@/features/invitations/use-invitations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { colors } from '@/theme';
 
@@ -135,7 +135,7 @@ export default function RequestDetailsScreen() {
   const { data: invitations, isLoading: invitationsLoading } = useRequestInvitations(id);
   const cancelMutation = useCancelBloodRequest();
   const renotifyMutation = useRenotifyDonors();
-  const withdrawMutation = useWithdrawInvitation();
+  // TODO: Implement withdraw functionality - const withdrawMutation = useWithdrawInvitation();
 
   const handleResend = async () => {
     if (!id) return;
@@ -144,8 +144,7 @@ export default function RequestDetailsScreen() {
       setToastMessage('Reminder sent to donors who haven\'t replied yet.');
       setShowToast(true);
       setTimeout(() => setShowToast(false), 2600);
-    } catch (error) {
-      console.error('Failed to renotify:', error);
+    } catch {
       setToastMessage('Failed to send reminder. Try again later.');
       setShowToast(true);
       setTimeout(() => setShowToast(false), 2600);
@@ -160,8 +159,7 @@ export default function RequestDetailsScreen() {
       setToastMessage('Request cancelled. Donors have been notified.');
       setShowToast(true);
       setTimeout(() => setShowToast(false), 2600);
-    } catch (error) {
-      console.error('Failed to cancel:', error);
+    } catch {
       setShowCancelModal(false);
     }
   };
