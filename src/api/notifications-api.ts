@@ -27,7 +27,16 @@ export type NotificationType =
   | 'DONATION_APPROVED'
   | 'DONATION_DISPUTED'
   | 'URGENT_REQUEST_ALERT'
-  | 'DOCUMENT_VERIFIED';
+  | 'DOCUMENT_VERIFIED'
+  // V1 Release - New notification types
+  | 'INVITATION_RECEIVED'    // When donor receives an invitation
+  | 'INVITATION_DECLINED'    // When donor declines (notify requester)
+  | 'INVITATION_EXPIRED'     // When invitation expires
+  | 'DONATION_SCHEDULED'     // When donation time is scheduled
+  | 'DONATION_REMINDER'      // 24h before scheduled donation
+  | 'REQUEST_EXPIRED'        // When blood request expires
+  | 'DONOR_WITHDREW'         // When donor withdraws acceptance
+  | 'DISPUTE_RESOLVED';      // When admin resolves a dispute
 
 /** Notification schema matching server NotificationDto */
 const notificationSchema = z.object({

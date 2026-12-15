@@ -31,13 +31,21 @@ function getFilterCategory(type: NotificationType): FilterType {
     case 'REQUEST_ACCEPTED':
     case 'DONOR_ALERT':
     case 'URGENT_REQUEST_ALERT':
+    case 'INVITATION_RECEIVED':
+    case 'INVITATION_DECLINED':
+    case 'INVITATION_EXPIRED':
+    case 'REQUEST_EXPIRED':
+    case 'DONOR_WITHDREW':
       return 'Requests';
     case 'DONATION_COMPLETED':
     case 'DONATION_APPROVED':
     case 'DONATION_DISPUTED':
+    case 'DONATION_SCHEDULED':
+    case 'DISPUTE_RESOLVED':
       return 'Donations';
     case 'LOCATION_RECONFIRMATION':
     case 'DIGEST':
+    case 'DONATION_REMINDER':
       return 'Reminders';
     default:
       return 'All';
@@ -54,18 +62,29 @@ function getIconConfig(type: NotificationType): { color: string; path: string } 
       return { color: '#E6F5ED', path: 'M5 12l5 5L20 7' };
     case 'DONOR_ALERT':
     case 'URGENT_REQUEST_ALERT':
+    case 'INVITATION_RECEIVED':
       return { color: '#FDECEE', path: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z' };
     case 'DONATION_COMPLETED':
       return { color: '#FEF3E6', path: 'M5 12l5 5L20 7' };
     case 'DONATION_APPROVED':
+    case 'DISPUTE_RESOLVED':
       return { color: '#E6F5ED', path: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4' };
     case 'DONATION_DISPUTED':
       return { color: '#FEF3E6', path: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z' };
     case 'LOCATION_RECONFIRMATION':
     case 'DIGEST':
+    case 'DONATION_REMINDER':
       return { color: '#EEF2F6', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2' };
     case 'DOCUMENT_VERIFIED':
       return { color: '#E6F5ED', path: 'M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' };
+    case 'INVITATION_DECLINED':
+    case 'DONOR_WITHDREW':
+      return { color: '#FEF3E6', path: 'M18 6 6 18M6 6l12 12' }; // X icon
+    case 'INVITATION_EXPIRED':
+    case 'REQUEST_EXPIRED':
+      return { color: '#FEF3E6', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2' }; // Clock
+    case 'DONATION_SCHEDULED':
+      return { color: '#E6F5ED', path: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z' }; // Calendar
     default:
       return { color: '#F1F5F9', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z' };
   }
@@ -109,6 +128,37 @@ function getNotificationText(notification: Notification): string {
       return payload.documentType
         ? `Your ${payload.documentType} has been verified`
         : 'Your document has been verified';
+    // V1 Release - New notification types
+    case 'INVITATION_RECEIVED':
+      return payload.requesterName
+        ? `${payload.requesterName} needs ${payload.bloodGroup || 'blood'}. Can you help?`
+        : `New ${payload.bloodGroup || 'blood'} donation request for you`;
+    case 'INVITATION_DECLINED':
+      return payload.donorName
+        ? `${payload.donorName} declined your invitation${payload.reason ? ` - ${payload.reason}` : ''}`
+        : 'A donor declined your invitation';
+    case 'INVITATION_EXPIRED':
+      return payload.donorName
+        ? `Invitation to ${payload.donorName} has expired`
+        : 'An invitation has expired';
+    case 'DONATION_SCHEDULED':
+      return payload.scheduledTime
+        ? `Donation scheduled for ${new Date(payload.scheduledTime).toLocaleDateString()}`
+        : 'A donation has been scheduled';
+    case 'DONATION_REMINDER':
+      return payload.scheduledTime
+        ? `Reminder: Donation scheduled for ${new Date(payload.scheduledTime).toLocaleString()}`
+        : 'Reminder: You have a scheduled donation soon';
+    case 'REQUEST_EXPIRED':
+      return 'Your blood request has expired. Create a new one if still needed.';
+    case 'DONOR_WITHDREW':
+      return payload.donorName
+        ? `${payload.donorName} withdrew from your request${payload.reason ? ` - ${payload.reason}` : ''}`
+        : 'A donor withdrew from your request';
+    case 'DISPUTE_RESOLVED':
+      return payload.resolution
+        ? `Dispute resolved: ${payload.resolution}`
+        : 'Your dispute has been resolved by support';
     default:
       return payload.message || 'You have a new notification';
   }
@@ -127,6 +177,7 @@ function getNotificationHref(notification: Notification): string {
       return refId ? `/(requests)/${refId}` : '/(requests)';
     case 'DONOR_ALERT':
     case 'URGENT_REQUEST_ALERT':
+    case 'INVITATION_RECEIVED':
       // Navigate to incoming-request screen
       // Try invitationId from payload first, then use requestId from payload or referenceId
       if (payload.invitationId) {
@@ -148,6 +199,20 @@ function getNotificationHref(notification: Notification): string {
       return '/(profile)/availability';
     case 'DOCUMENT_VERIFIED':
       return '/(profile)';
+    // V1 Release - New notification types
+    case 'INVITATION_DECLINED':
+    case 'INVITATION_EXPIRED':
+    case 'DONOR_WITHDREW':
+    case 'REQUEST_EXPIRED':
+      // Navigate to request details so requester can see status
+      return refId ? `/(requests)/${refId}` : '/(requests)';
+    case 'DONATION_SCHEDULED':
+    case 'DONATION_REMINDER':
+      // Navigate to schedule screen or activity
+      return refId ? `/(activity)/schedule-donation?requestId=${refId}` : '/(activity)';
+    case 'DISPUTE_RESOLVED':
+      // Navigate to request details to see resolution
+      return refId ? `/(requests)/${refId}` : '/(activity)';
     default:
       return '/(activity)';
   }

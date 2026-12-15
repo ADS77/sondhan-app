@@ -5,7 +5,9 @@ import {
   type BloodRequestView,
   type BloodRequestListParams,
   type CreateBloodRequestDto,
+  type WithdrawalReason,
 } from '@/api/requests-api';
+import { invitationKeys } from '@/features/invitations/use-invitations';
 
 /** Query keys for blood requests */
 export const requestKeys = {
@@ -107,5 +109,32 @@ export function useAcceptBloodRequest() {
   });
 }
 
+/**
+ * Hook to withdraw acceptance from a blood request.
+ *
+ * Allows donor to withdraw before donation is completed.
+ * Triggers DONOR_WITHDREW notification to requester.
+ */
+export function useWithdrawAcceptance() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      reason,
+    }: {
+      id: string;
+      reason?: WithdrawalReason;
+    }) => requestsApi.withdrawAcceptance(id, reason),
+    onSuccess: (_, { id }) => {
+      // Invalidate request detail and lists
+      queryClient.invalidateQueries({ queryKey: requestKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      // Also invalidate invitations since status may change
+      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
+    },
+  });
+}
+
 // Re-export types
-export type { BloodRequestView, BloodRequestListParams, CreateBloodRequestDto };
+export type { BloodRequestView, BloodRequestListParams, CreateBloodRequestDto, WithdrawalReason };

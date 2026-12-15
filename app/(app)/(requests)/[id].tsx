@@ -5,9 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
-import { useBloodRequestDetail, useCancelBloodRequest } from '@/features/requests/use-blood-requests';
+import { useBloodRequestDetail, useCancelBloodRequest, useWithdrawAcceptance, type WithdrawalReason } from '@/features/requests/use-blood-requests';
 import { useRequestInvitations, useRenotifyDonors, type Invitation } from '@/features/invitations/use-invitations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
+import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
 
 /**
@@ -121,12 +122,25 @@ const timelineStyles = StyleSheet.create({
   subtitle: { fontSize: 12, color: colors.textSecondary },
 });
 
+/** Withdrawal reason options for donors */
+const WITHDRAWAL_REASONS: { value: WithdrawalReason; label: string }[] = [
+  { value: 'HEALTH_ISSUE', label: 'Health issue' },
+  { value: 'SCHEDULE_CONFLICT', label: 'Schedule conflict' },
+  { value: 'EMERGENCY', label: 'Emergency' },
+  { value: 'TOO_FAR', label: 'Too far' },
+  { value: 'OTHER', label: 'Other reason' },
+];
+
 export default function RequestDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const profile = useSessionStore((s) => s.profile);
+  const userId = profile?.id;
 
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showWithdrawModal, setShowWithdrawModal] = useState(false);
+  const [withdrawReason, setWithdrawReason] = useState<WithdrawalReason>('SCHEDULE_CONFLICT');
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
@@ -135,7 +149,12 @@ export default function RequestDetailsScreen() {
   const { data: invitations, isLoading: invitationsLoading } = useRequestInvitations(id);
   const cancelMutation = useCancelBloodRequest();
   const renotifyMutation = useRenotifyDonors();
-  // TODO: Implement withdraw functionality - const withdrawMutation = useWithdrawInvitation();
+  const withdrawMutation = useWithdrawAcceptance();
+
+  // Determine if current user is the requester or a donor
+  const isRequester = request?.requester.id === userId;
+  const isDonor = !isRequester && request?.acceptances.some((a) => a.donorId === userId && a.status === 'ACTIVE');
+  const myAcceptance = request?.acceptances.find((a) => a.donorId === userId);
 
   const handleResend = async () => {
     if (!id) return;
@@ -161,6 +180,22 @@ export default function RequestDetailsScreen() {
       setTimeout(() => setShowToast(false), 2600);
     } catch {
       setShowCancelModal(false);
+    }
+  };
+
+  const handleWithdraw = async () => {
+    if (!id) return;
+    try {
+      await withdrawMutation.mutateAsync({ id, reason: withdrawReason });
+      setShowWithdrawModal(false);
+      setToastMessage('You have withdrawn from this request.');
+      setShowToast(true);
+      setTimeout(() => {
+        setShowToast(false);
+        router.back();
+      }, 2600);
+    } catch {
+      setShowWithdrawModal(false);
     }
   };
 
@@ -519,7 +554,7 @@ export default function RequestDetailsScreen() {
           </View>
 
           {/* Action buttons - only show if not cancelled */}
-          {!isCancelled && (
+          {!isCancelled && isRequester && (
             <>
               <View style={styles.twoColumnGrid}>
                 <Pressable
@@ -565,6 +600,46 @@ export default function RequestDetailsScreen() {
               </Pressable>
             </>
           )}
+
+          {/* Donor actions - show withdraw option if donor has active acceptance */}
+          {!isCancelled && isDonor && myAcceptance?.status === 'ACTIVE' && (
+            <>
+              <View style={styles.twoColumnGrid}>
+                <Pressable
+                  style={styles.secondaryButton}
+                  onPress={() => router.push({
+                    pathname: '/(activity)/schedule-donation',
+                    params: { requestId: id, requesterName: request?.requester.name },
+                  } as any)}
+                  accessibilityRole="button"
+                >
+                  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                    <Rect x="3" y="5" width="18" height="16" rx="2" />
+                    <Path d="M3 10h18M8 3v4M16 3v4" />
+                  </Svg>
+                  <AppText style={styles.secondaryButtonText}>Schedule</AppText>
+                </Pressable>
+                <Pressable
+                  style={styles.secondaryButton}
+                  onPress={() => router.push(`/(activity)/chat/${id}` as any)}
+                  accessibilityRole="button"
+                >
+                  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                    <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
+                  </Svg>
+                  <AppText style={styles.secondaryButtonText}>Chat</AppText>
+                </Pressable>
+              </View>
+
+              <Pressable
+                style={styles.cancelButton}
+                onPress={() => setShowWithdrawModal(true)}
+                accessibilityRole="button"
+              >
+                <AppText style={styles.cancelButtonText}>Withdraw from request</AppText>
+              </Pressable>
+            </>
+          )}
         </View>
       </ScrollView>
 
@@ -602,6 +677,63 @@ export default function RequestDetailsScreen() {
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
                   <AppText style={styles.modalButtonPrimaryText}>Cancel request</AppText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Withdraw Modal - for donors to withdraw their acceptance */}
+      <Modal visible={showWithdrawModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.scrim} onPress={() => setShowWithdrawModal(false)} />
+          <View style={styles.modalContent}>
+            <AppText style={styles.modalTitle}>Withdraw from request?</AppText>
+            <AppText style={styles.modalText}>
+              The requester will be notified that you can no longer donate. They can search for other donors.
+            </AppText>
+            <View style={styles.reasonField}>
+              <AppText style={styles.reasonLabel}>Reason (shared with requester)</AppText>
+              <View style={styles.reasonOptions}>
+                {WITHDRAWAL_REASONS.map((reason) => (
+                  <Pressable
+                    key={reason.value}
+                    style={[
+                      styles.reasonOption,
+                      withdrawReason === reason.value && styles.reasonOptionSelected,
+                    ]}
+                    onPress={() => setWithdrawReason(reason.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: withdrawReason === reason.value }}
+                  >
+                    <View style={[styles.radioCircle, withdrawReason === reason.value && styles.radioCircleSelected]}>
+                      {withdrawReason === reason.value && <View style={styles.radioDot} />}
+                    </View>
+                    <AppText style={styles.reasonOptionText}>{reason.label}</AppText>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={styles.modalButtonSecondary}
+                onPress={() => setShowWithdrawModal(false)}
+                disabled={withdrawMutation.isPending}
+                accessibilityRole="button"
+              >
+                <AppText style={styles.modalButtonSecondaryText}>Stay</AppText>
+              </Pressable>
+              <Pressable
+                style={[styles.modalButtonPrimary, withdrawMutation.isPending && { opacity: 0.6 }]}
+                onPress={handleWithdraw}
+                disabled={withdrawMutation.isPending}
+                accessibilityRole="button"
+              >
+                {withdrawMutation.isPending ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <AppText style={styles.modalButtonPrimaryText}>Withdraw</AppText>
                 )}
               </Pressable>
             </View>
@@ -689,6 +821,13 @@ const styles = StyleSheet.create({
   reasonLabel: { fontSize: 14, fontWeight: '600', color: colors.navy },
   reasonInput: { height: 52, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
   reasonInputText: { fontSize: 15, color: colors.navy },
+  reasonOptions: { gap: 8 },
+  reasonOption: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
+  reasonOptionSelected: { borderColor: colors.primary, backgroundColor: '#FEF2F3' },
+  reasonOptionText: { fontSize: 15, color: colors.navy },
+  radioCircle: { width: 20, height: 20, borderRadius: 999, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  radioCircleSelected: { borderColor: colors.primary },
+  radioDot: { width: 10, height: 10, borderRadius: 999, backgroundColor: colors.primary },
   modalButtons: { flexDirection: 'row', width: '100%', gap: 10 },
   modalButtonSecondary: { flex: 1, height: 48, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   modalButtonSecondaryText: { fontSize: 15, fontWeight: '600', color: colors.navy },

@@ -247,10 +247,40 @@ export async function acceptBloodRequest(id: string): Promise<BloodRequestView> 
   return parsePayload(unwrapEnvelope(response.data), bloodRequestViewSchema);
 }
 
+/** Withdrawal reason options */
+export type WithdrawalReason =
+  | 'HEALTH_ISSUE'
+  | 'SCHEDULE_CONFLICT'
+  | 'EMERGENCY'
+  | 'TOO_FAR'
+  | 'OTHER';
+
+/**
+ * Withdraw acceptance from a blood request.
+ *
+ * Donor can withdraw their acceptance before donation is completed.
+ * Notifies the requester via DONOR_WITHDREW notification.
+ *
+ * @param id - Request ID
+ * @param reason - Optional withdrawal reason
+ * @returns Updated blood request
+ */
+export async function withdrawAcceptance(
+  id: string,
+  reason?: WithdrawalReason
+): Promise<BloodRequestView> {
+  const params = new URLSearchParams();
+  if (reason) params.append('reason', reason);
+  const url = `/api/blood-request/${id}/withdraw${params.toString() ? `?${params.toString()}` : ''}`;
+  const response = await apiClient.post(url);
+  return parsePayload(unwrapEnvelope(response.data), bloodRequestViewSchema);
+}
+
 export const requestsApi = {
   listBloodRequests,
   getBloodRequestDetail,
   createBloodRequest,
   cancelBloodRequest,
   acceptBloodRequest,
+  withdrawAcceptance,
 };
