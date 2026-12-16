@@ -1,4 +1,10 @@
-import { chatHref, conversationHref, getDonorsWithoutInvitation, markWithdrawnDonors } from '../request-chats';
+import {
+  chatHref,
+  conversationHref,
+  getDonorsWithoutInvitation,
+  isChatClosed,
+  markWithdrawnDonors,
+} from '../request-chats';
 
 describe('chatHref', () => {
   it('opens the chat of a request', () => {
@@ -45,5 +51,18 @@ describe('markWithdrawnDonors', () => {
       'WITHDRAWN',
       'PENDING',
     ]);
+  });
+});
+
+describe('isChatClosed', () => {
+  it('prefers the refreshed conversation over the one the screen opened with', () => {
+    const opened = { chatId: 'chat-1', status: 'ACTIVE' };
+    expect(isChatClosed(opened, [{ chatId: 'chat-1', status: 'CLOSED' }])).toBe(true);
+    expect(isChatClosed(opened, [{ chatId: 'chat-2', status: 'CLOSED' }])).toBe(false);
+  });
+
+  it('falls back to the opened chat, and treats an unknown chat as open', () => {
+    expect(isChatClosed({ chatId: 'chat-1', status: 'CLOSED' }, undefined)).toBe(true);
+    expect(isChatClosed(undefined, undefined)).toBe(false);
   });
 });

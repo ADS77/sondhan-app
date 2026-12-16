@@ -75,6 +75,8 @@ export function useSendMessage() {
       // Invalidate conversations list (to update last message)
       queryClient.invalidateQueries({ queryKey: chatKeys.conversations() });
     },
+    // The chat may have been closed meanwhile; the list carries its status
+    onError: () => queryClient.invalidateQueries({ queryKey: chatKeys.conversations() }),
   });
 }
 

@@ -10,6 +10,7 @@ import { AppText, FormError } from '@/components/ui';
 import { useBloodRequestDetail, useCancelBloodRequest, useWithdrawAcceptance, type WithdrawalReason } from '@/features/requests/use-blood-requests';
 import { useRequestInvitations, useRenotifyDonors, type Invitation } from '@/features/invitations/use-invitations';
 import { chatHref, getDonorsWithoutInvitation, markWithdrawnDonors } from '@/features/chat/request-chats';
+import { canCancelRequest, isRequestClosed } from '@/features/requests/request-rules';
 import { canMarkComplete, canReviewDonation } from '@/features/donations/donation-rules';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useSessionStore } from '@/stores/session-store';
@@ -320,7 +321,7 @@ export default function RequestDetailsScreen() {
 
   // Format data for display
   const bloodGroupDisplay = formatBloodGroup(request.bloodGroup);
-  const isCancelled = request.status === 'CANCELLED';
+  const isClosed = isRequestClosed(request.status);
   const acceptedCount = invitations?.filter(i => i.status === 'ACCEPTED').length || 0;
   const totalInvited = invitations?.length || 0;
   const pendingCount = invitations?.filter(i => ['PENDING', 'SENT', 'SEEN'].includes(i.status)).length || 0;
@@ -340,7 +341,7 @@ export default function RequestDetailsScreen() {
             Created {new Date(request.requestTime).toLocaleDateString()}
           </AppText>
         </View>
-        {!isCancelled && (
+        {!isClosed && (
           <Pressable onPress={handleFindMoreDonors} style={styles.editButton} accessibilityRole="button">
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
               <Circle cx="11" cy="11" r="7" />
@@ -372,8 +373,8 @@ export default function RequestDetailsScreen() {
             </View>
 
             <View style={styles.statusBar}>
-              <View style={[styles.statusBadge, isCancelled ? { backgroundColor: '#F1F5F9' } : { backgroundColor: '#E6F5ED' }]}>
-                <AppText style={[styles.statusBadgeText, isCancelled ? { color: '#64748B' } : { color: '#2E9D65' }]}>
+              <View style={[styles.statusBadge, isClosed ? { backgroundColor: '#F1F5F9' } : { backgroundColor: '#E6F5ED' }]}>
+                <AppText style={[styles.statusBadgeText, isClosed ? { color: '#64748B' } : { color: '#2E9D65' }]}>
                   {request.status.replace('_', ' ')}
                 </AppText>
               </View>
@@ -448,24 +449,26 @@ export default function RequestDetailsScreen() {
                           </View>
                           {invitation.status === 'ACCEPTED' && (
                             <View style={styles.donorActions}>
-                              <Pressable
-                                style={styles.scheduleIconButton}
-                                onPress={() => router.push({
-                                  pathname: '/(activity)/schedule-donation',
-                                  params: {
-                                    requestId: id,
-                                    donorId: invitation.donorId,
-                                    requesterName: invitation.donorName || 'Donor',
-                                  },
-                                } as any)}
-                                accessibilityRole="button"
-                                accessibilityLabel="Schedule donation"
-                              >
-                                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                                  <Rect x="3" y="5" width="18" height="16" rx="2" />
-                                  <Path d="M3 10h18M8 3v4M16 3v4" />
-                                </Svg>
-                              </Pressable>
+                              {!isClosed && (
+                                <Pressable
+                                  style={styles.scheduleIconButton}
+                                  onPress={() => router.push({
+                                    pathname: '/(activity)/schedule-donation',
+                                    params: {
+                                      requestId: id,
+                                      donorId: invitation.donorId,
+                                      requesterName: invitation.donorName || 'Donor',
+                                    },
+                                  } as any)}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Schedule donation"
+                                >
+                                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                                    <Rect x="3" y="5" width="18" height="16" rx="2" />
+                                    <Path d="M3 10h18M8 3v4M16 3v4" />
+                                  </Svg>
+                                </Pressable>
+                              )}
                               <Pressable
                                 style={styles.chatButton}
                                 onPress={() => openDonorChat(invitation.donorId)}
@@ -563,7 +566,7 @@ export default function RequestDetailsScreen() {
                 title="Donor accepted"
                 subtitle={
                   request.acceptedCount > 0
-                    ? `${request.acceptedCount} donor${request.acceptedCount > 1 ? 's' : ''} confirmed · chat open`
+                    ? `${request.acceptedCount} donor${request.acceptedCount > 1 ? 's' : ''} confirmed${isClosed ? '' : ' · chat open'}`
                     : undefined
                 }
               />
@@ -601,21 +604,25 @@ export default function RequestDetailsScreen() {
                 />
               )}
 
-              {/* Show cancelled status if applicable */}
-              {isCancelled && (
+              {/* Show how the request ended, if it was not fulfilled */}
+              {isClosed && (
                 <TimelineItem
                   completed
                   warning
-                  title="Cancelled"
-                  subtitle="Request was cancelled"
+                  title={request.status === 'EXPIRED' ? 'Expired' : 'Cancelled'}
+                  subtitle={
+                    request.status === 'EXPIRED'
+                      ? 'Not enough donors accepted in time'
+                      : 'Request was cancelled'
+                  }
                   isLast
                 />
               )}
             </View>
           </View>
 
-          {/* Action buttons - only show if not cancelled */}
-          {!isCancelled && isRequester && (
+          {/* Action buttons - only while the request is open */}
+          {!isClosed && isRequester && (
             <>
               <View style={styles.twoColumnGrid}>
                 <Pressable
@@ -662,8 +669,7 @@ export default function RequestDetailsScreen() {
                 </AppText>
               </Pressable>
 
-              {/* The backend only cancels requests that are still looking for donors */}
-              {request.status === 'PENDING' && (
+              {canCancelRequest(request.status) && (
                 <Pressable
                   style={styles.cancelButton}
                   onPress={() => setShowCancelModal(true)}
@@ -676,7 +682,7 @@ export default function RequestDetailsScreen() {
           )}
 
           {/* Donor actions - show withdraw option if donor has active acceptance */}
-          {!isCancelled && isDonor && myAcceptance?.status === 'ACTIVE' && (
+          {!isClosed && isDonor && myAcceptance?.status === 'ACTIVE' && (
             <>
               <View style={styles.twoColumnGrid}>
                 <Pressable
@@ -738,14 +744,9 @@ export default function RequestDetailsScreen() {
           <View style={styles.modalContent}>
             <AppText style={styles.modalTitle}>Cancel this request?</AppText>
             <AppText style={styles.modalText}>
-              Invited donors will be notified that the request is cancelled. Any active chats will be archived.
+              Donors who accepted will be told they no longer need to donate, and their chats will be closed. This
+              can&apos;t be undone.
             </AppText>
-            <View style={styles.reasonField}>
-              <AppText style={styles.reasonLabel}>Reason</AppText>
-              <View style={styles.reasonInput}>
-                <AppText style={styles.reasonInputText}>Blood arranged elsewhere</AppText>
-              </View>
-            </View>
             {cancelMutation.error && <FormError message={toApiError(cancelMutation.error).message} />}
             <View style={styles.modalButtons}>
               <Pressable
@@ -780,7 +781,8 @@ export default function RequestDetailsScreen() {
           <View style={styles.modalContent}>
             <AppText style={styles.modalTitle}>Withdraw from request?</AppText>
             <AppText style={styles.modalText}>
-              The requester will be notified that you can no longer donate. They can search for other donors.
+              The requester will be notified that you can no longer donate, and your chat will be closed. You can&apos;t
+              accept this request again.
             </AppText>
             <View style={styles.reasonField}>
               <AppText style={styles.reasonLabel}>Reason (shared with requester)</AppText>
@@ -918,8 +920,6 @@ const styles = StyleSheet.create({
   modalText: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   reasonField: { gap: 8 },
   reasonLabel: { fontSize: 14, fontWeight: '600', color: colors.navy },
-  reasonInput: { height: 52, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
-  reasonInputText: { fontSize: 15, color: colors.navy },
   reasonOptions: { gap: 8 },
   reasonOption: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
   reasonOptionSelected: { borderColor: colors.primary, backgroundColor: '#FEF2F3' },

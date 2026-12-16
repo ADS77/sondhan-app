@@ -35,6 +35,7 @@ export type NotificationType =
   | 'DONATION_SCHEDULED'     // When donation time is scheduled
   | 'DONATION_REMINDER'      // 24h before scheduled donation
   | 'REQUEST_EXPIRED'        // When blood request expires
+  | 'REQUEST_CLOSED'         // Request a donor accepted was cancelled or expired
   | 'DONOR_WITHDREW'         // When donor withdraws acceptance
   | 'DISPUTE_RESOLVED';      // When admin resolves a dispute
 

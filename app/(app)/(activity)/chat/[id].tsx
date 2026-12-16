@@ -21,6 +21,7 @@ import {
   useMarkAsRead,
   useOpenChat,
 } from '@/features/chat/use-chat';
+import { isChatClosed } from '@/features/chat/request-chats';
 import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
 
@@ -76,6 +77,7 @@ export default function ChatScreen() {
   const chat = isChatId ? conversations?.find((c) => c.chatId === id) : openChatMutation.data;
   const chatId = isChatId ? id : chat?.chatId;
   const requestId = isChatId ? chat?.requestId : id;
+  const isClosed = isChatClosed(chat, conversations);
 
   // Open chat on mount. Only while idle: a failure must wait for the user's retry, not loop.
   useEffect(() => {
@@ -225,69 +227,75 @@ export default function ChatScreen() {
         ListEmptyComponent={
           <View style={styles.emptyMessages}>
             <AppText style={styles.emptyMessagesText}>
-              No messages yet. Send a message to start the conversation.
+              {isClosed ? 'No messages.' : 'No messages yet. Send a message to start the conversation.'}
             </AppText>
           </View>
         }
       />
 
       {/* Input area */}
-      <View style={styles.inputArea}>
-        {/* Quick replies */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickRepliesScroll}>
-          <View style={styles.quickReplies}>
-            {QUICK_REPLIES.map((text, index) => (
-              <Pressable
-                key={index}
-                style={styles.quickReplyPill}
-                onPress={() => handleQuickReply(text)}
-                accessibilityRole="button"
-              >
-                <AppText style={styles.quickReplyText}>{text}</AppText>
-              </Pressable>
-            ))}
-          </View>
-        </ScrollView>
-
-        {sendMutation.error && <FormError message={toApiError(sendMutation.error).message} />}
-
-        {/* Input row */}
-        <View style={styles.inputRow}>
-          <Pressable
-            style={styles.plusButton}
-            disabled={!requestId}
-            onPress={() => router.push({ pathname: '/(activity)/share-sheet', params: { requestId } } as any)}
-            accessibilityRole="button"
-            accessibilityLabel="Share location, contact or mark complete"
-          >
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-              <Path d="M12 5v14M5 12h14" />
-            </Svg>
-          </Pressable>
-          <TextInput
-            style={styles.input}
-            placeholder="Message…"
-            placeholderTextColor="#64748B"
-            value={inputText}
-            onChangeText={setInputText}
-          />
-          <Pressable
-            style={[styles.sendButton, sendMutation.isPending && styles.sendButtonDisabled]}
-            onPress={handleSend}
-            disabled={sendMutation.isPending || !inputText.trim()}
-            accessibilityRole="button"
-            accessibilityLabel="Send"
-          >
-            {sendMutation.isPending ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
-                <Path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" />
-              </Svg>
-            )}
-          </Pressable>
+      {isClosed ? (
+        <View style={styles.inputArea}>
+          <AppText style={styles.closedText}>This chat is closed. You can still read the messages.</AppText>
         </View>
-      </View>
+      ) : (
+        <View style={styles.inputArea}>
+          {/* Quick replies */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickRepliesScroll}>
+            <View style={styles.quickReplies}>
+              {QUICK_REPLIES.map((text, index) => (
+                <Pressable
+                  key={index}
+                  style={styles.quickReplyPill}
+                  onPress={() => handleQuickReply(text)}
+                  accessibilityRole="button"
+                >
+                  <AppText style={styles.quickReplyText}>{text}</AppText>
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
+
+          {sendMutation.error && <FormError message={toApiError(sendMutation.error).message} />}
+
+          {/* Input row */}
+          <View style={styles.inputRow}>
+            <Pressable
+              style={styles.plusButton}
+              disabled={!requestId}
+              onPress={() => router.push({ pathname: '/(activity)/share-sheet', params: { requestId } } as any)}
+              accessibilityRole="button"
+              accessibilityLabel="Share location, contact or mark complete"
+            >
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                <Path d="M12 5v14M5 12h14" />
+              </Svg>
+            </Pressable>
+            <TextInput
+              style={styles.input}
+              placeholder="Message…"
+              placeholderTextColor="#64748B"
+              value={inputText}
+              onChangeText={setInputText}
+            />
+            <Pressable
+              style={[styles.sendButton, sendMutation.isPending && styles.sendButtonDisabled]}
+              onPress={handleSend}
+              disabled={sendMutation.isPending || !inputText.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Send"
+            >
+              {sendMutation.isPending ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
+                  <Path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" />
+                </Svg>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -507,6 +515,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.textSecondary,
     alignSelf: 'flex-end',
+  },
+  closedText: {
+    fontSize: 14,
+    textAlign: 'center',
+    color: colors.textSecondary,
+    paddingVertical: 8,
   },
   inputArea: {
     backgroundColor: colors.surface,

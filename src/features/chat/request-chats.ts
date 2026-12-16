@@ -33,3 +33,14 @@ export function markWithdrawnDonors<T extends { donorId: string; status: string 
       : invitation
   );
 }
+
+type ChatState = { chatId: string; status: string };
+
+/**
+ * Closed chats are read-only. The conversation list is refreshed while a chat
+ * is on screen, so it wins over the summary the chat was opened with.
+ */
+export function isChatClosed(opened: ChatState | undefined, conversations: ChatState[] | undefined): boolean {
+  const current = conversations?.find((chat) => chat.chatId === opened?.chatId) ?? opened;
+  return current?.status === 'CLOSED';
+}

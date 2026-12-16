@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { AppHeader, AppText, ErrorState } from '@/components/ui';
 import { conversationHref } from '@/features/chat/request-chats';
+import { getClosedNoticeText } from '@/features/requests/request-rules';
 import {
   useNotifications,
   useMarkAsRead,
@@ -36,6 +37,7 @@ function getFilterCategory(type: NotificationType): FilterType {
     case 'INVITATION_DECLINED':
     case 'INVITATION_EXPIRED':
     case 'REQUEST_EXPIRED':
+    case 'REQUEST_CLOSED':
     case 'DONOR_WITHDREW':
       return 'Requests';
     case 'DONATION_COMPLETED':
@@ -79,6 +81,7 @@ function getIconConfig(type: NotificationType): { color: string; path: string } 
     case 'DOCUMENT_VERIFIED':
       return { color: '#E6F5ED', path: 'M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' };
     case 'INVITATION_DECLINED':
+    case 'REQUEST_CLOSED':
     case 'DONOR_WITHDREW':
       return { color: '#FEF3E6', path: 'M18 6 6 18M6 6l12 12' }; // X icon
     case 'INVITATION_EXPIRED':
@@ -150,6 +153,8 @@ function getNotificationText(notification: Notification): string {
         : 'Reminder: You have a scheduled donation soon';
     case 'REQUEST_EXPIRED':
       return 'Your blood request has expired. Create a new one if still needed.';
+    case 'REQUEST_CLOSED':
+      return getClosedNoticeText(payload);
     case 'DONOR_WITHDREW':
       return payload.donorName
         ? `${payload.donorName} withdrew from your request${payload.reason ? ` - ${payload.reason}` : ''}`
@@ -204,7 +209,8 @@ function getNotificationHref(notification: Notification): string {
     case 'INVITATION_EXPIRED':
     case 'DONOR_WITHDREW':
     case 'REQUEST_EXPIRED':
-      // Navigate to request details so requester can see status
+    case 'REQUEST_CLOSED':
+      // Navigate to request details to see the status
       return refId ? `/(requests)/${refId}` : '/(requests)';
     case 'DONATION_SCHEDULED':
     case 'DONATION_REMINDER':
