@@ -1,4 +1,4 @@
-import { getDocumentNoticeText, getRatingNoticeText } from '../notice-texts';
+import { getDocumentNoticeText, getPointsNoticeText, getRatingNoticeText } from '../notice-texts';
 
 describe('getRatingNoticeText', () => {
   it('names the person who gave the stars, not the reader', () => {
@@ -8,6 +8,12 @@ describe('getRatingNoticeText', () => {
 
   it('works without the number of stars', () => {
     expect(getRatingNoticeText({ role: 'DONOR' })).toBe('The requester rated you.');
+  });
+});
+
+describe('getPointsNoticeText', () => {
+  it('names the number of points', () => {
+    expect(getPointsNoticeText({ points: 175 })).toBe('You earned 175 points. Thank you!');
   });
 });
 

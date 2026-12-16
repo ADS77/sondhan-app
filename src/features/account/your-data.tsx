@@ -15,7 +15,7 @@ export function YourData() {
   return (
     <View style={styles.container}>
       <AppText variant="bodySmall" color="textSecondary">
-        The download holds your profile, requests, donations and blocked people. Keep it somewhere private.
+        The download holds your profile, requests, donations, points and blocked people. Keep it somewhere private.
       </AppText>
       {dataExport.error && <FormError message={toApiError(dataExport.error).message} />}
       <SecondaryButton

@@ -8,10 +8,14 @@ export function getRatingNoticeText(payload: Payload): string {
     : `${rater} rated you.`;
 }
 
+export function getPointsNoticeText(payload: Payload): string {
+  return typeof payload.points === 'number' ? `You earned ${payload.points} points. Thank you!` : 'You earned points. Thank you!';
+}
+
 /** Sent for approved and for rejected documents. */
 export function getDocumentNoticeText(payload: Payload): string {
   const document = payload.docType === 'BLOOD_REPORT' ? 'blood report' : 'document';
   return payload.decision === 'REJECTED'
-    ? `Your ${document} was not accepted. Please upload a new one.`
+    ? `Your ${document} was not accepted. Tap to see why.`
     : `Your ${document} has been verified`;
 }

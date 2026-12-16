@@ -6,8 +6,11 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { toApiError } from '@/api/errors';
 import { AppText } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
+import { ProfileLink } from '@/features/profile/profile-link';
+import { ProfilePhoto } from '@/features/profile/profile-photo';
 import { useAvailabilityToggle } from '@/features/profile/use-profile-edit';
 import { useUnreadCount } from '@/features/notifications/use-notifications';
+import { useRewardSummary } from '@/features/rewards/use-rewards';
 import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
 
@@ -45,6 +48,7 @@ export default function ProfileScreen() {
   const profile = useSessionStore((state) => state.profile);
   const signOut = useSessionStore((state) => state.signOut);
   const { data: unreadCount = 0 } = useUnreadCount(true);
+  const { data: rewards } = useRewardSummary();
   const availabilityToggle = useAvailabilityToggle();
 
   const isAvailable = profile?.isAvailable ?? false;
@@ -106,9 +110,7 @@ export default function ProfileScreen() {
           {/* Profile card */}
           <View style={styles.profileCard}>
             <View style={styles.avatarContainer}>
-              <View style={styles.avatar}>
-                <AppText style={styles.avatarText}>{initials}</AppText>
-              </View>
+              <ProfilePhoto initials={initials} />
               <View style={styles.bloodGroupBadgeSmall}>
                 <AppText style={styles.bloodGroupBadgeSmallText}>{bloodGroup}</AppText>
               </View>
@@ -235,41 +237,36 @@ export default function ProfileScreen() {
           <View style={styles.section}>
             <AppText style={styles.sectionLabel}>Activity</AppText>
             <View style={styles.list}>
-              <Pressable
-                style={styles.linkItem}
+              <ProfileLink
+                label="Donation history"
                 onPress={() => router.push('/(activity)/donation-history' as any)}
-                accessibilityRole="button"
-              >
-                <View style={styles.linkItemIcon}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                value={totalDonations}
+                icon={
+                  <>
                     <Circle cx="12" cy="12" r="9" />
                     <Path d="M12 7v5l3 2" />
-                  </Svg>
-                </View>
-                <AppText style={styles.linkItemText}>Donation history</AppText>
-                <View style={styles.linkItemCount}>
-                  <AppText style={styles.linkItemCountText}>{totalDonations}</AppText>
-                </View>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                  <Path d="m9 18 6-6-6-6" />
-                </Svg>
-              </Pressable>
+                  </>
+                }
+              />
 
-              <Pressable
-                style={styles.linkItem}
+              <ProfileLink
+                label="Points"
+                onPress={() => router.push('/(profile)/points' as any)}
+                value={rewards?.points}
+                icon={<Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />}
+              />
+
+              <ProfileLink
+                label="Blood report"
+                onPress={() => router.push('/(profile)/blood-report' as any)}
+                icon={<Path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 14l2 2 4-4" />}
+              />
+
+              <ProfileLink
+                label="My blood requests"
                 onPress={() => router.push('/(requests)' as any)}
-                accessibilityRole="button"
-              >
-                <View style={styles.linkItemIcon}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                    <Path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
-                  </Svg>
-                </View>
-                <AppText style={styles.linkItemText}>My blood requests</AppText>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                  <Path d="m9 18 6-6-6-6" />
-                </Svg>
-              </Pressable>
+                icon={<Path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />}
+              />
             </View>
           </View>
 
@@ -277,72 +274,44 @@ export default function ProfileScreen() {
           <View style={styles.section}>
             <AppText style={styles.sectionLabel}>Settings</AppText>
             <View style={styles.list}>
-              <Pressable
-                style={styles.linkItem}
+              <ProfileLink
+                label="Privacy & blocked people"
                 onPress={() => router.push('/(profile)/privacy' as any)}
-                accessibilityRole="button"
-              >
-                <View style={styles.linkItemIcon}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                icon={
+                  <>
                     <Path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
                     <Circle cx="12" cy="12" r="3" />
-                  </Svg>
-                </View>
-                <AppText style={styles.linkItemText}>Privacy & blocked people</AppText>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                  <Path d="m9 18 6-6-6-6" />
-                </Svg>
-              </Pressable>
+                  </>
+                }
+              />
 
-              <Pressable
-                style={styles.linkItem}
+              <ProfileLink
+                label="Security & password"
                 onPress={() => router.push('/(profile)/security' as any)}
-                accessibilityRole="button"
-              >
-                <View style={styles.linkItemIcon}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                icon={
+                  <>
                     <Rect x="5" y="11" width="14" height="10" rx="2" />
                     <Path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                  </Svg>
-                </View>
-                <AppText style={styles.linkItemText}>Security & password</AppText>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                  <Path d="m9 18 6-6-6-6" />
-                </Svg>
-              </Pressable>
+                  </>
+                }
+              />
 
-              <Pressable
-                style={styles.linkItem}
+              <ProfileLink
+                label="Notifications"
                 onPress={() => router.push('/(activity)/notifications' as any)}
-                accessibilityRole="button"
-              >
-                <View style={styles.linkItemIcon}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                    <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />
-                  </Svg>
-                </View>
-                <AppText style={styles.linkItemText}>Notifications</AppText>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                  <Path d="m9 18 6-6-6-6" />
-                </Svg>
-              </Pressable>
+                icon={<Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />}
+              />
 
-              <Pressable
-                style={styles.linkItem}
+              <ProfileLink
+                label="Help & support"
                 onPress={() => router.push('/(profile)/help' as any)}
-                accessibilityRole="button"
-              >
-                <View style={styles.linkItemIcon}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                icon={
+                  <>
                     <Circle cx="12" cy="12" r="9" />
                     <Path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01" />
-                  </Svg>
-                </View>
-                <AppText style={styles.linkItemText}>Help & support</AppText>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                  <Path d="m9 18 6-6-6-6" />
-                </Svg>
-              </Pressable>
+                  </>
+                }
+              />
             </View>
           </View>
 
@@ -428,19 +397,6 @@ const styles = StyleSheet.create({
   },
   avatarContainer: {
     position: 'relative',
-  },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 999,
-    backgroundColor: '#FDECEE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 24,
-    color: '#B01E2E',
   },
   bloodGroupBadgeSmall: {
     position: 'absolute',
@@ -623,38 +579,6 @@ const styles = StyleSheet.create({
     borderColor: colors.navy,
   },
   visibleBadgeText: {
-    color: colors.navy,
-  },
-  linkItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    gap: 12,
-  },
-  linkItemIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 999,
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  linkItemText: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.navy,
-  },
-  linkItemCount: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: '#F1F5F9',
-  },
-  linkItemCountText: {
-    fontSize: 14,
-    fontWeight: '600',
     color: colors.navy,
   },
   logoutButton: {
