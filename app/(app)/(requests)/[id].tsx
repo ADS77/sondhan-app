@@ -5,9 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
+import type { AcceptanceView } from '@/api/requests-api';
 import { AppText, FormError } from '@/components/ui';
 import { useBloodRequestDetail, useCancelBloodRequest, useWithdrawAcceptance, type WithdrawalReason } from '@/features/requests/use-blood-requests';
 import { useRequestInvitations, useRenotifyDonors, type Invitation } from '@/features/invitations/use-invitations';
+import { chatHref, getDonorsWithoutInvitation, markWithdrawnDonors } from '@/features/chat/request-chats';
 import { canMarkComplete, canReviewDonation } from '@/features/donations/donation-rules';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useSessionStore } from '@/stores/session-store';
@@ -124,6 +126,34 @@ const timelineStyles = StyleSheet.create({
   subtitle: { fontSize: 12, color: colors.textSecondary },
 });
 
+/** A donor who accepted without an invitation; opens their chat */
+function DirectDonorItem({ acceptance, onPress }: { acceptance: AcceptanceView; onPress: () => void }) {
+  const name = acceptance.donorName || `Donor #${acceptance.donorId.slice(-4)}`;
+  return (
+    <Pressable
+      style={styles.donorItem}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Open chat with ${name}`}
+    >
+      <View style={styles.avatar}>
+        <AppText style={styles.avatarText}>{getInitials(name)}</AppText>
+      </View>
+      <View style={styles.donorContent}>
+        <AppText style={styles.donorName}>{name}</AppText>
+        <AppText style={styles.donorDetails}>
+          {acceptance.status === 'DONATED' ? 'Donated' : 'Accepted'}
+        </AppText>
+      </View>
+      <View style={styles.chatButton}>
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+          <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
+        </Svg>
+      </View>
+    </Pressable>
+  );
+}
+
 /** Withdrawal reason options for donors */
 const WITHDRAWAL_REASONS: { value: WithdrawalReason; label: string }[] = [
   { value: 'HEALTH_ISSUE', label: 'Health issue' },
@@ -211,6 +241,10 @@ export default function RequestDetailsScreen() {
     withdrawMutation.reset();
   };
 
+  // Wait for the invitations, or invited donors would briefly show up here too
+  const directDonors =
+    request && !invitationsLoading ? getDonorsWithoutInvitation(request.acceptances, invitations) : [];
+
   const canConfirm = canReviewDonation(request, userId);
   const canComplete = canMarkComplete(request, userId);
 
@@ -225,6 +259,10 @@ export default function RequestDetailsScreen() {
     } as any);
   };
 
+  const openDonorChat = (donorId: string) => {
+    if (id) router.push(chatHref(id, donorId) as any);
+  };
+
   const handleDonorResponsePress = (invitation: Invitation) => {
     if (invitation.status === 'QUESTION') {
       // Navigate to donor response screen to answer question
@@ -234,13 +272,12 @@ export default function RequestDetailsScreen() {
           requestId: id,
           donorId: invitation.donorId,
           invitationId: invitation.id,
-          donorName: invitation.requesterName || `Donor #${invitation.donorId.slice(-4)}`,
+          donorName: invitation.donorName || `Donor #${invitation.donorId.slice(-4)}`,
           bloodGroup: formatBloodGroup(invitation.bloodGroup),
         },
       } as any);
     } else if (invitation.status === 'ACCEPTED') {
-      // Open chat
-      router.push(`/(activity)/chat/${id}` as any);
+      openDonorChat(invitation.donorId);
     }
   };
 
@@ -381,11 +418,11 @@ export default function RequestDetailsScreen() {
                   </View>
                 ) : invitations && invitations.length > 0 ? (
                   <>
-                    {invitations.map((invitation) => {
+                    {markWithdrawnDonors(invitations, request.acceptances).map((invitation) => {
                       const statusDisplay = getInvitationStatusDisplay(invitation.status);
                       const statusStyle = getStatusStyle(statusDisplay.type);
-                      const donorName = invitation.requesterName || `Donor #${invitation.donorId.slice(-4)}`;
-                      const isAnonymous = !invitation.requesterName;
+                      const donorName = invitation.donorName || `Donor #${invitation.donorId.slice(-4)}`;
+                      const isAnonymous = !invitation.donorName;
 
                       return (
                         <Pressable
@@ -418,7 +455,7 @@ export default function RequestDetailsScreen() {
                                   params: {
                                     requestId: id,
                                     donorId: invitation.donorId,
-                                    requesterName: invitation.requesterName || 'Donor',
+                                    requesterName: invitation.donorName || 'Donor',
                                   },
                                 } as any)}
                                 accessibilityRole="button"
@@ -431,7 +468,7 @@ export default function RequestDetailsScreen() {
                               </Pressable>
                               <Pressable
                                 style={styles.chatButton}
-                                onPress={() => router.push(`/(activity)/chat/${id}` as any)}
+                                onPress={() => openDonorChat(invitation.donorId)}
                                 accessibilityRole="button"
                                 accessibilityLabel="Open chat"
                               >
@@ -463,7 +500,7 @@ export default function RequestDetailsScreen() {
                       </View>
                     )}
                   </>
-                ) : (
+                ) : directDonors.length > 0 ? null : (
                   <View style={styles.pendingItem}>
                     <View style={styles.pendingIcon}>
                       <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
@@ -474,6 +511,13 @@ export default function RequestDetailsScreen() {
                     <AppText style={styles.pendingText}>No donors invited yet</AppText>
                   </View>
                 )}
+                {directDonors.map((acceptance) => (
+                  <DirectDonorItem
+                    key={acceptance.id}
+                    acceptance={acceptance}
+                    onPress={() => openDonorChat(acceptance.donorId)}
+                  />
+                ))}
               </View>
             </View>
           )}
@@ -651,7 +695,7 @@ export default function RequestDetailsScreen() {
                 </Pressable>
                 <Pressable
                   style={styles.secondaryButton}
-                  onPress={() => router.push(`/(activity)/chat/${id}` as any)}
+                  onPress={() => id && router.push(chatHref(id) as any)}
                   accessibilityRole="button"
                 >
                   <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>

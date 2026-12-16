@@ -32,6 +32,7 @@ const invitationSchema = z.object({
   id: z.string(),
   requestId: z.string(),
   donorId: z.string(),
+  donorName: z.string().nullish(),
   status: z.string(),
   bloodGroup: z.string().nullish(),
   requiredQuantity: z.number().nullish(),

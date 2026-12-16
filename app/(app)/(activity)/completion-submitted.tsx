@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
+import { chatHref } from '@/features/chat/request-chats';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
 import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
@@ -133,7 +134,7 @@ export default function CompletionSubmittedScreen() {
             {requestId && (
               <Pressable
                 style={styles.secondaryButton}
-                onPress={() => router.replace(`/(activity)/chat/${requestId}` as any)}
+                onPress={() => router.replace(chatHref(requestId) as any)}
                 accessibilityRole="button"
               >
                 <AppText style={styles.secondaryButtonText}>Back to chat</AppText>

@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleS
 import Svg, { Path } from 'react-native-svg';
 
 import { AppHeader, AppText, ErrorState } from '@/components/ui';
+import { conversationHref } from '@/features/chat/request-chats';
 import {
   useNotifications,
   useMarkAsRead,
@@ -97,11 +98,11 @@ function getNotificationText(notification: Notification): string {
   switch (notification.type) {
     case 'CHAT_MESSAGE':
       return payload.senderName
-        ? `${payload.senderName}: "${payload.message || 'Sent a message'}"`
+        ? `${payload.senderName}: "${payload.preview || 'Sent a message'}"`
         : 'You have a new message';
     case 'CHAT_OPENED':
-      return payload.senderName
-        ? `Chat with ${payload.senderName} is now open`
+      return payload.initiatorName
+        ? `Chat with ${payload.initiatorName} is now open`
         : 'A chat has been opened';
     case 'REQUEST_ACCEPTED':
       return payload.donorName
@@ -170,7 +171,7 @@ function getNotificationHref(notification: Notification): string {
   switch (notification.type) {
     case 'CHAT_MESSAGE':
     case 'CHAT_OPENED':
-      return refId ? `/(activity)/chat/${refId}` : '/(activity)/chat';
+      return refId ? conversationHref(refId) : '/(activity)/chat';
     case 'REQUEST_ACCEPTED':
       return refId ? `/(requests)/${refId}` : '/(requests)';
     case 'DONOR_ALERT':

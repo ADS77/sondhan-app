@@ -10,6 +10,7 @@ import {
   LoadingState,
   ScreenContainer,
 } from '@/components/ui';
+import { conversationHref } from '@/features/chat/request-chats';
 import { useConversations, type ChatSummary } from '@/features/chat/use-chat';
 import { colors, radii, spacing } from '@/theme';
 
@@ -97,10 +98,7 @@ export default function ChatListScreen() {
             renderItem={({ item }) => (
               <ConversationItem
                 conversation={item}
-                onPress={() => router.push({
-                  pathname: `/(activity)/chat/${item.chatId}`,
-                  params: { counterpartName: item.counterpartName },
-                } as any)}
+                onPress={() => router.push(conversationHref(item.chatId) as any)}
               />
             )}
             contentContainerStyle={styles.list}

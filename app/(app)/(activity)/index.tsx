@@ -76,7 +76,7 @@ export default function ActivityScreen() {
         <AppText style={styles.headerTitle}>Activity</AppText>
         <Pressable
           style={styles.chatButton}
-          onPress={() => router.push('/(activity)/chat-list' as any)}
+          onPress={() => router.push('/(activity)/chat' as any)}
           accessibilityRole="button"
           accessibilityLabel="Chats"
         >

@@ -13,6 +13,7 @@ import {
   useAskQuestion,
   type DeclineReason,
 } from '@/features/invitations/use-invitations';
+import { chatHref } from '@/features/chat/request-chats';
 import { useBloodRequestDetail, useAcceptBloodRequest } from '@/features/requests/use-blood-requests';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useSessionStore } from '@/stores/session-store';
@@ -506,7 +507,7 @@ export default function IncomingRequestScreen() {
                 </Pressable>
                 <Pressable
                   style={styles.openChatButton}
-                  onPress={() => router.push(`/(activity)/chat/${displayData.requestId}` as any)}
+                  onPress={() => router.push(chatHref(displayData.requestId) as any)}
                   accessibilityRole="button"
                 >
                   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>

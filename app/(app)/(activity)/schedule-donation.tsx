@@ -7,6 +7,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
 import { AppText, ErrorState, FormError } from '@/components/ui';
+import { chatHref } from '@/features/chat/request-chats';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
 import { useScheduleRequest } from '@/features/invitations/use-invitations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
@@ -24,6 +25,7 @@ export default function ScheduleDonationScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     requestId: string;
+    donorId?: string;
     requesterName?: string;
   }>();
 
@@ -320,7 +322,7 @@ export default function ScheduleDonationScreen() {
               {/* Actions */}
               <Pressable
                 style={styles.chatButton}
-                onPress={() => router.push(`/(activity)/chat/${requestId}` as any)}
+                onPress={() => router.push(chatHref(requestId, params.donorId) as any)}
                 accessibilityRole="button"
               >
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>

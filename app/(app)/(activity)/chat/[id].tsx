@@ -16,6 +16,7 @@ import { toApiError } from '@/api/errors';
 import { AppText, ErrorState, FormError, LoadingState, ScreenContainer } from '@/components/ui';
 import {
   useChatMessages,
+  useConversations,
   useSendMessage,
   useMarkAsRead,
   useOpenChat,
@@ -29,8 +30,9 @@ import { colors } from '@/theme';
  *
  * Private chat interface between donor and requester.
  *
- * The `id` param is a **requestId**. We first call openChat(requestId)
- * to get/create the conversation, then use the returned chatId.
+ * The `id` param is a requestId, with `donorId` when the requester picks one of
+ * several donors: we open the chat first, then use the returned chatId.
+ * With `by=chat` the `id` is the chatId itself. Build links with request-chats.
  */
 
 const QUICK_REPLIES = [
@@ -61,32 +63,26 @@ function formatTime(epochMs: number): string {
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  // The `id` param is actually a requestId - we need to open/get the chat first
-  const { id: requestId, counterpartName: paramCounterpartName } = useLocalSearchParams<{ id: string; counterpartName?: string }>();
+  const { id, donorId, by } = useLocalSearchParams<{ id: string; donorId?: string; by?: string }>();
+  const isChatId = by === 'chat';
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList>(null);
 
   const profile = useSessionStore((s) => s.profile);
   const userId = profile?.id;
 
-  // First, open/get the chat by requestId
   const openChatMutation = useOpenChat();
-  const [chatId, setChatId] = useState<string | null>(null);
-  const [counterpartName, setCounterpartName] = useState<string>(paramCounterpartName || 'Chat');
+  const { data: conversations } = useConversations(false);
+  const chat = isChatId ? conversations?.find((c) => c.chatId === id) : openChatMutation.data;
+  const chatId = isChatId ? id : chat?.chatId;
+  const requestId = isChatId ? chat?.requestId : id;
 
   // Open chat on mount. Only while idle: a failure must wait for the user's retry, not loop.
   useEffect(() => {
-    if (requestId && !chatId && openChatMutation.isIdle) {
-      openChatMutation.mutate(requestId, {
-        onSuccess: (chat) => {
-          setChatId(chat.chatId);
-          if (chat.counterpartName) {
-            setCounterpartName(chat.counterpartName);
-          }
-        },
-      });
+    if (id && !isChatId && openChatMutation.isIdle) {
+      openChatMutation.mutate({ requestId: id, donorId });
     }
-  }, [requestId, chatId, openChatMutation]);
+  }, [id, donorId, isChatId, openChatMutation]);
 
   // Fetch messages once we have chatId
   const {
@@ -107,7 +103,7 @@ export default function ChatScreen() {
   }, [chatId]);
 
   // Combined loading state
-  const isLoading = openChatMutation.isPending || (!chatId && !openChatMutation.isError) || isLoadingMessages;
+  const isLoading = (!chatId && !openChatMutation.isError) || isLoadingMessages;
   const error = openChatMutation.error || messagesError;
 
   const handleRetry = () => {
@@ -133,7 +129,7 @@ export default function ChatScreen() {
     );
   };
 
-  const participantName = counterpartName || 'Chat';
+  const participantName = chat?.counterpartName || 'Chat';
   const initials = getInitials(participantName);
 
   if (isLoading) {
@@ -259,6 +255,7 @@ export default function ChatScreen() {
         <View style={styles.inputRow}>
           <Pressable
             style={styles.plusButton}
+            disabled={!requestId}
             onPress={() => router.push({ pathname: '/(activity)/share-sheet', params: { requestId } } as any)}
             accessibilityRole="button"
             accessibilityLabel="Share location, contact or mark complete"

@@ -62,14 +62,16 @@ export async function getConversations(): Promise<ChatSummary[]> {
 }
 
 /**
- * Open or get existing chat for a blood request.
- * Chat is created when a request is accepted.
+ * Open or get the private chat between the requester and one donor.
  *
  * @param requestId - Blood request ID
+ * @param donorId - Which donor, when the requester opens it; ignored for donors
  * @returns Chat summary
  */
-export async function openChat(requestId: string): Promise<ChatSummary> {
-  const response = await apiClient.post(`/api/chat/requests/${requestId}`);
+export async function openChat(requestId: string, donorId?: string): Promise<ChatSummary> {
+  const response = await apiClient.post(`/api/chat/requests/${requestId}`, undefined, {
+    params: { donorId },
+  });
   return parsePayload(unwrapEnvelope(response.data), chatSummarySchema);
 }
 

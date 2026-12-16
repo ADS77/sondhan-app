@@ -102,7 +102,8 @@ export function useOpenChat() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (requestId: string) => chatApi.openChat(requestId),
+    mutationFn: ({ requestId, donorId }: { requestId: string; donorId?: string }) =>
+      chatApi.openChat(requestId, donorId),
     onSuccess: () => {
       // Invalidate conversations list
       queryClient.invalidateQueries({ queryKey: chatKeys.conversations() });
