@@ -41,7 +41,10 @@ export default function ConfirmDonationScreen() {
   const { data: request, isLoading, isError, refetch } = useBloodRequestDetail(requestId);
   const approveMutation = useApproveDonation();
   const confirmed = approveMutation.isSuccess || request?.status === 'FULFILLED';
-  const donorName = getAcceptedDonorName(request);
+  // Approving moves a multi-donor request on to its next donor, so keep showing the approved one
+  const approved = approveMutation.data;
+  const donorName = getAcceptedDonorName(request, approved?.donorId);
+  const donatedAt = approved?.donatedAtEpochMs ?? request?.timeline.donatedAt;
   const thankYouOptions = ['Thank you for helping.', `You're a hero, ${donorName}.`];
 
   const handleConfirm = () => {
@@ -142,7 +145,7 @@ export default function ConfirmDonationScreen() {
               <View style={styles.detailItem}>
                 <AppText style={styles.detailLabel}>Donation date</AppText>
                 <AppText style={styles.detailValue}>
-                  {request.timeline.donatedAt ? new Date(request.timeline.donatedAt).toLocaleDateString() : 'Unknown'}
+                  {donatedAt ? new Date(donatedAt).toLocaleDateString() : 'Unknown'}
                 </AppText>
               </View>
               <View style={styles.detailItem}>

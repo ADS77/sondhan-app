@@ -3,18 +3,25 @@ import type { AcceptanceView, BloodRequestView } from '@/api/requests-api';
 /** Backend limit for completion notes, reviews and dispute reasons. */
 export const MAX_DONATION_TEXT_LENGTH = 500;
 
-type CompletableRequest = Pick<BloodRequestView, 'status' | 'acceptedDonorId'>;
+type CompletableRequest = Pick<BloodRequestView, 'status' | 'acceptedDonorId'> & {
+  acceptances: Pick<AcceptanceView, 'donorId' | 'status'>[];
+};
 type ReviewableRequest = Pick<BloodRequestView, 'status'> & { requester: { id: string } };
 type RequestWithDonors = Pick<BloodRequestView, 'acceptedDonorId'> & {
   acceptances: Pick<AcceptanceView, 'donorId' | 'donorName'>[];
 };
 
-/** Mirrors the backend: only the accepted donor, and only while ACCEPTED. */
+/**
+ * Mirrors the backend: any donor who accepted and has not donated yet, and only
+ * while ACCEPTED. Older requests have no acceptances, only an accepted donor.
+ */
 export function canMarkComplete(
   request: CompletableRequest | undefined,
   userId: string | undefined
 ): boolean {
-  return !!request && !!userId && request.status === 'ACCEPTED' && request.acceptedDonorId === userId;
+  if (!request || !userId || request.status !== 'ACCEPTED') return false;
+  if (request.acceptances.length === 0) return request.acceptedDonorId === userId;
+  return request.acceptances.some((a) => a.donorId === userId && a.status === 'ACTIVE');
 }
 
 /** Mirrors the backend: only the requester may approve or dispute, and only while awaiting approval. */
@@ -27,8 +34,12 @@ export function canReviewDonation(
   );
 }
 
-export function getAcceptedDonorName(request: RequestWithDonors | undefined): string {
-  const accepted = request?.acceptances.find((a) => a.donorId === request.acceptedDonorId);
+/** Pass `donorId` once a donation is approved: the request then points at the next donor. */
+export function getAcceptedDonorName(
+  request: RequestWithDonors | undefined,
+  donorId: string | null | undefined = request?.acceptedDonorId
+): string {
+  const accepted = request?.acceptances.find((a) => a.donorId === donorId);
   return accepted?.donorName || 'Donor';
 }
 

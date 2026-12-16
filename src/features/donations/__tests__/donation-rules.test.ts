@@ -12,18 +12,30 @@ const request = {
   acceptedDonorId: 'donor-1',
   requester: { id: 'requester-1' },
   acceptances: [
-    { donorId: 'donor-2', donorName: 'Second Donor' },
-    { donorId: 'donor-1', donorName: 'First Donor' },
+    { donorId: 'donor-2', donorName: 'Second Donor', status: 'ACTIVE' as const },
+    { donorId: 'donor-1', donorName: 'First Donor', status: 'ACTIVE' as const },
+    { donorId: 'donor-3', donorName: 'Third Donor', status: 'DONATED' as const },
   ],
 };
 
 describe('canMarkComplete', () => {
-  it('allows the accepted donor once the request is accepted', () => {
+  it('allows every donor who accepted, not only the first', () => {
     expect(canMarkComplete(request, 'donor-1')).toBe(true);
+    expect(canMarkComplete(request, 'donor-2')).toBe(true);
+  });
+
+  it('refuses a donor whose donation is already confirmed', () => {
+    expect(canMarkComplete(request, 'donor-3')).toBe(false);
+  });
+
+  it('falls back to the accepted donor for requests without acceptances', () => {
+    const legacy = { ...request, acceptances: [] };
+    expect(canMarkComplete(legacy, 'donor-1')).toBe(true);
+    expect(canMarkComplete(legacy, 'donor-2')).toBe(false);
   });
 
   it('refuses other users, other statuses and a missing session', () => {
-    expect(canMarkComplete(request, 'donor-2')).toBe(false);
+    expect(canMarkComplete(request, 'stranger')).toBe(false);
     expect(canMarkComplete({ ...request, status: 'PENDING' }, 'donor-1')).toBe(false);
     expect(canMarkComplete({ ...request, status: 'PENDING_APPROVAL' }, 'donor-1')).toBe(false);
     expect(canMarkComplete({ ...request, acceptedDonorId: undefined }, undefined)).toBe(false);
@@ -45,6 +57,10 @@ describe('canReviewDonation', () => {
 describe('getAcceptedDonorName', () => {
   it('names the donor who was accepted, not the first in the list', () => {
     expect(getAcceptedDonorName(request)).toBe('First Donor');
+  });
+
+  it('names the donor just approved after the request moves on to the next one', () => {
+    expect(getAcceptedDonorName(request, 'donor-3')).toBe('Third Donor');
   });
 
   it('falls back when the name is unknown', () => {
