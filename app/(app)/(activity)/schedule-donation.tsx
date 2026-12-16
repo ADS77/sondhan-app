@@ -5,6 +5,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { getRequestPlace } from '@/features/requests/request-details';
 import { toApiError } from '@/api/errors';
 import { AppText, ErrorState, FormError } from '@/components/ui';
 import { chatHref } from '@/features/chat/request-chats';
@@ -241,7 +242,7 @@ export default function ScheduleDonationScreen() {
                   <View style={styles.locationContent}>
                     <AppText style={styles.locationLabel}>Donation location</AppText>
                     <AppText style={styles.locationText}>
-                      {request.location.address || request.location.city}
+                      {getRequestPlace(request)}
                       {request.location.district ? `, ${request.location.district}` : ''}
                     </AppText>
                   </View>

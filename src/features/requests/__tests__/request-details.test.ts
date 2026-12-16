@@ -1,0 +1,64 @@
+import { getHospitalError, getRequestPlace, toCreateRequestPayload, type RequestFormParams } from '../request-details';
+
+const form: RequestFormParams = {
+  bloodGroup: 'A_POSITIVE',
+  units: '3',
+  urgency: 'URGENT',
+  hospital: ' Square Hospital ',
+  city: 'Dhaka',
+  district: 'Dhaka',
+  address: 'Panthapath',
+  instructions: 'ICU, 6th floor',
+  message: 'Please help',
+  latitude: '23.74651234',
+  longitude: '90.37604321',
+  patientName: 'Mr. Karim',
+  neededByDate: '2026-12-20T10:00:00.000Z',
+};
+
+describe('toCreateRequestPayload', () => {
+  it('sends everything typed in the form', () => {
+    expect(toCreateRequestPayload(form)).toEqual({
+      neededBloodGroup: 'A_POSITIVE',
+      quantity: 3,
+      urgency: 'URGENT',
+      geoLocation: {
+        city: 'Dhaka',
+        district: 'Dhaka',
+        address: 'Panthapath',
+        latitude: 23.746512,
+        longitude: 90.376043,
+      },
+      message: 'Please help',
+      hospitalName: 'Square Hospital',
+      patientName: 'Mr. Karim',
+      instructions: 'ICU, 6th floor',
+      neededBy: '2026-12-20T10:00:00.000Z',
+    });
+  });
+
+  it('leaves out optional fields that are blank', () => {
+    const payload = toCreateRequestPayload({ ...form, patientName: '  ', instructions: '', message: undefined });
+
+    expect(payload.patientName).toBeUndefined();
+    expect(payload.instructions).toBeUndefined();
+    expect(payload.message).toBeUndefined();
+  });
+});
+
+describe('getHospitalError', () => {
+  it('requires a hospital name', () => {
+    expect(getHospitalError('   ')).toMatch(/hospital/i);
+    expect(getHospitalError('Square Hospital')).toBeNull();
+  });
+});
+
+describe('getRequestPlace', () => {
+  const location = { city: 'Dhaka', address: 'Panthapath' };
+
+  it('prefers the hospital, then the address, then the city', () => {
+    expect(getRequestPlace({ hospitalName: 'Square Hospital', location })).toBe('Square Hospital');
+    expect(getRequestPlace({ hospitalName: null, location })).toBe('Panthapath');
+    expect(getRequestPlace({ location: { city: 'Dhaka', address: '' } })).toBe('Dhaka');
+  });
+});

@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { getRequestPlace } from '@/features/requests/request-details';
 import { toApiError } from '@/api/errors';
 import { AppText, ErrorState, FormError } from '@/components/ui';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
@@ -157,7 +158,7 @@ export default function ConfirmDonationScreen() {
             <View style={styles.detailItem}>
               <AppText style={styles.detailLabel}>Hospital</AppText>
               <AppText style={styles.detailValue}>
-                {request.location.address || request.location.city}
+                {getRequestPlace(request)}
               </AppText>
             </View>
 

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { getRequestPlace } from '@/features/requests/request-details';
 import { invitationsApi, type Invitation } from '@/api/invitations-api';
 import { requestsApi, type BloodRequestView } from '@/api/requests-api';
 
@@ -142,7 +143,7 @@ function requestToDonorActivity(request: BloodRequestView): ActivityItem {
   return {
     id: request.id,
     bloodGroup: request.bloodGroup.replace('_POSITIVE', '+').replace('_NEGATIVE', '−'),
-    title: `${request.requester.name} · ${request.location.address || locationStr}`,
+    title: `${request.requester.name} · ${request.hospitalName || request.location.address || locationStr}`,
     subtitle: request.status === 'ACCEPTED'
       ? 'Chat active'
       : `Request ${request.status.toLowerCase()}`,
@@ -157,7 +158,7 @@ function requestToDonorActivity(request: BloodRequestView): ActivityItem {
 /** Convert blood request to activity item for requester view */
 function requestToRequesterActivity(request: BloodRequestView): ActivityItem {
   const shortId = request.id.slice(0, 8).toUpperCase();
-  const locationStr = request.location.address || request.location.city;
+  const locationStr = getRequestPlace(request);
 
   return {
     id: request.id,

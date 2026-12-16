@@ -75,6 +75,10 @@ const bloodRequestViewSchema = z.object({
   requiredQuantity: z.number(),
   urgency: z.enum(['ROUTINE', 'URGENT', 'CRITICAL']),
   message: z.string().nullish(),
+  hospitalName: z.string().nullish(),
+  /** Patient name and instructions: null unless the caller is the requester or an accepted donor */
+  patientName: z.string().nullish(),
+  instructions: z.string().nullish(),
   location: z.object({
     latitude: z.number(),
     longitude: z.number(),
@@ -156,6 +160,9 @@ export type CreateBloodRequestDto = {
     district?: string;
   };
   message?: string;
+  hospitalName?: string;
+  patientName?: string;
+  instructions?: string;
   urgency: 'ROUTINE' | 'URGENT' | 'CRITICAL';
   /** ISO time the blood is needed; the request stays open at least until then */
   neededBy?: string;

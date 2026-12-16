@@ -5,6 +5,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { getRequestPlace } from '@/features/requests/request-details';
 import { toApiError } from '@/api/errors';
 import { AppText, ErrorState, FormError } from '@/components/ui';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
@@ -46,7 +47,7 @@ export default function MarkCompleteScreen() {
   const [showTimePicker, setShowTimePicker] = useState(false);
 
   const { data: request, isLoading, isError, refetch } = useBloodRequestDetail(requestId);
-  const hospitalName = editedHospital ?? (request?.location.address || request?.location.city || '');
+  const hospitalName = editedHospital ?? (request ? getRequestPlace(request) : '');
   const markCompleteMutation = useMarkComplete();
 
   const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {

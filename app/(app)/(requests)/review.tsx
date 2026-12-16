@@ -6,6 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { useCreateBloodRequest } from '@/features/requests/use-blood-requests';
+import { toCreateRequestPayload } from '@/features/requests/request-details';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import type { BloodGroup } from '@/types/domain';
 import { colors } from '@/theme';
@@ -36,6 +37,8 @@ export default function RequestReviewScreen() {
     city: string;
     district: string;
     address: string;
+    hospital?: string;
+    instructions?: string;
     message: string;
     latitude: string;
     longitude: string;
@@ -53,6 +56,8 @@ export default function RequestReviewScreen() {
   const city = params.city || 'Dhaka';
   const district = params.district || 'Dhaka';
   const address = params.address || '';
+  const hospital = params.hospital?.trim() || '';
+  const patientDetails = [params.patientName?.trim(), params.instructions?.trim()].filter(Boolean).join(' · ');
   const message = params.message || '';
   const latitude = parseFloat(params.latitude || '23.7465');
   const longitude = parseFloat(params.longitude || '90.3760');
@@ -77,24 +82,16 @@ export default function RequestReviewScreen() {
     }
 
     try {
-      // Round coordinates to 6 decimal places (backend constraint)
-      const roundedLat = Math.round(latitude * 1_000_000) / 1_000_000;
-      const roundedLng = Math.round(longitude * 1_000_000) / 1_000_000;
-
-      const payload = {
-        neededBloodGroup: bloodGroup,
-        quantity: units,
+      const payload = toCreateRequestPayload({
+        ...params,
+        bloodGroup,
+        units: String(units),
         urgency,
-        geoLocation: {
-          city: city.trim(),
-          district: district?.trim() || undefined,
-          address: address?.trim() || undefined,
-          latitude: roundedLat,
-          longitude: roundedLng,
-        },
-        message: message?.trim() || undefined,
-        neededBy: params.neededByDate || undefined,
-      };
+        city,
+        district,
+        latitude: String(latitude),
+        longitude: String(longitude),
+      });
       const result = await createRequest.mutateAsync(payload);
       setShowModal(false);
       // Navigate to success screen with created request data
@@ -160,12 +157,44 @@ export default function RequestReviewScreen() {
                 </Svg>
               </View>
               <View style={styles.detailContent}>
-                <AppText style={styles.detailTitle}>{city}, {district}</AppText>
+                <AppText style={styles.detailTitle}>{hospital || `${city}, ${district}`}</AppText>
                 <AppText style={styles.detailSubtitle}>
-                  {address || 'No specific address provided'}
+                  {[address, hospital && `${city}, ${district}`].filter(Boolean).join(' · ') || 'No specific address provided'}
                 </AppText>
               </View>
             </View>
+
+            {params.neededByDate ? (
+              <View style={styles.detailItem}>
+                <View style={styles.detailIcon}>
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                    <Circle cx="12" cy="12" r="9" />
+                    <Path d="M12 7v5l3 2" />
+                  </Svg>
+                </View>
+                <View style={styles.detailContent}>
+                  <AppText style={styles.detailTitle}>Needed by</AppText>
+                  <AppText style={styles.detailSubtitle}>
+                    {new Date(params.neededByDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                  </AppText>
+                </View>
+              </View>
+            ) : null}
+
+            {patientDetails ? (
+              <View style={styles.detailItem}>
+                <View style={styles.detailIcon}>
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                    <Circle cx="12" cy="8" r="4" />
+                    <Path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+                  </Svg>
+                </View>
+                <View style={styles.detailContent}>
+                  <AppText style={styles.detailTitle}>{patientDetails}</AppText>
+                  <AppText style={styles.detailSubtitle}>Only shown to donors who accept</AppText>
+                </View>
+              </View>
+            ) : null}
 
             {message ? (
               <View style={styles.detailItem}>
@@ -203,7 +232,7 @@ export default function RequestReviewScreen() {
                 <AppText style={styles.stepNumberText}>1</AppText>
               </View>
               <AppText style={styles.stepText}>
-                We notify about 14 available O− donors near the hospital.
+                We notify available {formatBloodGroup(bloodGroup)} donors nearby.
               </AppText>
             </View>
             <View style={styles.nextStep}>

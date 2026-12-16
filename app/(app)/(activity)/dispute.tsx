@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { getRequestPlace } from '@/features/requests/request-details';
 import { toApiError } from '@/api/errors';
 import { AppText, ErrorState, FormError, LoadingState } from '@/components/ui';
 import {
@@ -106,7 +107,7 @@ export default function DisputeScreen() {
         </View>
         <View style={styles.donorInfo}>
           <AppText style={styles.donorName}>{donorName}</AppText>
-          <AppText style={styles.donorDetails}>{request.location.address || request.location.city}</AppText>
+          <AppText style={styles.donorDetails}>{getRequestPlace(request)}</AppText>
         </View>
       </View>
 

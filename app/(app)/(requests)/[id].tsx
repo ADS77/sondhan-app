@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { getRequestPlace } from '@/features/requests/request-details';
 import { toApiError } from '@/api/errors';
 import type { AcceptanceView } from '@/api/requests-api';
 import { AppText, FormError } from '@/components/ui';
@@ -391,10 +392,31 @@ export default function RequestDetailsScreen() {
                 </AppText>
               </View>
               <View style={styles.gridItem}>
-                <AppText style={styles.gridLabel}>Location</AppText>
-                <AppText style={styles.gridValue}>{request.location.address || request.location.city}</AppText>
+                <AppText style={styles.gridLabel}>{request.hospitalName ? 'Hospital' : 'Location'}</AppText>
+                <AppText style={styles.gridValue}>{getRequestPlace(request)}</AppText>
               </View>
             </View>
+
+            {request.hospitalName && request.location.address && (
+              <View style={styles.messageSection}>
+                <AppText style={styles.messageLabel}>Address</AppText>
+                <AppText style={styles.messageText}>{request.location.address}</AppText>
+              </View>
+            )}
+
+            {request.patientName && (
+              <View style={styles.messageSection}>
+                <AppText style={styles.messageLabel}>Patient</AppText>
+                <AppText style={styles.messageText}>{request.patientName}</AppText>
+              </View>
+            )}
+
+            {request.instructions && (
+              <View style={styles.messageSection}>
+                <AppText style={styles.messageLabel}>Ward / instructions</AppText>
+                <AppText style={styles.messageText}>{request.instructions}</AppText>
+              </View>
+            )}
 
             {request.message && (
               <View style={styles.messageSection}>

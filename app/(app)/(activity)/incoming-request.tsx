@@ -214,7 +214,7 @@ export default function IncomingRequestScreen() {
         bloodGroup: directRequest.bloodGroup,
         requiredQuantity: directRequest.requiredQuantity || 1,
         urgency: directRequest.urgency,
-        hospitalName: directRequest.location?.address,
+        hospitalName: directRequest.hospitalName || directRequest.location?.address,
         city: directRequest.location?.city,
         district: directRequest.location?.district,
         approxDistanceKm: undefined, // Not available from blood request directly

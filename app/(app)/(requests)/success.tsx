@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { getRequestPlace } from '@/features/requests/request-details';
 import { AppText } from '@/components/ui';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
 import { formatBloodGroup } from '@/features/profile/blood-group';
@@ -155,7 +156,7 @@ export default function RequestSuccessScreen() {
               </View>
               <View style={styles.detailsContent}>
                 <AppText style={styles.detailsTitle}>
-                  {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {request.location.address || locationDisplay}
+                  {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {getRequestPlace(request)}
                 </AppText>
                 <AppText style={styles.detailsSubtitle}>{locationDisplay} · {formattedTime}</AppText>
               </View>

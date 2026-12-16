@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { getHospitalError, HOSPITAL_MAX_LENGTH, INSTRUCTIONS_MAX_LENGTH, PATIENT_NAME_MAX_LENGTH } from '@/features/requests/request-details';
 import { AppText } from '@/components/ui';
 import { BLOOD_GROUP_OPTIONS } from '@/features/profile/blood-group';
 import { useLocation } from '@/hooks/use-location';
@@ -153,6 +154,12 @@ export default function CreateRequestScreen() {
     // Validate required fields before proceeding
     if (!city || city.trim() === '') {
       Alert.alert('Missing Location', 'Please enter or select a city for the blood request.');
+      return;
+    }
+
+    const hospitalError = getHospitalError(hospital);
+    if (hospitalError) {
+      Alert.alert('Missing hospital', hospitalError);
       return;
     }
 
@@ -322,6 +329,7 @@ export default function CreateRequestScreen() {
                 placeholder="e.g. Mr. Karim"
                 value={patientName}
                 onChangeText={setPatientName}
+                maxLength={PATIENT_NAME_MAX_LENGTH}
                 placeholderTextColor="#94A3B8"
               />
               <AppText style={styles.helpText}>Hidden until a donor accepts.</AppText>
@@ -418,6 +426,7 @@ export default function CreateRequestScreen() {
                   placeholder="e.g. Square Hospital Ltd."
                   value={hospital}
                   onChangeText={setHospital}
+                  maxLength={HOSPITAL_MAX_LENGTH}
                   placeholderTextColor="#94A3B8"
                 />
               </View>
@@ -511,8 +520,10 @@ export default function CreateRequestScreen() {
                 placeholder="e.g. ICU, 6th floor — ask at blood bank desk"
                 value={instructions}
                 onChangeText={setInstructions}
+                maxLength={INSTRUCTIONS_MAX_LENGTH}
                 placeholderTextColor="#94A3B8"
               />
+              <AppText style={styles.helpText}>Hidden until a donor accepts.</AppText>
             </View>
           </View>
 

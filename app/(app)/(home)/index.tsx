@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { getRequestPlace } from '@/features/requests/request-details';
 import { AppText, FAB } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import {
@@ -534,7 +535,7 @@ export default function HomeScreen() {
                     </View>
                     <View style={styles.requestInfo}>
                       <AppText style={styles.requestTitle}>
-                        {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {request.location.address || request.location.city}
+                        {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {getRequestPlace(request)}
                       </AppText>
                       <AppText style={styles.requestLocation}>
                         {request.location.city} · {formatDistance(request.distance)} away
