@@ -20,6 +20,7 @@ const donationDto = {
   donatedAtEpochMs: 1_766_000_000_000,
   rating: null,
   review: null,
+  canRate: false,
 };
 
 const envelope = (data: unknown) => ({ data: { success: { data } } });
@@ -55,6 +56,14 @@ describe('donationsApi', () => {
     expect(mockPost).toHaveBeenCalledWith('/api/donations/request-1/dispute', {
       reason: 'Donor never arrived',
     });
+  });
+
+  it('rates a donation by its own id, not by the request id', async () => {
+    mockPost.mockResolvedValue({ data: { success: { message: 'rated' } } });
+
+    await donationsApi.rateDonation('donation-1', { rating: 4 });
+
+    expect(mockPost).toHaveBeenCalledWith('/api/donations/donation-1/rating', { rating: 4 });
   });
 
   it('parses donation history', async () => {

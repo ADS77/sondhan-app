@@ -10,6 +10,7 @@ import { parsePayload, unwrapEnvelope } from './envelope';
  * - POST /:requestId/complete - Donor marks donation as complete
  * - POST /:requestId/approve - Requester approves donation
  * - POST /:requestId/dispute - Requester disputes donation
+ * - POST /:donationId/rating - Donor rates the requester
  * - GET /stats/:donorId - Get donor stats
  * - GET /my - Get donor's donation history
  */
@@ -27,6 +28,8 @@ const donationSchema = z.object({
   donatedAtEpochMs: z.number(),
   rating: z.number().nullish(),
   review: z.string().nullish(),
+  /** Only set in the history: the donor can still rate the requester. */
+  canRate: z.boolean().default(false),
 });
 
 export type Donation = z.infer<typeof donationSchema>;
@@ -55,6 +58,12 @@ export type MarkCompleteRequest = {
 /** Approval request (matches DonationApprovalRequest) */
 export type ApprovalRequest = {
   rating?: number; // 1-5
+  review?: string; // max 500 characters
+};
+
+/** Rating of the other person (matches DonationRatingRequest) */
+export type RatingRequest = {
+  rating: number; // 1-5
   review?: string; // max 500 characters
 };
 
@@ -109,6 +118,16 @@ export async function disputeDonation(
 }
 
 /**
+ * Rate the requester of a donation (donor only).
+ *
+ * @param donationId - Donation ID from the history, not the blood request ID
+ * @param body - Stars and an optional review
+ */
+export async function rateDonation(donationId: string, body: RatingRequest): Promise<void> {
+  await apiClient.post(`/api/donations/${donationId}/rating`, body);
+}
+
+/**
  * Get donation statistics for a donor.
  *
  * @param donorId - Donor ID
@@ -143,6 +162,7 @@ export const donationsApi = {
   markComplete,
   approveDonation,
   disputeDonation,
+  rateDonation,
   getDonorStats,
   getMyDonationHistory,
 };

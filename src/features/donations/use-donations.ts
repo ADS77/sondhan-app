@@ -7,6 +7,7 @@ import {
   type MarkCompleteRequest,
   type ApprovalRequest,
   type DisputeRequest,
+  type RatingRequest,
 } from '@/api/donations-api';
 import { invalidateRequestState } from '@/features/requests/invalidate-request-state';
 
@@ -87,6 +88,19 @@ export function useDisputeDonation() {
       body: DisputeRequest;
     }) => donationsApi.disputeDonation(requestId, body),
     onSuccess: () => invalidateRequestState(queryClient),
+  });
+}
+
+/**
+ * Hook to rate the requester of a donation (donor only).
+ */
+export function useRateDonation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ donationId, body }: { donationId: string; body: RatingRequest }) =>
+      donationsApi.rateDonation(donationId, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: donationKeys.all }),
   });
 }
 

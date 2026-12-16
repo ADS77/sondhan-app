@@ -109,6 +109,8 @@ const donorDetailSchema = z.object({
     'O_NEGATIVE',
   ]),
   isVerified: z.boolean(),
+  /** An admin approved this donor's blood report. */
+  documentVerified: z.boolean().default(false),
   isAvailable: z.boolean(),
   rating: z.number().nullish(),
   ratingCount: z.number().nullish(),

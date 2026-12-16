@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { AppHeader, AppText, ErrorState } from '@/components/ui';
 import { conversationHref } from '@/features/chat/request-chats';
+import { getDocumentNoticeText, getRatingNoticeText } from '@/features/notifications/notice-texts';
 import { getClosedNoticeText } from '@/features/requests/request-rules';
 import {
   useNotifications,
@@ -45,6 +46,7 @@ function getFilterCategory(type: NotificationType): FilterType {
     case 'DONATION_COMPLETED':
     case 'DONATION_APPROVED':
     case 'DONATION_DISPUTED':
+    case 'RATING_RECEIVED':
     case 'DONATION_SCHEDULED':
     case 'DISPUTE_RESOLVED':
       return 'Donations';
@@ -76,6 +78,8 @@ function getIconConfig(type: NotificationType): { color: string; path: string } 
     case 'DONATION_APPROVED':
     case 'DISPUTE_RESOLVED':
       return { color: '#E6F5ED', path: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4' };
+    case 'RATING_RECEIVED':
+      return { color: '#FEF3E6', path: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z' };
     case 'DONATION_DISPUTED':
       return { color: '#FEF3E6', path: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z' };
     case 'LOCATION_RECONFIRMATION':
@@ -123,7 +127,9 @@ function getNotificationText(notification: Notification): string {
         ? `${payload.donorName} marked the donation as completed. Please confirm.`
         : 'A donation was marked as completed';
     case 'DONATION_APPROVED':
-      return payload.message || 'Your donation was confirmed. Thank you!';
+      return payload.message || 'Your donation was confirmed. Thank you! You can now rate the requester.';
+    case 'RATING_RECEIVED':
+      return getRatingNoticeText(notification.payload);
     case 'DONATION_DISPUTED':
       return 'The requester reported a problem with your donation. Tap for details.';
     case 'LOCATION_RECONFIRMATION':
@@ -131,9 +137,7 @@ function getNotificationText(notification: Notification): string {
     case 'DIGEST':
       return payload.message || 'You have new activity in your area';
     case 'DOCUMENT_VERIFIED':
-      return payload.documentType
-        ? `Your ${payload.documentType} has been verified`
-        : 'Your document has been verified';
+      return getDocumentNoticeText(notification.payload);
     // V1 Release - New notification types
     case 'INVITATION_RECEIVED':
       return payload.requesterName
@@ -210,6 +214,9 @@ function getNotificationHref(notification: Notification): string {
       return refId ? `/(activity)/confirm-donation?requestId=${refId}` : '/(activity)/confirm-donation';
     case 'DONATION_APPROVED':
       return '/(activity)/donation-history';
+    case 'RATING_RECEIVED':
+      if (payload.role === 'DONOR') return '/(activity)/donation-history';
+      return refId ? `/(requests)/${refId}` : '/(requests)';
     case 'DONATION_DISPUTED':
       // Sent to the donor; only the requester can use the dispute form
       return refId ? `/(requests)/${refId}` : '/(activity)';

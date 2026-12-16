@@ -28,7 +28,7 @@ function formatMemberSince(isoString: string | null | undefined): string {
 }
 
 /** Build badges based on donor data */
-function buildBadges(donor: { totalDonations?: number | null; isVerified?: boolean }) {
+function buildBadges(donor: { totalDonations?: number | null; isVerified?: boolean; documentVerified?: boolean }) {
   const badges: { label: string; color: 'red' | 'navy' | 'green' }[] = [];
 
   const donations = donor.totalDonations ?? 0;
@@ -42,6 +42,10 @@ function buildBadges(donor: { totalDonations?: number | null; isVerified?: boole
 
   if (donor.isVerified) {
     badges.push({ label: 'Verified donor', color: 'green' });
+  }
+
+  if (donor.documentVerified) {
+    badges.push({ label: 'Blood report checked', color: 'navy' });
   }
 
   return badges;

@@ -26,6 +26,7 @@ export type NotificationType =
   | 'DONATION_COMPLETED'
   | 'DONATION_APPROVED'
   | 'DONATION_DISPUTED'
+  | 'RATING_RECEIVED'        // The other person's rating may be seen now
   | 'URGENT_REQUEST_ALERT'
   | 'DOCUMENT_VERIFIED'
   // V1 Release - New notification types

@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { AppText, ErrorState, ScreenContainer } from '@/components/ui';
+import { AppText, ErrorState, ScreenContainer, SecondaryButton } from '@/components/ui';
 import { useDonorStats, useMyDonationHistory } from '@/features/donations/use-donations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useSessionStore } from '@/stores/session-store';
@@ -113,6 +113,14 @@ export default function DonationHistoryScreen() {
                   <AppText style={styles.recordDetails}>Rated {donation.rating} of 5 by the requester</AppText>
                 )}
                 {donation.review && <AppText style={styles.noteText}>&quot;{donation.review}&quot;</AppText>}
+                {donation.canRate && (
+                  <SecondaryButton
+                    label="Rate the requester"
+                    onPress={() =>
+                      router.push({ pathname: '/(activity)/rate-requester', params: { donationId: donation.id } } as any)
+                    }
+                  />
+                )}
               </View>
             );
           })}

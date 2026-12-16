@@ -78,6 +78,8 @@ export const userProfileSchema = z.object({
   bloodGroup: bloodGroupSchema.nullish(),
   roles: z.array(z.string()).default([]),
   isVerified: z.boolean().nullish(),
+  /** An admin approved this person's blood report. */
+  documentVerified: z.boolean().nullish(),
   isAvailable: z.boolean().nullish(),
   rating: z.number().nullish(),
   ratingCount: z.number().nullish(),

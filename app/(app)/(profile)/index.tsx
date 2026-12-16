@@ -121,7 +121,9 @@ export default function ProfileScreen() {
                     <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
                     <Path d="m9 12 2 2 4-4" />
                   </Svg>
-                  <AppText style={styles.verifiedText}>Verified</AppText>
+                  <AppText style={styles.verifiedText}>
+                    {profile?.documentVerified ? 'Verified · blood report checked' : 'Verified'}
+                  </AppText>
                 </View>
               )}
               {memberSince && <AppText style={styles.memberSince}>{memberSince}</AppText>}

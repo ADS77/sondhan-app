@@ -3,6 +3,9 @@ import type { AcceptanceView, BloodRequestView } from '@/api/requests-api';
 /** Backend limit for completion notes, reviews and dispute reasons. */
 export const MAX_DONATION_TEXT_LENGTH = 500;
 
+/** Mirrors the backend: both can rate this long after a donation, then ratings become visible. */
+export const DAYS_TO_RATE = 7;
+
 type CompletableRequest = Pick<BloodRequestView, 'status' | 'acceptedDonorId'> & {
   acceptances: Pick<AcceptanceView, 'donorId' | 'status'>[];
 };
