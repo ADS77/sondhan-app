@@ -113,8 +113,9 @@ function RewardRow({ entry }: { entry: RewardEntry }) {
           <AppText variant="bodySmall" color="textSecondary">
             {date}
           </AppText>
+          {entry.note && <AppText variant="bodySmall">{entry.note}</AppText>}
         </View>
-        <AppText variant="h3" color="successDark" numeric>
+        <AppText variant="h3" color={entry.points < 0 ? 'error' : 'successDark'} numeric>
           {entry.points > 0 ? `+${entry.points}` : entry.points}
         </AppText>
       </View>

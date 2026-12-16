@@ -21,6 +21,8 @@ const rewardEntrySchema = z.object({
   code: z.string(),
   points: z.number(),
   createdAtEpochMs: z.number(),
+  /** Why an admin changed the points. */
+  note: z.string().nullish(),
 });
 
 export type RewardEntry = z.infer<typeof rewardEntrySchema>;

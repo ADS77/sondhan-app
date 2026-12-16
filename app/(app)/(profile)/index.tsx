@@ -5,6 +5,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
 import { AppText } from '@/components/ui';
+import { isSystemAdmin } from '@/features/admin/admin-rules';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { ProfileLink } from '@/features/profile/profile-link';
 import { ProfilePhoto } from '@/features/profile/profile-photo';
@@ -314,6 +315,19 @@ export default function ProfileScreen() {
               />
             </View>
           </View>
+
+          {isSystemAdmin(profile) && (
+            <View style={styles.section}>
+              <AppText style={styles.sectionLabel}>Admin</AppText>
+              <View style={styles.list}>
+                <ProfileLink
+                  label="Admin tools"
+                  onPress={() => router.push('/(profile)/admin' as any)}
+                  icon={<Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />}
+                />
+              </View>
+            </View>
+          )}
 
           {/* Logout button */}
           <Pressable style={styles.logoutButton} onPress={handleLogout} accessibilityRole="button">

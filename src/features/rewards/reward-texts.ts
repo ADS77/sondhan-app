@@ -17,6 +17,8 @@ const REWARD_TITLES: Record<string, string> = {
   FIRST_DONATION: 'Your first donation',
   BLOOD_REPORT_APPROVED: 'Blood report approved',
   PROFILE_COMPLETED: 'Completed your profile',
+  ADMIN_CORRECTION: 'Corrected by the Sondhan team',
+  REVERSED: 'Earlier points reversed',
 };
 
 /** The server can learn new rules before this app does. */

@@ -1,0 +1,152 @@
+import { z } from 'zod';
+
+import { apiClient } from './client';
+import { parsePayload, unwrapEnvelope } from './envelope';
+
+/**
+ * Admin API; the server refuses everyone but system admins.
+ *
+ * - GET /api/admin/documents/pending - Uploaded files nobody has checked, oldest first
+ * - POST /api/admin/documents/:id/decision - Accept or reject a file
+ * - GET /api/admin/rewards/rules, PUT /api/admin/rewards/rules/:code - Points per rule
+ * - POST /api/admin/rewards/people/search - Find someone by email or phone
+ * - GET /api/admin/rewards/people/:id and /history - Someone's points
+ * - POST /api/admin/rewards/people/:id/corrections - Add or take away points
+ * - POST /api/admin/rewards/entries/:id/reversal - Undo one entry
+ * - GET /api/admin/donations/repeated-pairs - Same donor and requester within a year
+ */
+
+/** The most files the server sends at once. */
+export const PENDING_DOCUMENTS_LIMIT = 50;
+
+const pendingDocumentSchema = z.object({
+  id: z.string(),
+  docType: z.string(),
+  ownerName: z.string(),
+  ownerBloodGroup: z.string().nullish(),
+  originalFilename: z.string().nullish(),
+  uploadedAtEpochMs: z.number(),
+});
+
+export type PendingDocument = z.infer<typeof pendingDocumentSchema>;
+
+const rewardRuleSchema = z.object({
+  code: z.string(),
+  points: z.number(),
+  /** Only for rules about speed. */
+  limitMinutes: z.number().nullish(),
+  enabled: z.boolean(),
+  version: z.number(),
+});
+
+export type RewardRule = z.infer<typeof rewardRuleSchema>;
+
+const rewardPersonSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  bloodGroup: z.string().nullish(),
+  documentVerified: z.boolean(),
+  points: z.number(),
+});
+
+export type RewardPerson = z.infer<typeof rewardPersonSchema>;
+
+const ledgerEntrySchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  points: z.number(),
+  createdAtEpochMs: z.number(),
+  note: z.string().nullish(),
+  reversed: z.boolean(),
+  reversible: z.boolean(),
+});
+
+export type LedgerEntry = z.infer<typeof ledgerEntrySchema>;
+
+const ledgerPageSchema = z.object({
+  data: z.array(ledgerEntrySchema),
+  page: z.number(),
+  hasNext: z.boolean(),
+});
+
+export type LedgerPage = z.infer<typeof ledgerPageSchema>;
+
+const repeatedPairSchema = z.object({
+  donorId: z.string(),
+  donorName: z.string(),
+  requesterId: z.string(),
+  requesterName: z.string(),
+  donations: z.number(),
+  lastDonatedAtEpochMs: z.number(),
+});
+
+export type RepeatedPair = z.infer<typeof repeatedPairSchema>;
+
+export type DocumentDecision = {
+  documentId: string;
+  approved: boolean;
+  /** Needed for a rejection; the owner reads it. */
+  reason?: string;
+};
+
+export type Correction = {
+  userId: string;
+  /** The same id never counts twice, so a correction can safely be sent again. */
+  correctionId: string;
+  points: number;
+  reason: string;
+};
+
+export async function getPendingDocuments(): Promise<PendingDocument[]> {
+  const response = await apiClient.get('/api/admin/documents/pending', {
+    params: { size: PENDING_DOCUMENTS_LIMIT },
+  });
+  return parsePayload(unwrapEnvelope(response.data), z.array(pendingDocumentSchema));
+}
+
+export async function decideDocument({ documentId, approved, reason }: DocumentDecision): Promise<void> {
+  await apiClient.post(`/api/admin/documents/${documentId}/decision`, { approved, reason });
+}
+
+export async function getRewardRules(): Promise<RewardRule[]> {
+  const response = await apiClient.get('/api/admin/rewards/rules');
+  return parsePayload(unwrapEnvelope(response.data), z.array(rewardRuleSchema));
+}
+
+/** @param rule - Keeps the version that was edited, so nobody overwrites a newer one */
+export async function updateRewardRule({ code, ...update }: RewardRule): Promise<RewardRule> {
+  const response = await apiClient.put(`/api/admin/rewards/rules/${code}`, update);
+  return parsePayload(unwrapEnvelope(response.data), rewardRuleSchema);
+}
+
+/** @param identifier - A complete email address or phone number with country code */
+export async function findRewardPerson(identifier: string): Promise<RewardPerson> {
+  const response = await apiClient.post('/api/admin/rewards/people/search', { identifier });
+  return parsePayload(unwrapEnvelope(response.data), rewardPersonSchema);
+}
+
+export async function getRewardPerson(userId: string): Promise<RewardPerson> {
+  const response = await apiClient.get(`/api/admin/rewards/people/${userId}`);
+  return parsePayload(unwrapEnvelope(response.data), rewardPersonSchema);
+}
+
+/** @param page - Starts at 0 */
+export async function getLedger(userId: string, page: number): Promise<LedgerPage> {
+  const response = await apiClient.get(`/api/admin/rewards/people/${userId}/history`, { params: { page } });
+  return parsePayload(unwrapEnvelope(response.data), ledgerPageSchema);
+}
+
+export async function correctPoints({ userId, ...correction }: Correction): Promise<RewardPerson> {
+  const response = await apiClient.post(`/api/admin/rewards/people/${userId}/corrections`, correction);
+  return parsePayload(unwrapEnvelope(response.data), rewardPersonSchema);
+}
+
+export async function reverseEntry(entryId: string, reason: string): Promise<RewardPerson> {
+  const response = await apiClient.post(`/api/admin/rewards/entries/${entryId}/reversal`, { reason });
+  return parsePayload(unwrapEnvelope(response.data), rewardPersonSchema);
+}
+
+export async function getRepeatedPairs(): Promise<RepeatedPair[]> {
+  const response = await apiClient.get('/api/admin/donations/repeated-pairs');
+  return parsePayload(unwrapEnvelope(response.data), z.array(repeatedPairSchema));
+}
