@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppHeader, AppText, FilterPill, FormError, PrimaryButton } from '@/components/ui';
+import { AppHeader, AppText, FilterPill, FormError, PrimaryButton, ToggleRow } from '@/components/ui';
 import { parseBloodGroup, RADIUS_OPTIONS_KM } from '@/features/donors/search-params';
 import { useFindDonors } from '@/features/donors/use-find-donors';
 import { PlaceFields } from '@/features/location/place-fields';
@@ -123,27 +123,6 @@ function RequestBanner() {
   );
 }
 
-interface ToggleRowProps {
-  label: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-}
-
-function ToggleRow({ label, value, onChange }: ToggleRowProps) {
-  return (
-    <View style={styles.toggleRow}>
-      <AppText variant="body">{label}</AppText>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: colors.primary, false: colors.border }}
-        thumbColor={colors.surface}
-        accessibilityLabel={label}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -170,12 +149,6 @@ const styles = StyleSheet.create({
     borderWidth: components.border.default,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: components.touchTarget.min,
   },
   banner: {
     flexDirection: 'row',

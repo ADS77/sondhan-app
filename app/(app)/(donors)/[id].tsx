@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { AppText, ErrorState, LoadingState } from '@/components/ui';
+import { getDonorFirstName, getDonorInitials } from '@/features/donors/donor-name';
 import { useDonorDetail } from '@/features/donors';
 import { InviteDonorSection } from '@/features/invitations/invite-donor-section';
 import { formatBloodGroup } from '@/features/profile/blood-group';
@@ -17,15 +18,6 @@ import { colors } from '@/theme';
  * Shows privacy-safe donor information with stats, badges, and request action.
  * Route: /(donors)/[id]
  */
-
-/** Get initials from name */
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
-}
 
 /** Format member since date */
 function formatMemberSince(isoString: string | null | undefined): string {
@@ -76,12 +68,12 @@ export default function DonorProfileScreen() {
   }
 
   // Derive display values from real donor data
-  const initials = getInitials(donor.name);
+  const initials = getDonorInitials(donor.name);
   const bloodGroup = formatBloodGroup(donor.bloodGroup);
   const area = [donor.city, donor.district].filter(Boolean).join(', ') || 'Location not set';
   const memberSince = formatMemberSince(donor.memberSince);
   const badges = buildBadges(donor);
-  const firstName = donor.name.split(' ')[0];
+  const firstName = getDonorFirstName(donor.name);
 
   return (
     <View style={styles.container}>
@@ -148,10 +140,12 @@ export default function DonorProfileScreen() {
 
           {/* Stats grid */}
           <View style={styles.statsGrid}>
-            <View style={styles.statCard}>
-              <AppText style={styles.statNumber}>{donor.totalDonations ?? 0}</AppText>
-              <AppText style={styles.statLabel}>Verified donations</AppText>
-            </View>
+            {typeof donor.totalDonations === 'number' && (
+              <View style={styles.statCard}>
+                <AppText style={styles.statNumber}>{donor.totalDonations}</AppText>
+                <AppText style={styles.statLabel}>Confirmed donations</AppText>
+              </View>
+            )}
             <View style={styles.statCard}>
               <AppText style={styles.statNumber}>{donor.rating ? `${(donor.rating * 20).toFixed(0)}%` : '—'}</AppText>
               <AppText style={styles.statLabel}>Rating</AppText>

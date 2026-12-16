@@ -6,6 +6,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
 import { AppText, ErrorState } from '@/components/ui';
+import { getDonorInitials } from '@/features/donors/donor-name';
 import { DEFAULT_RADIUS_KM, toSearchRequest, type DonorSearchParams } from '@/features/donors/search-params';
 import { useDonorSearch } from '@/features/donors/use-donor-search';
 import { calculateDistance } from '@/features/home/use-home-data';
@@ -22,15 +23,6 @@ import { colors } from '@/theme';
  */
 
 const TOAST_DURATION_MS = 2600;
-
-/** Get initials from name */
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
-}
 
 export default function SearchResultsScreen() {
   const insets = useSafeAreaInsets();
@@ -175,7 +167,7 @@ export default function SearchResultsScreen() {
               ? calculateDistance(request.latitude, request.longitude, donorLocation.latitude, donorLocation.longitude)
               : null;
             const area = donorLocation?.city || donorLocation?.district || 'Unknown area';
-            const initials = getInitials(donor.name);
+            const initials = getDonorInitials(donor.name);
 
             return (
               <View key={donor.id} style={styles.donorCard}>

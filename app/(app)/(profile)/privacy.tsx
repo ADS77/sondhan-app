@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { toApiError } from '@/api/errors';
 import { AppText, FormError, LoadingState, SecondaryButton } from '@/components/ui';
 import { YourData } from '@/features/account/your-data';
+import { PrivacySwitches } from '@/features/privacy/privacy-switches';
 import { formatBlockedDate } from '@/features/safety/safety-rules';
 import { useBlockedUsers, useUnblockUser } from '@/features/safety/use-safety';
 import { colors } from '@/theme';
@@ -15,8 +16,8 @@ import { colors } from '@/theme';
  * Design reference: Privacy.dc.html
  *
  * What others can see, the people the user blocked, and the user's own data.
- * The design's other
- * switches are left out until the server acts on them.
+ * The design's "last active" and "verified only" options are left out: the
+ * server shares no activity, and every confirmed account is verified.
  */
 export default function PrivacyScreen() {
   const insets = useSafeAreaInsets();
@@ -54,9 +55,14 @@ export default function PrivacyScreen() {
               <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
             </Svg>
             <AppText style={styles.infoNoteText}>
-              Other people see your name, blood group, city and donations, and only your approximate location.
-              Your phone number is shared only when you choose to share it in a chat.
+              Other people see your blood group, city and approximate location. Your email, address, exact
+              location and last donation are never shown, and your phone number only when you share it in a chat.
             </AppText>
+          </View>
+
+          <View style={styles.section}>
+            <AppText style={styles.sectionLabel}>What others see</AppText>
+            <PrivacySwitches />
           </View>
 
           <View style={styles.section}>
