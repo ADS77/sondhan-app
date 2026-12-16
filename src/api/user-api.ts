@@ -11,6 +11,8 @@ import { userProfileSchema, type UserProfile } from './schemas';
  * - GET /me - Get current user profile
  * - PUT /me - Update current user profile
  * - POST /location - Update user location
+ * - GET /me/data-export - Everything stored about the caller
+ * - DELETE /me - Delete the account
  */
 
 /** Session-validation probe: the only endpoint that returns the caller's profile. */
@@ -26,8 +28,9 @@ export type UpdateProfileRequest = {
   bloodGroup?: BloodGroup;
   is_available?: boolean;
   geoLocation?: {
+    /** Empty text removes the address. */
     address?: string;
-    city?: string;
+    city: string;
     district?: string;
     country?: string;
     latitude?: number;
@@ -62,8 +65,20 @@ export async function updateLocation(data: LocationUpdateRequest): Promise<void>
   await apiClient.post('/api/user/location', data);
 }
 
+/** The caller's own data, passed on as it is. */
+export async function exportMyData(): Promise<unknown> {
+  const response = await apiClient.get('/api/user/me/data-export');
+  return unwrapEnvelope(response.data);
+}
+
+export async function deleteMyAccount(): Promise<void> {
+  await apiClient.delete('/api/user/me');
+}
+
 export const userApi = {
   fetchCurrentUser,
   updateUserProfile,
   updateLocation,
+  exportMyData,
+  deleteMyAccount,
 };

@@ -19,6 +19,7 @@ import { spacing } from '@/theme';
 type OtpParams = {
   userId?: string;
   expiresIn?: string;
+  codeSent?: string;
 };
 
 function firstValue(value: string | string[] | undefined): string | undefined {
@@ -33,6 +34,8 @@ export default function VerifyOtpScreen() {
   const expiresInSeconds =
     Number.isFinite(rawExpiresIn) && rawExpiresIn > 0 ? rawExpiresIn : undefined;
 
+  const codeSent = firstValue(params.codeSent) !== 'false';
+
   const {
     form,
     onSubmit,
@@ -44,7 +47,7 @@ export default function VerifyOtpScreen() {
     cooldown,
     resendMessage,
     expiresIn,
-  } = useOtpVerification({ userId, expiresInSeconds });
+  } = useOtpVerification({ userId, expiresInSeconds, codeSent });
 
   const {
     control,
@@ -81,7 +84,9 @@ export default function VerifyOtpScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <AppText variant="h1">Enter your code</AppText>
         <AppText variant="body" color="textSecondary">
-          We sent a {OTP_LENGTH}-digit code to the contact you registered with.
+          {codeSent
+            ? `We sent a ${OTP_LENGTH}-digit code to the email address you registered with.`
+            : 'Your account still needs a code. Tap "Resend code" to get one by email.'}
         </AppText>
       </View>
 

@@ -1,4 +1,5 @@
 import type { BloodRequestView, CreateBloodRequestDto } from '@/api/requests-api';
+import { COUNTRY, roundCoordinates, type Coordinates } from '@/features/location/place';
 
 /** Backend column limits. */
 export const HOSPITAL_MAX_LENGTH = 200;
@@ -12,12 +13,13 @@ export type RequestFormParams = {
   urgency: CreateBloodRequestDto['urgency'];
   hospital?: string;
   city: string;
-  district?: string;
+  district: string;
   address?: string;
   instructions?: string;
   message?: string;
-  latitude: string;
-  longitude: string;
+  /** Only when the requester is at the hospital; otherwise the server looks it up. */
+  latitude?: string;
+  longitude?: string;
   patientName?: string;
   neededByDate?: string;
 };
@@ -26,9 +28,14 @@ function trimmedOrUndefined(text?: string): string | undefined {
   return text?.trim() || undefined;
 }
 
-/** The backend accepts at most 6 decimal places. */
-function toCoordinate(value: string): number {
-  return Math.round(parseFloat(value) * 1_000_000) / 1_000_000;
+function toCoordinates(latitude?: string, longitude?: string): Coordinates | undefined {
+  if (!latitude || !longitude) {
+    return undefined;
+  }
+  const coordinates = { latitude: Number(latitude), longitude: Number(longitude) };
+  return Number.isFinite(coordinates.latitude) && Number.isFinite(coordinates.longitude)
+    ? roundCoordinates(coordinates)
+    : undefined;
 }
 
 export function toCreateRequestPayload(form: RequestFormParams): CreateBloodRequestDto {
@@ -39,9 +46,9 @@ export function toCreateRequestPayload(form: RequestFormParams): CreateBloodRequ
     geoLocation: {
       city: form.city.trim(),
       district: trimmedOrUndefined(form.district),
+      country: COUNTRY,
       address: trimmedOrUndefined(form.address),
-      latitude: toCoordinate(form.latitude),
-      longitude: toCoordinate(form.longitude),
+      ...toCoordinates(form.latitude, form.longitude),
     },
     message: trimmedOrUndefined(form.message),
     hospitalName: trimmedOrUndefined(form.hospital),

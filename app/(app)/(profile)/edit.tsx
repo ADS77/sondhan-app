@@ -1,13 +1,17 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import { toApiError } from '@/api/errors';
+import type { UserProfile } from '@/api/schemas';
+import { AppHeader, AppText, ErrorState, ScreenContainer } from '@/components/ui';
+import { PlaceFields } from '@/features/location/place-fields';
+import { usePlace } from '@/features/location/use-place';
 import { BLOOD_GROUP_OPTIONS } from '@/features/profile/blood-group';
-import { useProfileEdit, useLocationUpdate } from '@/features/profile/use-profile-edit';
-import { useLocation } from '@/hooks/use-location';
+import { toProfileUpdate } from '@/features/profile/profile-update';
+import { useProfileEdit } from '@/features/profile/use-profile-edit';
 import { useSessionStore } from '@/stores/session-store';
 import type { BloodGroup } from '@/types/domain';
 import { colors } from '@/theme';
@@ -27,94 +31,62 @@ function getInitials(firstName?: string, lastName?: string): string {
 }
 
 export default function EditProfileScreen() {
+  const profile = useSessionStore((state) => state.profile);
+  const refreshProfile = useSessionStore((state) => state.refreshProfile);
+  const router = useRouter();
+
+  if (!profile) {
+    return (
+      <ScreenContainer>
+        <AppHeader title="Edit profile" backAction="close" onBack={router.back} />
+        <ErrorState
+          title="Your profile is not loaded"
+          description="Check your connection and try again."
+          onRetry={() => void refreshProfile()}
+        />
+      </ScreenContainer>
+    );
+  }
+  return <EditProfileForm profile={profile} />;
+}
+
+/** Starts from the saved profile; a profile refresh never overwrites what is being typed. */
+function EditProfileForm({ profile }: { profile: UserProfile }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const profile = useSessionStore((state) => state.profile);
-  const profileEditMutation = useProfileEdit();
-  const locationUpdateMutation = useLocationUpdate();
-  const { location, requestLocation, isLoading: isLocationLoading } = useLocation(false);
+  const profileEdit = useProfileEdit();
 
-  // Form state - initialize from profile
-  const [firstName, setFirstName] = useState(profile?.firstName ?? '');
-  const [lastName, setLastName] = useState(profile?.lastName ?? '');
-  const [bloodGroup, setBloodGroup] = useState<BloodGroup>(profile?.bloodGroup ?? 'UNKNOWN');
-  const [address, setAddress] = useState(profile?.location?.address ?? '');
-
-  // Track if blood group changed from original
-  const originalBloodGroup = profile?.bloodGroup ?? 'UNKNOWN';
-  const bloodGroupChanged = bloodGroup !== originalBloodGroup;
-
-  // Location display
-  const city = location?.city ?? profile?.location?.city ?? '';
-  const district = location?.district ?? profile?.location?.district ?? '';
+  const [firstName, setFirstName] = useState(profile.firstName);
+  const [lastName, setLastName] = useState(profile.lastName);
+  const [bloodGroup, setBloodGroup] = useState<BloodGroup>(profile.bloodGroup ?? 'UNKNOWN');
+  const [address, setAddress] = useState(profile.location?.address ?? '');
+  const place = usePlace({
+    district: profile.location?.district ?? '',
+    city: profile.location?.city ?? '',
+  });
 
   const initials = getInitials(firstName, lastName);
-  const isSaving = profileEditMutation.isPending || locationUpdateMutation.isPending;
+  const isSaving = profileEdit.isPending;
 
-  // Sync form state when profile changes
-  useEffect(() => {
-    if (!profile) return;
-
-    // Defer state updates to avoid calling setState synchronously in effect
-    const timeoutId = setTimeout(() => {
-      setFirstName(profile.firstName ?? '');
-      setLastName(profile.lastName ?? '');
-      setBloodGroup(profile.bloodGroup ?? 'UNKNOWN');
-      setAddress(profile.location?.address ?? '');
-    }, 0);
-
-    return () => clearTimeout(timeoutId);
-  }, [profile]);
-
-  const handleSave = useCallback(async () => {
+  const handleSave = async () => {
     if (!firstName.trim()) {
       Alert.alert('Required', 'Please enter your first name.');
       return;
     }
+    if (!place.place.city) {
+      Alert.alert('Required', 'Please select your district and city.');
+      return;
+    }
 
     try {
-      // Update profile
-      await profileEditMutation.mutateAsync({
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        bloodGroup: bloodGroup,
-        geoLocation: {
-          address: address.trim() || undefined,
-          city: city || undefined,
-          district: district || undefined,
-          latitude: location?.latitude,
-          longitude: location?.longitude,
-        },
-      });
-
-      // If we have new location coordinates, update them
-      if (location?.latitude && location?.longitude) {
-        await locationUpdateMutation.mutateAsync({
-          latitude: location.latitude,
-          longitude: location.longitude,
-        });
-      }
-
+      await profileEdit.mutateAsync(
+        toProfileUpdate({ firstName, lastName, bloodGroup, place: place.place, address }),
+      );
       router.back();
-    } catch {
-      Alert.alert('Error', 'Failed to save profile. Please try again.');
+    } catch (error) {
+      Alert.alert('Profile not saved', toApiError(error).message);
     }
-  }, [
-    firstName,
-    lastName,
-    bloodGroup,
-    address,
-    city,
-    district,
-    location,
-    profileEditMutation,
-    locationUpdateMutation,
-    router,
-  ]);
-
-  const handleUpdateLocation = useCallback(async () => {
-    await requestLocation();
-  }, [requestLocation]);
+  };
 
   return (
     <View style={styles.container}>
@@ -224,47 +196,17 @@ export default function EditProfileScreen() {
                 </Pressable>
               ))}
             </View>
-            {bloodGroupChanged && (
-              <AppText style={styles.warningText}>
-                Changing your blood group resets verification until a donation is confirmed.
-              </AppText>
-            )}
           </View>
 
           {/* Location */}
           <View style={styles.field}>
             <AppText style={styles.fieldLabel}>Location</AppText>
-            <View style={styles.locationGrid}>
-              <View style={styles.locationField}>
-                <AppText style={styles.locationLabel}>City</AppText>
-                <AppText style={styles.locationValue}>{city || 'Not set'}</AppText>
-              </View>
-              <View style={styles.locationField}>
-                <AppText style={styles.locationLabel}>District</AppText>
-                <AppText style={styles.locationValue}>{district || 'Not set'}</AppText>
-              </View>
-            </View>
+            <PlaceFields
+              value={place}
+              detectLabel="Update from current location"
+              detectedText="Using the position of your phone. Save to keep it."
+            />
           </View>
-
-          {/* Update location button */}
-          <Pressable
-            style={styles.locationButton}
-            onPress={handleUpdateLocation}
-            disabled={isLocationLoading}
-            accessibilityRole="button"
-          >
-            {isLocationLoading ? (
-              <ActivityIndicator size="small" color={colors.navy} />
-            ) : (
-              <>
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                  <Circle cx="12" cy="12" r="7" />
-                  <Circle cx="12" cy="12" r="2.5" />
-                </Svg>
-                <AppText style={styles.locationButtonText}>Update from current location</AppText>
-              </>
-            )}
-          </Pressable>
 
           {/* Address */}
           <View style={styles.field}>
@@ -423,47 +365,5 @@ const styles = StyleSheet.create({
   },
   bloodGroupChipTextActive: {
     color: colors.primary,
-  },
-  warningText: {
-    fontSize: 13,
-    color: '#D97706',
-  },
-  locationGrid: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  locationField: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 4,
-  },
-  locationLabel: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  locationValue: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: colors.navy,
-  },
-  locationButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    gap: 8,
-  },
-  locationButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.navy,
   },
 });

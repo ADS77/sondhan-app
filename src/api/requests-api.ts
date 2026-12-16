@@ -158,6 +158,7 @@ export type CreateBloodRequestDto = {
     longitude?: number;
     address?: string;
     district?: string;
+    country?: string;
   };
   message?: string;
   hospitalName?: string;

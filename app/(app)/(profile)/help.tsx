@@ -43,7 +43,7 @@ const FAQS: FAQ[] = [
   {
     question: 'I forgot my password',
     answer:
-      'Tap "Forgot password" on the login screen and we will send a one-time code to your phone.',
+      'Tap "Forgot password" on the login screen and we will send a one-time code to your email.',
   },
 ];
 

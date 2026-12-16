@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as Location from 'expo-location';
 
+import { matchPlace, type Place } from '@/features/location/place';
+
 export type LocationData = {
   latitude: number;
   longitude: number;
   address?: string;
   city?: string;
   district?: string;
+  /** The same town as named in our district and city lists; empty when unknown. */
+  place: Pick<Place, 'district' | 'city'>;
 };
 
 export type LocationStatus = 'idle' | 'requesting' | 'granted' | 'denied' | 'error';
@@ -15,7 +19,8 @@ type UseLocationResult = {
   location: LocationData | null;
   status: LocationStatus;
   error: string | null;
-  requestLocation: () => Promise<void>;
+  /** Resolves to the position, or to null when it could not be read. */
+  requestLocation: () => Promise<LocationData | null>;
   isLoading: boolean;
 };
 
@@ -41,7 +46,7 @@ export function useLocation(autoRequest = false): UseLocationResult {
       if (permStatus !== 'granted') {
         setStatus('denied');
         setError('Location permission was denied. Please enable it in settings.');
-        return;
+        return null;
       }
 
       setStatus('granted');
@@ -57,25 +62,23 @@ export function useLocation(autoRequest = false): UseLocationResult {
       let address: string | undefined;
       let city: string | undefined;
       let district: string | undefined;
+      let place: LocationData['place'] = { district: '', city: '' };
 
       try {
         const [geocode] = await Location.reverseGeocodeAsync({ latitude, longitude });
         if (geocode) {
           address = [geocode.street, geocode.streetNumber].filter(Boolean).join(' ') || undefined;
-          city = geocode.city || geocode.subregion || undefined;
-          district = geocode.district || geocode.region || undefined;
+          place = matchPlace(geocode);
+          city = place.city || geocode.city || geocode.district || undefined;
+          district = place.district || geocode.subregion || undefined;
         }
       } catch {
         // Reverse geocoding failed, continue with coordinates only
       }
 
-      setLocation({
-        latitude,
-        longitude,
-        address,
-        city,
-        district,
-      });
+      const found = { latitude, longitude, address, city, district, place };
+      setLocation(found);
+      return found;
     } catch (err) {
       setStatus('error');
       setError(
@@ -83,6 +86,7 @@ export function useLocation(autoRequest = false): UseLocationResult {
           ? err.message
           : 'Failed to get location. Please try again.'
       );
+      return null;
     }
   }, []);
 

@@ -45,6 +45,14 @@ export const otpSentResponseSchema = z.object({
 
 export type OtpSentResponse = z.infer<typeof otpSentResponseSchema>;
 
+export const resetCodeSentSchema = z.object({
+  otp_expires_in_seconds: z.number().nonnegative().optional(),
+});
+
+export const passwordResetSchema = z.object({
+  resetToken: z.string().min(1),
+});
+
 const locationSchema = z.object({
   address: z.string().nullish(),
   city: z.string().nullish(),
@@ -100,7 +108,9 @@ export type RegisterRequest = {
   phone: string;
   password: string;
   blood_group: BloodGroup;
-  geo_location?: RegisterGeoLocation;
+  geo_location: RegisterGeoLocation;
+  /** False for people who only want to request blood. */
+  is_available: boolean;
 };
 
 /** Location in search results (exact coordinates from backend). */

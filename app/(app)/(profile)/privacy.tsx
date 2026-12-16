@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
 import { AppText, FormError, LoadingState, SecondaryButton } from '@/components/ui';
+import { YourData } from '@/features/account/your-data';
 import { formatBlockedDate } from '@/features/safety/safety-rules';
 import { useBlockedUsers, useUnblockUser } from '@/features/safety/use-safety';
 import { colors } from '@/theme';
@@ -13,7 +14,8 @@ import { colors } from '@/theme';
  * 32 Privacy Screen
  * Design reference: Privacy.dc.html
  *
- * What others can see, and the people the user blocked. The design's other
+ * What others can see, the people the user blocked, and the user's own data.
+ * The design's other
  * switches are left out until the server acts on them.
  */
 export default function PrivacyScreen() {
@@ -60,6 +62,11 @@ export default function PrivacyScreen() {
           <View style={styles.section}>
             <AppText style={styles.sectionLabel}>Blocked people</AppText>
             <BlockedPeople />
+          </View>
+
+          <View style={styles.section}>
+            <AppText style={styles.sectionLabel}>Your data</AppText>
+            <YourData />
           </View>
         </View>
       </ScrollView>

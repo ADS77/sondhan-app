@@ -15,6 +15,8 @@ type UseOtpVerificationInput = {
   userId: string;
   /** TTL reported by the backend; falls back to the 180 s server default. */
   expiresInSeconds?: number;
+  /** False when no code could be sent yet, so the user may ask for one at once. */
+  codeSent?: boolean;
 };
 
 /**
@@ -24,10 +26,11 @@ type UseOtpVerificationInput = {
 export function useOtpVerification({
   userId,
   expiresInSeconds = 180,
+  codeSent = true,
 }: UseOtpVerificationInput) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  const [cooldown, setCooldown] = useState(codeSent ? RESEND_COOLDOWN_SECONDS : 0);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [expiresIn, setExpiresIn] = useState(expiresInSeconds);

@@ -1,4 +1,4 @@
-import { loginSchema, otpSchema } from '../schemas';
+import { loginSchema, otpSchema, resetPasswordSchema } from '../schemas';
 
 describe('loginSchema', () => {
   it('accepts an email identifier', () => {
@@ -38,5 +38,20 @@ describe('otpSchema', () => {
     expect(otpSchema.safeParse({ otp: '12345' }).success).toBe(false);
     expect(otpSchema.safeParse({ otp: 'abcdef' }).success).toBe(false);
     expect(otpSchema.safeParse({ otp: '' }).success).toBe(false);
+  });
+});
+
+describe('resetPasswordSchema', () => {
+  const values = { otp: '123456', password: 'Secret#123', confirmPassword: 'Secret#123' };
+
+  it('accepts a code with a password that follows the sign-up rules', () => {
+    expect(resetPasswordSchema.safeParse(values).success).toBe(true);
+  });
+
+  it('rejects a weak password and one typed differently', () => {
+    expect(resetPasswordSchema.safeParse({ ...values, password: 'secret', confirmPassword: 'secret' }).success).toBe(
+      false,
+    );
+    expect(resetPasswordSchema.safeParse({ ...values, confirmPassword: 'Secret#124' }).success).toBe(false);
   });
 });

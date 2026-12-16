@@ -40,8 +40,8 @@ export default function RequestReviewScreen() {
     hospital?: string;
     instructions?: string;
     message: string;
-    latitude: string;
-    longitude: string;
+    latitude?: string;
+    longitude?: string;
     patientName: string;
     neededByDate?: string;
   }>();
@@ -53,14 +53,13 @@ export default function RequestReviewScreen() {
   const bloodGroup = (params.bloodGroup || 'O_NEGATIVE') as BloodGroup;
   const units = parseInt(params.units || '2', 10);
   const urgency = (params.urgency || 'CRITICAL') as UrgencyType;
-  const city = params.city || 'Dhaka';
-  const district = params.district || 'Dhaka';
+  const city = params.city || '';
+  const district = params.district || '';
   const address = params.address || '';
   const hospital = params.hospital?.trim() || '';
   const patientDetails = [params.patientName?.trim(), params.instructions?.trim()].filter(Boolean).join(' · ');
   const message = params.message || '';
-  const latitude = parseFloat(params.latitude || '23.7465');
-  const longitude = parseFloat(params.longitude || '90.3760');
+  const town = [city, district].filter(Boolean).join(', ');
 
   const handleSubmit = () => {
     setShowModal(true);
@@ -74,13 +73,6 @@ export default function RequestReviewScreen() {
       return;
     }
 
-    // Validate coordinates are valid numbers
-    if (isNaN(latitude) || isNaN(longitude)) {
-      setShowModal(false);
-      Alert.alert('Invalid Location', 'Could not determine your location. Please try again.');
-      return;
-    }
-
     try {
       const payload = toCreateRequestPayload({
         ...params,
@@ -89,8 +81,6 @@ export default function RequestReviewScreen() {
         urgency,
         city,
         district,
-        latitude: String(latitude),
-        longitude: String(longitude),
       });
       const result = await createRequest.mutateAsync(payload);
       setShowModal(false);
@@ -103,8 +93,8 @@ export default function RequestReviewScreen() {
       setShowModal(false);
       // Show user-friendly error message
       if (error instanceof ApiError) {
-        const detailsMsg = error.details ? `\n\nDetails: ${JSON.stringify(error.details)}` : '';
-        Alert.alert('Request Failed', error.message + detailsMsg);
+        const messages = error.details?.map((detail) => detail.message) ?? [];
+        Alert.alert('Request Failed', messages.length > 0 ? messages.join('\n') : error.message);
       } else {
         Alert.alert('Request Failed', 'Something went wrong. Please try again.');
       }
@@ -157,9 +147,9 @@ export default function RequestReviewScreen() {
                 </Svg>
               </View>
               <View style={styles.detailContent}>
-                <AppText style={styles.detailTitle}>{hospital || `${city}, ${district}`}</AppText>
+                <AppText style={styles.detailTitle}>{hospital || town}</AppText>
                 <AppText style={styles.detailSubtitle}>
-                  {[address, hospital && `${city}, ${district}`].filter(Boolean).join(' · ') || 'No specific address provided'}
+                  {[address, hospital && town].filter(Boolean).join(' · ') || 'No specific address provided'}
                 </AppText>
               </View>
             </View>

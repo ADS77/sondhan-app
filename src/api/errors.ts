@@ -12,6 +12,7 @@ type ApiErrorInit = {
   code?: string;
   kind?: ApiErrorKind;
   details?: ApiErrorDetail[];
+  userId?: string;
   cause?: unknown;
 };
 
@@ -24,6 +25,8 @@ export class ApiError extends Error {
   readonly code?: string;
   readonly kind: ApiErrorKind;
   readonly details?: ApiErrorDetail[];
+  /** With `USER_NOT_VERIFIED`: the account that still needs its code. */
+  readonly userId?: string;
 
   constructor(message: string, init: ApiErrorInit = {}) {
     super(message, init.cause !== undefined ? { cause: init.cause } : undefined);
@@ -32,6 +35,7 @@ export class ApiError extends Error {
     this.code = init.code;
     this.kind = init.kind ?? 'unknown';
     this.details = init.details;
+    this.userId = init.userId;
   }
 
   get isUnauthorized(): boolean {
@@ -63,6 +67,7 @@ type ErrorPayload = {
   message?: string;
   code?: string;
   details?: ApiErrorDetail[];
+  userId?: string;
 };
 
 /**
@@ -106,7 +111,9 @@ export function extractErrorPayload(payload: unknown): ErrorPayload {
         ]
       : undefined;
 
-  return { message, code, details };
+  const userId = typeof payload.user_id === 'string' ? payload.user_id : undefined;
+
+  return { message, code, details, userId };
 }
 
 /** Returns the `error` code from an error body, e.g. `EXPIRED` or `REVOKED`. */
@@ -141,6 +148,7 @@ export function toApiError(error: unknown): ApiError {
       status,
       code: payload.code,
       details: payload.details,
+      userId: payload.userId,
       kind: 'http',
       cause: error,
     });

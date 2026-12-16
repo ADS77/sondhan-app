@@ -5,11 +5,12 @@ import { useForm } from 'react-hook-form';
 import type { CountryCode } from 'react-native-country-picker-modal';
 
 import { authApi } from '@/api/auth-api';
-import type { RegisterRequest } from '@/api/schemas';
-import type { BloodGroup } from '@/types/domain';
+import { getPlaceErrors, hasPlaceErrors } from '@/features/location/place';
+import { usePlace } from '@/features/location/use-place';
 
 import { registerErrorMessage } from './error-messages';
 import { DEFAULT_COUNTRY, toE164 } from './phone';
+import { toRegisterRequest, type UserType } from './registration';
 import { createRegisterSchema, type RegisterValues } from './schemas';
 
 /**
@@ -19,6 +20,12 @@ import { createRegisterSchema, type RegisterValues } from './schemas';
 export function useRegister(countryCode: CountryCode = DEFAULT_COUNTRY.code) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const place = usePlace();
+  const [address, setAddress] = useState('');
+  const [userType, setUserType] = useState<UserType>('donor');
+  const [showPlaceErrors, setShowPlaceErrors] = useState(false);
+  const placeErrors = getPlaceErrors(place.place);
 
   const resolver = useMemo(
     () => zodResolver(createRegisterSchema(countryCode)),
@@ -35,14 +42,16 @@ export function useRegister(countryCode: CountryCode = DEFAULT_COUNTRY.code) {
       password: '',
       confirmPassword: '',
       bloodGroup: '',
-      city: '',
     },
     mode: 'onBlur',
   });
 
   const clearSubmitError = () => setSubmitError(null);
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  const submitValid = form.handleSubmit(async (values) => {
+    if (hasPlaceErrors(placeErrors)) {
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
 
@@ -56,19 +65,9 @@ export function useRegister(countryCode: CountryCode = DEFAULT_COUNTRY.code) {
         return;
       }
 
-      const request: RegisterRequest = {
-        first_name: values.firstName.trim(),
-        last_name: values.lastName.trim(),
-        email: values.email.toLowerCase().trim(),
-        phone,
-        password: values.password,
-        blood_group: values.bloodGroup as BloodGroup,
-        geo_location: {
-          city: values.city.trim(),
-        },
-      };
-
-      const response = await authApi.register(request);
+      const response = await authApi.register(
+        toRegisterRequest({ values, phone, place: place.place, address, userType }),
+      );
 
       // Navigate to OTP verification screen with user_id
       router.push({
@@ -85,5 +84,22 @@ export function useRegister(countryCode: CountryCode = DEFAULT_COUNTRY.code) {
     }
   });
 
-  return { form, onSubmit, submitting, submitError, clearSubmitError };
+  const onSubmit = () => {
+    setShowPlaceErrors(true);
+    void submitValid();
+  };
+
+  return {
+    form,
+    onSubmit,
+    submitting,
+    submitError,
+    clearSubmitError,
+    place,
+    placeErrors: showPlaceErrors ? placeErrors : undefined,
+    address,
+    setAddress,
+    userType,
+    setUserType,
+  };
 }

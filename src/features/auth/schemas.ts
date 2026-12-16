@@ -37,6 +37,27 @@ const MIN_PASSWORD_LENGTH = 8;
 /** Password must contain: uppercase, lowercase, digit, special char. */
 const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]+$/;
 
+const newPasswordSchema = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+  .max(72, 'Password is too long')
+  .refine(
+    (value) => PASSWORD_PATTERN.test(value),
+    'Password must include uppercase, lowercase, number, and special character',
+  );
+
+const PASSWORDS_DIFFER = { message: 'Passwords do not match', path: ['confirmPassword'] };
+
+export const forgotPasswordSchema = loginSchema.pick({ identifier: true });
+
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = otpSchema
+  .extend({ password: newPasswordSchema, confirmPassword: z.string().min(1, 'Confirm your password') })
+  .refine((data) => data.password === data.confirmPassword, PASSWORDS_DIFFER);
+
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+
 export function createRegisterSchema(countryCode: CountryCode) {
   return z.object({
     firstName: z
@@ -63,14 +84,7 @@ export function createRegisterSchema(countryCode: CountryCode) {
         (value) => isValidPhoneNumber(value, countryCode),
         'Enter a valid phone number for the selected country',
       ),
-    password: z
-      .string()
-      .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
-      .max(72, 'Password is too long')
-      .refine(
-        (value) => PASSWORD_PATTERN.test(value),
-        'Password must include uppercase, lowercase, number, and special character',
-      ),
+    password: newPasswordSchema,
     confirmPassword: z.string().min(1, 'Confirm your password'),
     bloodGroup: z
       .string()
@@ -89,11 +103,7 @@ export function createRegisterSchema(countryCode: CountryCode) {
           ].includes(value),
         'Select a valid blood group',
       ),
-    city: z.string().trim().min(1, 'Enter your city').max(100, 'City name is too long'),
-  }).refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  });
+  }).refine((data) => data.password === data.confirmPassword, PASSWORDS_DIFFER);
 }
 
 export type RegisterValues = z.infer<ReturnType<typeof createRegisterSchema>>;

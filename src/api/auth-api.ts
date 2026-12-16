@@ -3,6 +3,8 @@ import { publicClient } from './public-client';
 import {
   authResponseSchema,
   otpSentResponseSchema,
+  passwordResetSchema,
+  resetCodeSentSchema,
   tokenResponseSchema,
   toTokenPair,
   type OtpSentResponse,
@@ -52,6 +54,22 @@ export const authApi = {
       purpose,
     });
     return parsePayload(unwrapEnvelope(response.data), otpSentResponseSchema);
+  },
+
+  /** Emails a reset code. The answer is the same when no such account exists. */
+  async requestPasswordReset(identifier: string): Promise<void> {
+    const response = await publicClient.post('/api/auth/password/forgot', { identifier });
+    parsePayload(unwrapEnvelope(response.data), resetCodeSentSchema);
+  },
+
+  /** Trades the emailed code for the token that allows setting a new password. */
+  async verifyPasswordResetCode(identifier: string, otpCode: string): Promise<string> {
+    const response = await publicClient.post('/api/auth/password/reset', { identifier, otpCode });
+    return parsePayload(unwrapEnvelope(response.data), passwordResetSchema).resetToken;
+  },
+
+  async completePasswordReset(token: string, newPassword: string): Promise<void> {
+    await publicClient.post('/api/auth/password/reset/complete', { token, newPassword });
   },
 
   async refresh(refreshToken: string): Promise<TokenPair> {

@@ -7,16 +7,13 @@ import {
 import { env } from '@/lib/env';
 import { tokenStorage } from '@/lib/token-storage';
 
-import { extractErrorCode, toApiError } from './errors';
+import { toApiError } from './errors';
 import { REQUEST_TIMEOUT_MS } from './public-client';
 import { refreshAccessToken } from './token-manager';
 
 type RetriableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
 };
-
-/** Codes that mean the access token is no longer usable but the session is. */
-const REFRESHABLE_CODES = new Set(['EXPIRED', 'REVOKED']);
 
 /** Authenticated client used by every non-auth endpoint. */
 export const apiClient = create({
@@ -36,6 +33,18 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+/**
+ * A slow request can fail after another one already refreshed the tokens. Then
+ * the stored token is newer than the rejected one and only needs a retry.
+ */
+async function getNewerAccessToken(rejected: InternalAxiosRequestConfig): Promise<string | null> {
+  const stored = tokenStorage.getAccessToken();
+  if (stored && rejected.headers.get('Authorization') !== `Bearer ${stored}`) {
+    return stored;
+  }
+  return refreshAccessToken();
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: unknown) => {
@@ -45,23 +54,15 @@ apiClient.interceptors.response.use(
 
     const config = error.config as RetriableRequestConfig | undefined;
     const status = error.response?.status;
-    const code = error.response ? extractErrorCode(error.response.data) : undefined;
 
-    const canRefresh =
-      config !== undefined &&
-      !config._retry &&
-      status === 401 &&
-      code !== undefined &&
-      REFRESHABLE_CODES.has(code);
-
-    if (!canRefresh) {
+    if (!config || config._retry || status !== 401) {
       throw toApiError(error);
     }
 
     config._retry = true;
 
     try {
-      const accessToken = await refreshAccessToken();
+      const accessToken = await getNewerAccessToken(config);
       if (!accessToken) {
         throw toApiError(error);
       }

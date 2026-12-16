@@ -1,11 +1,7 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Controller } from 'react-hook-form';
 import {
-  ActivityIndicator,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,12 +9,11 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import {
   AppHeader,
   AppText,
-  PickerModal,
   PrimaryButton,
   SegmentedControl,
 } from '@/components/ui';
@@ -26,8 +21,7 @@ import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useRegister } from '@/features/auth/use-register';
 import { DEFAULT_COUNTRY, type SelectedCountry } from '@/features/auth/phone';
 import { PhoneNumberInput } from '@/features/auth/phone-number-input';
-import { useLocation } from '@/hooks/use-location';
-import { getDistrictNames, getCitiesByDistrict, GENDERS, type Gender } from '@/data/bangladesh-locations';
+import { PlaceFields } from '@/features/location/place-fields';
 import { BLOOD_GROUPS } from '@/types/domain';
 import { colors, components, radii, spacing, typography } from '@/theme';
 
@@ -38,106 +32,32 @@ import { colors, components, radii, spacing, typography } from '@/theme';
  * User registration form with personal details, location, and preferences.
  */
 
-const districts = getDistrictNames();
-
 export default function RegisterScreen() {
   const insets = useSafeAreaInsets();
   const [country, setCountry] = useState<SelectedCountry>(DEFAULT_COUNTRY);
-  const { form, onSubmit, submitting, submitError, clearSubmitError } = useRegister(country.code);
-  const { location, requestLocation, isLoading: isLocationLoading } = useLocation(false);
+  const {
+    form,
+    onSubmit,
+    submitting,
+    submitError,
+    clearSubmitError,
+    place,
+    placeErrors,
+    address,
+    setAddress,
+    userType,
+    setUserType,
+  } = useRegister(country.code);
 
   // Password visibility is always hidden (no toggle UI implemented yet)
   const showPassword = false;
   const showConfirmPassword = false;
-  const [userType, setUserType] = useState<'donor' | 'requester'>('donor');
   const [termsAccepted, setTermsAccepted] = useState(false);
-
-  // Date of birth
-  const [dateOfBirth, setDateOfBirth] = useState<Date | null>(null);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-
-  // Gender
-  const [gender, setGender] = useState<Gender | null>(null);
-  const [showGenderPicker, setShowGenderPicker] = useState(false);
-
-  // Location
-  const [district, setDistrict] = useState('');
-  const [city, setCity] = useState('');
-  const [showDistrictPicker, setShowDistrictPicker] = useState(false);
-  const [showCityPicker, setShowCityPicker] = useState(false);
-  const [address, setAddress] = useState('');
-  const [locationDetected, setLocationDetected] = useState(false);
-
-  const cities = useMemo(() => district ? getCitiesByDistrict(district) : [], [district]);
 
   const {
     control,
     formState: { errors },
-    setValue,
   } = form;
-
-  // Update form when location is detected
-  useEffect(() => {
-    if (!location) return;
-
-    // Defer state updates to avoid calling setState synchronously in effect
-    const timeoutId = setTimeout(() => {
-      setLocationDetected(true);
-      if (location.district) {
-        setDistrict(location.district);
-      }
-      if (location.city) {
-        setCity(location.city);
-        setValue('city', location.city);
-      }
-      if (location.address) {
-        setAddress(location.address);
-      }
-    }, 0);
-
-    return () => clearTimeout(timeoutId);
-  }, [location, setValue]);
-
-  // Reset city when district changes
-  useEffect(() => {
-    if (!(district && cities.length > 0 && !cities.includes(city))) return;
-
-    // Defer state update to avoid calling setState synchronously in effect
-    const timeoutId = setTimeout(() => {
-      setCity('');
-      setValue('city', '');
-    }, 0);
-
-    return () => clearTimeout(timeoutId);
-  }, [district, cities, city, setValue]);
-
-  const handleDetectLocation = useCallback(async () => {
-    await requestLocation();
-  }, [requestLocation]);
-
-  const handleDateChange = (_event: any, selectedDate?: Date) => {
-    if (Platform.OS === 'android') {
-      setShowDatePicker(false);
-    }
-    if (selectedDate) {
-      setDateOfBirth(selectedDate);
-    }
-  };
-
-  const formatDate = (date: Date | null): string => {
-    if (!date) return 'Select';
-    return date.toLocaleDateString('en-US', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
-  };
-
-  const maxDate = new Date();
-  maxDate.setFullYear(maxDate.getFullYear() - 18); // Must be 18+
-
-  const minDate = new Date();
-  minDate.setFullYear(minDate.getFullYear() - 100);
 
   return (
     <View style={styles.container}>
@@ -163,7 +83,7 @@ export default function RegisterScreen() {
         {/* Required fields notice */}
         <AppText style={styles.notice}>
           Fields marked <AppText style={styles.required}>*</AppText> are required. Your phone,
-          email, birth date and address are never shown publicly.
+          email and address are never shown publicly.
         </AppText>
 
         {/* First and Last Name in 2-column grid */}
@@ -245,7 +165,7 @@ export default function RegisterScreen() {
                 error={Boolean(errors.phone)}
               />
               <AppText style={styles.helpText}>
-                We&apos;ll send a one-time code to verify this number.
+                You can also use it to log in.
               </AppText>
               {errors.phone ? (
                 <AppText style={styles.errorText}>{errors.phone.message}</AppText>
@@ -254,14 +174,14 @@ export default function RegisterScreen() {
           )}
         />
 
-        {/* Email (optional) */}
+        {/* Email */}
         <Controller
           control={control}
           name="email"
           render={({ field: { onChange, onBlur, value } }) => (
             <View style={styles.fieldContainer}>
               <AppText style={styles.label}>
-                Email <AppText style={styles.optional}>(optional)</AppText>
+                Email <AppText style={styles.required}>*</AppText>
               </AppText>
               <TextInput
                 style={[styles.input, errors.email && styles.inputError]}
@@ -277,6 +197,9 @@ export default function RegisterScreen() {
                 keyboardType="email-address"
                 returnKeyType="next"
               />
+              <AppText style={styles.helpText}>
+                We&apos;ll send a one-time code to this address.
+              </AppText>
               {errors.email ? (
                 <AppText style={styles.errorText}>{errors.email.message}</AppText>
               ) : null}
@@ -381,7 +304,7 @@ export default function RegisterScreen() {
                 })}
               </View>
               <AppText style={styles.helpText}>
-                Not sure? Choose later from your profile.
+                Not sure? Ask a clinic or blood bank for a quick test first.
               </AppText>
               {errors.bloodGroup ? (
                 <AppText style={styles.errorText}>{errors.bloodGroup.message}</AppText>
@@ -389,46 +312,6 @@ export default function RegisterScreen() {
             </View>
           )}
         />
-
-        {/* Date of birth and Gender in 2-column grid */}
-        <View style={styles.twoColumnGrid}>
-          <View style={[styles.fieldContainer, { flex: 1 }]}>
-            <AppText style={styles.label}>
-              Date of birth <AppText style={styles.required}>*</AppText>
-            </AppText>
-            <Pressable
-              style={[styles.selectInput, !dateOfBirth && styles.selectInputPlaceholder]}
-              onPress={() => setShowDatePicker(true)}
-              accessibilityRole="button"
-            >
-              <AppText style={[styles.selectText, !dateOfBirth && styles.placeholderText]}>
-                {formatDate(dateOfBirth)}
-              </AppText>
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                <Rect x="3" y="5" width="18" height="16" rx="2" />
-                <Path d="M3 10h18M8 3v4M16 3v4" />
-              </Svg>
-            </Pressable>
-          </View>
-
-          <View style={[styles.fieldContainer, { flex: 1 }]}>
-            <AppText style={styles.label}>
-              Gender <AppText style={styles.optional}>(optional)</AppText>
-            </AppText>
-            <Pressable
-              style={styles.selectInput}
-              onPress={() => setShowGenderPicker(true)}
-              accessibilityRole="button"
-            >
-              <AppText style={[styles.selectText, !gender && styles.placeholderText]}>
-                {gender ? GENDERS.find((g) => g.value === gender)?.label : 'Select'}
-              </AppText>
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                <Path d="m6 9 6 6 6-6" />
-              </Svg>
-            </Pressable>
-          </View>
-        </View>
 
         {/* Divider */}
         <View style={styles.divider} />
@@ -439,93 +322,12 @@ export default function RegisterScreen() {
           <AppText style={styles.sectionSubtitle}>Used for approximate distance only</AppText>
         </View>
 
-        {/* Location detection button or detected card */}
-        {!locationDetected ? (
-          <Pressable
-            style={styles.locationButton}
-            onPress={handleDetectLocation}
-            disabled={isLocationLoading}
-            accessibilityRole="button"
-          >
-            {isLocationLoading ? (
-              <ActivityIndicator size="small" color="#B01E2E" />
-            ) : (
-              <>
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#B01E2E" strokeWidth={1.8}>
-                  <Circle cx="12" cy="12" r="7" />
-                  <Circle cx="12" cy="12" r="2.5" />
-                  <Path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                </Svg>
-                <AppText style={styles.locationButtonText}>Use my current location</AppText>
-              </>
-            )}
-          </Pressable>
-        ) : (
-          <View style={styles.locationCard}>
-            <View style={styles.locationIcon}>
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#1E7A4C" strokeWidth={1.8}>
-                <Path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
-                <Circle cx="12" cy="10" r="2.5" />
-              </Svg>
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText style={styles.locationCardTitle}>Location detected</AppText>
-              <AppText style={styles.locationCardText}>
-                {[city, district].filter(Boolean).join(', ') || 'Location found'}
-              </AppText>
-              <AppText style={styles.locationCardHint}>
-                Only your area is shown to others
-              </AppText>
-            </View>
-            <Pressable
-              style={styles.locationEditButton}
-              onPress={() => setLocationDetected(false)}
-              accessibilityRole="button"
-            >
-              <AppText style={styles.locationEditText}>Edit</AppText>
-            </Pressable>
-          </View>
-        )}
-
-        {/* District and City in 2-column grid */}
-        <View style={styles.twoColumnGrid}>
-          <View style={[styles.fieldContainer, { flex: 1 }]}>
-            <AppText style={styles.label}>
-              District <AppText style={styles.required}>*</AppText>
-            </AppText>
-            <Pressable
-              style={styles.selectInput}
-              onPress={() => setShowDistrictPicker(true)}
-              accessibilityRole="button"
-            >
-              <AppText style={[styles.selectText, !district && styles.placeholderText]}>
-                {district || 'Select'}
-              </AppText>
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                <Path d="m6 9 6 6 6-6" />
-              </Svg>
-            </Pressable>
-          </View>
-
-          <View style={[styles.fieldContainer, { flex: 1 }]}>
-            <AppText style={styles.label}>
-              City/Upazila <AppText style={styles.required}>*</AppText>
-            </AppText>
-            <Pressable
-              style={[styles.selectInput, !district && styles.selectInputDisabled]}
-              onPress={() => district && setShowCityPicker(true)}
-              disabled={!district}
-              accessibilityRole="button"
-            >
-              <AppText style={[styles.selectText, !city && styles.placeholderText]}>
-                {city || (district ? 'Select' : 'Select district first')}
-              </AppText>
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                <Path d="m6 9 6 6 6-6" />
-              </Svg>
-            </Pressable>
-          </View>
-        </View>
+        <PlaceFields
+          value={place}
+          detectLabel="Use my current location"
+          detectedText="Using the position of your phone."
+          errors={placeErrors}
+        />
 
         {/* Address (optional) */}
         <View style={styles.fieldContainer}>
@@ -575,7 +377,7 @@ export default function RegisterScreen() {
             )}
           </View>
           <AppText style={styles.checkboxText}>
-            I agree to the <AppText style={styles.linkInline}>Terms</AppText> and{' '}
+            I am at least 18 years old. I agree to the <AppText style={styles.linkInline}>Terms</AppText> and{' '}
             <AppText style={styles.linkInline}>Privacy Policy</AppText>, and understand my
             contact details are shared only when I choose.
           </AppText>
@@ -590,10 +392,7 @@ export default function RegisterScreen() {
         {/* Create account button */}
         <PrimaryButton
           label={submitting ? 'Creating account...' : 'Create account'}
-          onPress={() => {
-            setValue('city', city);
-            onSubmit();
-          }}
+          onPress={onSubmit}
           loading={submitting}
           disabled={!termsAccepted || submitting}
           fullWidth
@@ -612,88 +411,6 @@ export default function RegisterScreen() {
           </View>
         </View>
       </ScrollView>
-
-      {/* Date Picker Modal */}
-      {showDatePicker && (
-        Platform.OS === 'ios' ? (
-          <Modal visible transparent animationType="slide">
-            <View style={styles.modalOverlay}>
-              <View style={styles.pickerModal}>
-                <View style={styles.pickerHeader}>
-                  <Pressable onPress={() => setShowDatePicker(false)}>
-                    <AppText style={styles.pickerCancel}>Cancel</AppText>
-                  </Pressable>
-                  <AppText style={styles.pickerTitle}>Date of Birth</AppText>
-                  <Pressable onPress={() => setShowDatePicker(false)}>
-                    <AppText style={styles.pickerDone}>Done</AppText>
-                  </Pressable>
-                </View>
-                <DateTimePicker
-                  value={dateOfBirth || maxDate}
-                  mode="date"
-                  display="spinner"
-                  maximumDate={maxDate}
-                  minimumDate={minDate}
-                  onChange={handleDateChange}
-                  style={styles.datePicker}
-                />
-              </View>
-            </View>
-          </Modal>
-        ) : (
-          <DateTimePicker
-            value={dateOfBirth || maxDate}
-            mode="date"
-            display="default"
-            maximumDate={maxDate}
-            minimumDate={minDate}
-            onChange={handleDateChange}
-          />
-        )
-      )}
-
-      {/* Gender Picker Modal */}
-      <PickerModal
-        visible={showGenderPicker}
-        onClose={() => setShowGenderPicker(false)}
-        title="Select Gender"
-        options={GENDERS.map((g) => ({ value: g.value, label: g.label }))}
-        selectedValue={gender}
-        onSelect={(value) => {
-          setGender(value);
-          setShowGenderPicker(false);
-        }}
-        snapPoint={40}
-      />
-
-      {/* District Picker Modal */}
-      <PickerModal
-        visible={showDistrictPicker}
-        onClose={() => setShowDistrictPicker(false)}
-        title="Select District"
-        options={districts.map((d) => ({ value: d, label: d }))}
-        selectedValue={district || null}
-        onSelect={(value) => {
-          setDistrict(value);
-          setShowDistrictPicker(false);
-        }}
-        snapPoint={60}
-      />
-
-      {/* City Picker Modal */}
-      <PickerModal
-        visible={showCityPicker}
-        onClose={() => setShowCityPicker(false)}
-        title="Select City/Upazila"
-        options={cities.map((c) => ({ value: c, label: c }))}
-        selectedValue={city || null}
-        onSelect={(value) => {
-          setCity(value);
-          setValue('city', value);
-          setShowCityPicker(false);
-        }}
-        snapPoint={60}
-      />
     </View>
   );
 }
@@ -791,28 +508,6 @@ const styles = StyleSheet.create({
   chipTextSelected: {
     color: colors.textInverse,
   },
-  selectInput: {
-    height: components.input.height,
-    borderRadius: components.input.radius,
-    borderWidth: components.border.thick,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: components.input.horizontalPadding,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  selectInputPlaceholder: {},
-  selectInputDisabled: {
-    backgroundColor: colors.background,
-  },
-  selectText: {
-    ...typography.body,
-    color: colors.textPrimary,
-  },
-  placeholderText: {
-    color: colors.textMuted,
-  },
   divider: {
     height: components.border.default,
     backgroundColor: colors.border,
@@ -829,67 +524,6 @@ const styles = StyleSheet.create({
   sectionSubtitle: {
     ...typography.caption,
     color: colors.textSecondary,
-  },
-  locationButton: {
-    height: components.input.height,
-    borderRadius: components.input.radius,
-    backgroundColor: colors.primarySurface,
-    borderWidth: components.border.thick,
-    borderStyle: 'dashed',
-    borderColor: colors.primaryMuted,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing['sm+'],
-  },
-  locationButtonText: {
-    ...typography.button,
-    color: colors.primaryDark,
-  },
-  locationCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    padding: spacing.base,
-    borderRadius: radii.lg,
-    borderWidth: components.border.default,
-    borderColor: colors.successMuted,
-    backgroundColor: colors.successSurface,
-  },
-  locationIcon: {
-    width: components.iconButton.default,
-    height: components.iconButton.default,
-    borderRadius: radii.sm,
-    backgroundColor: colors.successLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  locationCardTitle: {
-    ...typography.body,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  locationCardText: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-  },
-  locationCardHint: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: spacing.xxs,
-  },
-  locationEditButton: {
-    height: components.touchTarget.min,
-    paddingHorizontal: components.input.horizontalPadding,
-    borderRadius: radii.md,
-    backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  locationEditText: {
-    ...typography.body,
-    fontWeight: '600',
-    color: colors.primary,
   },
   checkboxRow: {
     flexDirection: 'row',
@@ -939,42 +573,5 @@ const styles = StyleSheet.create({
   footerText: {
     ...typography.bodySmall,
     color: colors.textSecondary,
-  },
-  // Date picker modal styles (iOS only)
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'flex-end',
-  },
-  pickerModal: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: components.modal.radius,
-    borderTopRightRadius: components.modal.radius,
-    paddingBottom: spacing.xxl,
-  },
-  pickerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.base,
-    borderBottomWidth: components.border.default,
-    borderBottomColor: colors.border,
-  },
-  pickerTitle: {
-    ...typography.h3,
-    color: colors.navy,
-  },
-  pickerCancel: {
-    ...typography.body,
-    color: colors.textSecondary,
-  },
-  pickerDone: {
-    ...typography.body,
-    fontWeight: '600',
-    color: colors.primary,
-  },
-  datePicker: {
-    height: 200,
   },
 });

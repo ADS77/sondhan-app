@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppHeader, AppText, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { AppHeader, AppText, PrimaryButton } from '@/components/ui';
 import { useLogin } from '@/features/auth/use-login';
 import { colors, components, spacing, typography } from '@/theme';
 
@@ -158,7 +158,7 @@ export default function LoginScreen() {
           />
 
           <View style={styles.forgotPasswordContainer}>
-            <Pressable onPress={() => router.push('/help' as any)} accessibilityRole="link">
+            <Pressable onPress={() => router.push('/forgot-password' as any)} accessibilityRole="link">
               <AppText variant="bodySmall" color="primary" style={styles.linkText}>
                 Forgot password?
               </AppText>
@@ -178,24 +178,6 @@ export default function LoginScreen() {
           onPress={onSubmit}
           loading={submitting}
           disabled={submitting}
-          fullWidth
-        />
-
-        {/* Divider */}
-        <View style={styles.dividerContainer}>
-          <View style={styles.divider} />
-          <AppText variant="bodySmall" color="textSecondary">
-            or
-          </AppText>
-          <View style={styles.divider} />
-        </View>
-
-        {/* Google sign-in */}
-        <SecondaryButton
-          label="Continue with Google"
-          onPress={() => {
-            // TODO: Implement Google sign-in
-          }}
           fullWidth
         />
 
@@ -283,16 +265,6 @@ const styles = StyleSheet.create({
   },
   linkText: {
     fontWeight: '600',
-  },
-  dividerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  divider: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border,
   },
   footer: {
     alignItems: 'center',

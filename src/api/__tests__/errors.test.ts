@@ -37,6 +37,12 @@ describe('toApiError', () => {
     expect(error.details).toEqual([{ field: 'city', message: 'City must not be empty' }]);
   });
 
+  it('names the account that still needs its registration code', () => {
+    const error = toApiError(httpError(403, { error: 'USER_NOT_VERIFIED', message: 'Not verified', user_id: 'u-1' }));
+
+    expect(error).toMatchObject({ code: 'USER_NOT_VERIFIED', userId: 'u-1' });
+  });
+
   it('normalizes the legacy RestApiResponse error shape', () => {
     const error = toApiError(
       httpError(401, {

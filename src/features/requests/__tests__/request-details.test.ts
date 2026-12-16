@@ -25,6 +25,7 @@ describe('toCreateRequestPayload', () => {
       geoLocation: {
         city: 'Dhaka',
         district: 'Dhaka',
+        country: 'Bangladesh',
         address: 'Panthapath',
         latitude: 23.746512,
         longitude: 90.376043,
@@ -35,6 +36,13 @@ describe('toCreateRequestPayload', () => {
       instructions: 'ICU, 6th floor',
       neededBy: '2026-12-20T10:00:00.000Z',
     });
+  });
+
+  it('sends no position when the requester is not at the hospital', () => {
+    const { geoLocation } = toCreateRequestPayload({ ...form, latitude: undefined, longitude: undefined });
+
+    expect(geoLocation).not.toHaveProperty('latitude');
+    expect(geoLocation).not.toHaveProperty('longitude');
   });
 
   it('leaves out optional fields that are blank', () => {

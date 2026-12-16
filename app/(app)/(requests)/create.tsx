@@ -1,14 +1,16 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { getHospitalError, HOSPITAL_MAX_LENGTH, INSTRUCTIONS_MAX_LENGTH, PATIENT_NAME_MAX_LENGTH } from '@/features/requests/request-details';
 import { AppText } from '@/components/ui';
 import { BLOOD_GROUP_OPTIONS } from '@/features/profile/blood-group';
-import { useLocation } from '@/hooks/use-location';
+import { getPlaceErrors, hasPlaceErrors } from '@/features/location/place';
+import { PlaceFields } from '@/features/location/place-fields';
+import { usePlace } from '@/features/location/use-place';
 import { getLatestNeededBy, getNeededByError } from '@/features/requests/request-rules';
 import { useSessionStore } from '@/stores/session-store';
 import type { BloodGroup } from '@/types/domain';
@@ -33,7 +35,11 @@ export default function CreateRequestScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const profile = useSessionStore((state) => state.profile);
-  const { location, requestLocation, isLoading: isLocationLoading } = useLocation(false);
+  // Starts with the user's own town, which is usually where the hospital is
+  const place = usePlace({
+    district: profile?.location?.district ?? '',
+    city: profile?.location?.city ?? '',
+  });
 
   // Form state
   const [urgency, setUrgency] = useState<UrgencyType>('CRITICAL');
@@ -41,13 +47,13 @@ export default function CreateRequestScreen() {
   const [units, setUnits] = useState(2);
   const [patientName, setPatientName] = useState('');
   const [hospital, setHospital] = useState('');
-  const [city, setCity] = useState('');
-  const [district, setDistrict] = useState('');
   const [address, setAddress] = useState('');
   const [instructions, setInstructions] = useState('');
   const [message, setMessage] = useState('');
   const [visibility, setVisibility] = useState<'all' | 'selected'>('all');
   const [showDraftSaved, setShowDraftSaved] = useState(false);
+  const [showPlaceErrors, setShowPlaceErrors] = useState(false);
+  const placeErrors = getPlaceErrors(place.place);
 
   // Date/Time state - default to now + 4 hours for CRITICAL/URGENT, +24h for ROUTINE
   const getDefaultDateTime = () => {
@@ -73,36 +79,6 @@ export default function CreateRequestScreen() {
     return () => clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urgency]);
-
-  // Location from device or profile
-  const latitude = location?.latitude ?? profile?.location?.latitude ?? 23.7465;
-  const longitude = location?.longitude ?? profile?.location?.longitude ?? 90.3760;
-
-  // Initialize location from profile
-  useEffect(() => {
-    if (!profile?.location) return;
-
-    // Defer state updates to avoid calling setState synchronously in effect
-    const timeoutId = setTimeout(() => {
-      setCity(profile.location?.city ?? '');
-      setDistrict(profile.location?.district ?? '');
-    }, 0);
-
-    return () => clearTimeout(timeoutId);
-  }, [profile]);
-
-  // Update location when device location changes
-  useEffect(() => {
-    if (!location) return;
-
-    // Defer state updates to avoid calling setState synchronously in effect
-    const timeoutId = setTimeout(() => {
-      setCity((prev) => location.city ?? prev);
-      setDistrict((prev) => location.district ?? prev);
-    }, 0);
-
-    return () => clearTimeout(timeoutId);
-  }, [location]);
 
   // Format date for display
   const formatDate = (date: Date) => {
@@ -152,8 +128,9 @@ export default function CreateRequestScreen() {
 
   const handleReview = () => {
     // Validate required fields before proceeding
-    if (!city || city.trim() === '') {
-      Alert.alert('Missing Location', 'Please enter or select a city for the blood request.');
+    setShowPlaceErrors(true);
+    if (hasPlaceErrors(placeErrors)) {
+      Alert.alert('Where is the hospital?', 'Please select the district and city of the hospital.');
       return;
     }
 
@@ -177,13 +154,13 @@ export default function CreateRequestScreen() {
         units: units.toString(),
         urgency,
         hospital,
-        city: city.trim(),
-        district: district?.trim() || '',
+        city: place.place.city,
+        district: place.place.district,
         address: address?.trim() || '',
         instructions,
         message,
-        latitude: latitude.toString(),
-        longitude: longitude.toString(),
+        latitude: place.place.coordinates?.latitude.toString(),
+        longitude: place.place.coordinates?.longitude.toString(),
         patientName,
         neededByDate: neededByDate.toISOString(),
       },
@@ -445,71 +422,12 @@ export default function CreateRequestScreen() {
               />
             </View>
 
-            {/* Map preview */}
-            <View style={styles.mapContainer}>
-              <View style={styles.mapGrid} />
-              <View style={styles.mapPin}>
-                <Svg width={36} height={36} viewBox="0 0 24 24" fill={colors.primary}>
-                  <Path d="M12 22s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 15.8 12 22 12 22z" />
-                  <Circle cx="12" cy="10.5" r="2.6" fill="#fff" />
-                </Svg>
-              </View>
-              <View style={styles.mapAdjustButton}>
-                <AppText style={styles.mapAdjustButtonText}>Adjust pin</AppText>
-              </View>
-            </View>
-
-            <View style={styles.twoColumnGrid}>
-              <Pressable
-                style={styles.secondaryButton}
-                onPress={requestLocation}
-                disabled={isLocationLoading}
-                accessibilityRole="button"
-              >
-                {isLocationLoading ? (
-                  <ActivityIndicator size="small" color={colors.navy} />
-                ) : (
-                  <>
-                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                      <Circle cx="12" cy="12" r="7" />
-                      <Circle cx="12" cy="12" r="2.5" />
-                    </Svg>
-                    <AppText style={styles.secondaryButtonText}>Use current</AppText>
-                  </>
-                )}
-              </Pressable>
-              <Pressable style={styles.secondaryButton} accessibilityRole="button">
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                  <Path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14" />
-                </Svg>
-                <AppText style={styles.secondaryButtonText}>Pick on map</AppText>
-              </Pressable>
-            </View>
-
-            <View style={styles.threeColumnGrid}>
-              <View style={styles.field}>
-                <AppText style={styles.labelSmall}>
-                  District <AppText style={styles.required}>*</AppText>
-                </AppText>
-                <View style={styles.inputSmall}>
-                  <AppText style={styles.inputSmallText}>{district || 'Not set'}</AppText>
-                </View>
-              </View>
-              <View style={styles.field}>
-                <AppText style={styles.labelSmall}>
-                  City <AppText style={styles.required}>*</AppText>
-                </AppText>
-                <View style={styles.inputSmall}>
-                  <AppText style={styles.inputSmallText}>{city || 'Not set'}</AppText>
-                </View>
-              </View>
-              <View style={styles.field}>
-                <AppText style={styles.labelSmall}>Area</AppText>
-                <View style={styles.inputSmall}>
-                  <AppText style={styles.inputSmallText}>—</AppText>
-                </View>
-              </View>
-            </View>
+            <PlaceFields
+              value={place}
+              detectLabel="I am at the hospital: use my location"
+              detectedText="Using the position of your phone as the hospital."
+              errors={showPlaceErrors ? placeErrors : undefined}
+            />
 
             <View style={styles.field}>
               <AppText style={styles.label}>
@@ -668,11 +586,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    fontWeight: '600',
-    color: colors.navy,
-  },
-  labelSmall: {
-    fontSize: 13,
     fontWeight: '600',
     color: colors.navy,
   },
@@ -840,25 +753,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  inputLikeFocused: {
-    borderColor: colors.navy,
-  },
   inputLikeText: {
     fontSize: 15,
-    color: colors.navy,
-  },
-  inputSmall: {
-    height: 44,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inputSmallText: {
-    fontSize: 14,
     color: colors.navy,
   },
   helpText: {
@@ -868,63 +764,6 @@ const styles = StyleSheet.create({
   twoColumnGrid: {
     flexDirection: 'row',
     gap: 8,
-  },
-  threeColumnGrid: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  mapContainer: {
-    height: 132,
-    borderRadius: 14,
-    backgroundColor: '#EEF2F6',
-    borderWidth: 1,
-    borderColor: colors.border,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  mapGrid: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  mapPin: {
-    position: 'absolute',
-    left: '50%',
-    top: 40,
-    transform: [{ translateX: -18 }],
-  },
-  mapAdjustButton: {
-    position: 'absolute',
-    right: 10,
-    bottom: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-  },
-  mapAdjustButtonText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: colors.navy,
-  },
-  secondaryButton: {
-    flex: 1,
-    height: 36,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.navy,
   },
   textarea: {
     minHeight: 100,

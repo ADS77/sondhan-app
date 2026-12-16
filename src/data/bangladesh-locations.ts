@@ -125,12 +125,3 @@ export function getCitiesByDistrict(districtName: string): string[] {
 export function findDistrict(name: string): District | undefined {
   return DISTRICTS.find((d) => d.name.toLowerCase() === name.toLowerCase());
 }
-
-/** Gender options */
-export const GENDERS = [
-  { value: 'male', label: 'Male' },
-  { value: 'female', label: 'Female' },
-  { value: 'other', label: 'Other' },
-] as const;
-
-export type Gender = (typeof GENDERS)[number]['value'];
