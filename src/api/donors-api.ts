@@ -1,6 +1,6 @@
 import type { BloodGroup } from '@/types/domain';
 
-import { publicClient } from './public-client';
+import { apiClient } from './client';
 import { parsePayload, unwrapEnvelope } from './envelope';
 import { z } from 'zod';
 
@@ -8,7 +8,7 @@ import { z } from 'zod';
  * Donor Search API
  *
  * Endpoints:
- * - POST /api/search/donors/nearby - Public search for nearby donors
+ * - POST /api/search/donors/nearby - Search for nearby donors
  * - GET /api/donors/:id - Get donor detail
  */
 
@@ -25,7 +25,6 @@ export type NearbyDonorSearchRequest = {
   maxExpansions?: number;
   maxLocationAgeDays?: number;
   length?: number;
-  searchAfter?: unknown[];
 };
 
 /** Donor search document from Elasticsearch */
@@ -45,7 +44,6 @@ const donorSearchDocumentSchema = z.object({
   roles: z.array(z.string()).optional(),
   isVerified: z.boolean(),
   isAvailable: z.boolean(),
-  lastDonationDate: z.string().nullish(),
   location: z.object({
     address: z.string().optional(),
     city: z.string(),
@@ -70,7 +68,6 @@ const nearbyDonorSearchResponseSchema = z.object({
   longitude: z.number(),
   searchRadiusKm: z.number(),
   expansions: z.number(),
-  searchAfter: z.array(z.unknown()).nullish(),
 });
 
 export type NearbyDonorSearchResponse = z.infer<typeof nearbyDonorSearchResponseSchema>;
@@ -92,7 +89,6 @@ const homeDashboardResponseSchema = z.object({
   longitude: z.number(),
   searchRadiusKm: z.number(),
   timeMs: z.number(),
-  searchAfter: z.array(z.unknown()).nullish(),
 });
 
 export type HomeDashboardResponse = z.infer<typeof homeDashboardResponseSchema>;
@@ -113,7 +109,6 @@ const donorDetailSchema = z.object({
   ]),
   isVerified: z.boolean(),
   isAvailable: z.boolean(),
-  lastDonationDate: z.string().nullish(),
   rating: z.number().nullish(),
   ratingCount: z.number().nullish(),
   totalDonations: z.number().nullish(),
@@ -127,7 +122,7 @@ const donorDetailSchema = z.object({
 export type DonorDetail = z.infer<typeof donorDetailSchema>;
 
 /**
- * Search for nearby donors (PUBLIC endpoint - no auth required).
+ * Search for nearby donors (requires auth).
  * Uses expansion walk algorithm to search incrementally larger radii.
  *
  * @param request - Search parameters
@@ -136,7 +131,7 @@ export type DonorDetail = z.infer<typeof donorDetailSchema>;
 export async function searchNearbyDonors(
   request: NearbyDonorSearchRequest
 ): Promise<NearbyDonorSearchResponse> {
-  const response = await publicClient.post('/api/search/donors/nearby', request);
+  const response = await apiClient.post('/api/search/donors/nearby', request);
   return parsePayload(unwrapEnvelope(response.data), nearbyDonorSearchResponseSchema);
 }
 
@@ -150,7 +145,7 @@ export async function searchNearbyDonors(
 export async function getHomeDashboard(
   request: HomeDashboardRequest
 ): Promise<HomeDashboardResponse> {
-  const response = await publicClient.post('/api/search/home-dashboard', request);
+  const response = await apiClient.post('/api/search/home-dashboard', request);
   return parsePayload(unwrapEnvelope(response.data), homeDashboardResponseSchema);
 }
 
@@ -162,7 +157,6 @@ export async function getHomeDashboard(
  * @returns Donor detail
  */
 export async function getDonorDetail(donorId: string): Promise<DonorDetail> {
-  const { apiClient } = await import('./client');
   const response = await apiClient.get(`/api/donors/${donorId}`);
   return parsePayload(unwrapEnvelope(response.data), donorDetailSchema);
 }

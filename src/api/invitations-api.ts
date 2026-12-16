@@ -50,6 +50,7 @@ const invitationSchema = z.object({
   requiredQuantity: z.number().nullish(),
   urgency: z.string().nullish(),
   message: z.string().nullish(),
+  requesterId: z.string().nullish(),
   requesterName: z.string().nullish(),
   hospitalName: z.string().nullish(),
   city: z.string().nullish(),

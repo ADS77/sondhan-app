@@ -7,6 +7,7 @@ import { AppText, ErrorState, LoadingState } from '@/components/ui';
 import { useDonorDetail } from '@/features/donors';
 import { InviteDonorSection } from '@/features/invitations/invite-donor-section';
 import { formatBloodGroup } from '@/features/profile/blood-group';
+import { ReportBlockLink } from '@/features/safety/report-block-link';
 import { colors } from '@/theme';
 
 /**
@@ -227,6 +228,8 @@ export default function DonorProfileScreen() {
             isAvailable={donor.isAvailable}
             requestId={requestId}
           />
+
+          <ReportBlockLink userId={donor.id} userName={firstName} />
         </View>
       </ScrollView>
     </View>

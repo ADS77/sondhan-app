@@ -15,6 +15,7 @@ import {
 } from '@/features/invitations/use-invitations';
 import { chatHref } from '@/features/chat/request-chats';
 import { canAskQuestion, getClosedInvitationText } from '@/features/invitations/invitation-rules';
+import { ReportBlockLink } from '@/features/safety/report-block-link';
 import { useBloodRequestDetail, useAcceptBloodRequest } from '@/features/requests/use-blood-requests';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useSessionStore } from '@/stores/session-store';
@@ -207,6 +208,7 @@ export default function IncomingRequestScreen() {
         city: invitation.city,
         district: invitation.district,
         approxDistanceKm: invitation.approxDistanceKm,
+        requesterId: invitation.requesterId,
         requesterName: invitation.requesterName,
         message: invitation.message,
         createdAt: invitation.createdAt || invitation.invitedAt,
@@ -226,6 +228,7 @@ export default function IncomingRequestScreen() {
         city: directRequest.location?.city,
         district: directRequest.location?.district,
         approxDistanceKm: undefined, // Not available from blood request directly
+        requesterId: directRequest.requester?.id,
         requesterName: directRequest.requester?.name || 'Someone',
         message: directRequest.message,
         createdAt: directRequest.requestTime,
@@ -644,6 +647,13 @@ export default function IncomingRequestScreen() {
                 </Pressable>
               </View>
             </View>
+          )}
+
+          {displayData.requesterId && (
+            <ReportBlockLink
+              userId={displayData.requesterId}
+              userName={displayData.requesterName || 'this person'}
+            />
           )}
         </View>
       </ScrollView>

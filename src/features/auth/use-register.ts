@@ -70,12 +70,11 @@ export function useRegister(countryCode: CountryCode = DEFAULT_COUNTRY.code) {
 
       const response = await authApi.register(request);
 
-      // Navigate to OTP verification screen with user_id and purpose
+      // Navigate to OTP verification screen with user_id
       router.push({
         pathname: '/verify-otp' as any,
         params: {
           userId: response.user_id,
-          purpose: 'REGISTER',
           expiresIn: response.otp_expires_in_seconds?.toString() ?? '300',
         },
       });

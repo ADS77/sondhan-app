@@ -121,7 +121,6 @@ export const donorSearchDocumentSchema = z.object({
   roles: z.array(z.string()).default([]),
   isVerified: z.boolean().nullish(),
   isAvailable: z.boolean().nullish(),
-  lastDonationDate: z.string().nullish(),
   location: searchLocationSchema.nullish(),
   createdAt: z.string().nullish(),
   updatedAt: z.string().nullish(),
@@ -139,7 +138,6 @@ export const donorSearchResponseSchema = z.object({
   longitude: z.number(),
   searchRadiusKm: z.number().nonnegative(),
   expansions: z.number().nonnegative().optional(),
-  searchAfter: z.array(z.unknown()).nullish(),
 });
 
 export type NearbyDonorSearchResponse = z.infer<typeof donorSearchResponseSchema>;
@@ -157,7 +155,6 @@ export type NearbyDonorSearchRequest = {
   maxExpansions?: number;
   maxLocationAgeDays?: number;
   length?: number;
-  searchAfter?: unknown[];
 };
 
 /** Blood Request Status */

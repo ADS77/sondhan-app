@@ -1,4 +1,4 @@
-import { publicClient } from './public-client';
+import { apiClient } from './client';
 import { unwrapEnvelope, parsePayload } from './envelope';
 import {
   donorSearchResponseSchema,
@@ -7,12 +7,12 @@ import {
 } from './schemas';
 
 /**
- * Nearby donor search (public, no auth required).
+ * Nearby donor search (requires auth).
  * Returns donors within expanding radius from the given location.
  */
 export async function searchNearbyDonors(
   request: NearbyDonorSearchRequest,): Promise<NearbyDonorSearchResponse> {
-  const response = await publicClient.post<unknown>('/api/search/donors/nearby', request);
+  const response = await apiClient.post<unknown>('/api/search/donors/nearby', request);
   const unwrapped = unwrapEnvelope(response.data);
   return parsePayload(unwrapped, donorSearchResponseSchema);
 }

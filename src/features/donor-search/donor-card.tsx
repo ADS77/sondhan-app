@@ -66,20 +66,6 @@ export function DonorCard({ donor, distance }: DonorCardProps) {
             </AppText>
           </View>
         ) : null}
-
-        {donor.lastDonationDate ? (
-          <View style={styles.footerItem}>
-            <AppText variant="bodySmall" color="textSecondary">
-              Last donation
-            </AppText>
-            <AppText variant="body">
-              {new Date(donor.lastDonationDate).toLocaleDateString('en-GB', {
-                year: 'numeric',
-                month: 'short',
-              })}
-            </AppText>
-          </View>
-        ) : null}
       </View>
     </AppCard>
   );

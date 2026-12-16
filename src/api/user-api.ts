@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 import type { BloodGroup } from '@/types/domain';
 
 import { apiClient } from './client';
@@ -13,8 +11,6 @@ import { userProfileSchema, type UserProfile } from './schemas';
  * - GET /me - Get current user profile
  * - PUT /me - Update current user profile
  * - POST /location - Update user location
- * - GET /me/privacy - Get privacy settings
- * - PUT /me/privacy - Update privacy settings
  */
 
 /** Session-validation probe: the only endpoint that returns the caller's profile. */
@@ -66,45 +62,8 @@ export async function updateLocation(data: LocationUpdateRequest): Promise<void>
   await apiClient.post('/api/user/location', data);
 }
 
-/** Privacy settings schema */
-const privacySettingsSchema = z.object({
-  showPhoneNumber: z.boolean().default(true),
-  showEmail: z.boolean().default(true),
-  showLastDonation: z.boolean().default(true),
-  showLocation: z.boolean().default(true),
-  allowSearchByPhone: z.boolean().default(true),
-  allowSearchByEmail: z.boolean().default(true),
-  receiveNotifications: z.boolean().default(true),
-  allowChatRequests: z.boolean().default(true),
-});
-
-export type PrivacySettings = z.infer<typeof privacySettingsSchema>;
-
-/**
- * Get privacy settings.
- *
- * @returns Privacy settings
- */
-export async function getPrivacySettings(): Promise<PrivacySettings> {
-  const response = await apiClient.get('/api/user/me/privacy');
-  return parsePayload(unwrapEnvelope(response.data), privacySettingsSchema);
-}
-
-/**
- * Update privacy settings.
- *
- * @param data - Privacy settings to update
- * @returns Updated privacy settings
- */
-export async function updatePrivacySettings(data: Partial<PrivacySettings>): Promise<PrivacySettings> {
-  const response = await apiClient.put('/api/user/me/privacy', data);
-  return parsePayload(unwrapEnvelope(response.data), privacySettingsSchema);
-}
-
 export const userApi = {
   fetchCurrentUser,
   updateUserProfile,
   updateLocation,
-  getPrivacySettings,
-  updatePrivacySettings,
 };

@@ -3,7 +3,6 @@ import { Controller } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { OtpPurpose } from '@/api/auth-api';
 import {
   AppCard,
   AppInput,
@@ -19,7 +18,6 @@ import { spacing } from '@/theme';
 
 type OtpParams = {
   userId?: string;
-  purpose?: string;
   expiresIn?: string;
 };
 
@@ -31,8 +29,6 @@ export default function VerifyOtpScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<OtpParams>();
   const userId = firstValue(params.userId) ?? '';
-  const rawPurpose = firstValue(params.purpose);
-  const purpose: OtpPurpose = rawPurpose === 'LOGIN' ? 'LOGIN' : 'REGISTER';
   const rawExpiresIn = Number(firstValue(params.expiresIn));
   const expiresInSeconds =
     Number.isFinite(rawExpiresIn) && rawExpiresIn > 0 ? rawExpiresIn : undefined;
@@ -48,7 +44,7 @@ export default function VerifyOtpScreen() {
     cooldown,
     resendMessage,
     expiresIn,
-  } = useOtpVerification({ userId, purpose, expiresInSeconds });
+  } = useOtpVerification({ userId, expiresInSeconds });
 
   const {
     control,

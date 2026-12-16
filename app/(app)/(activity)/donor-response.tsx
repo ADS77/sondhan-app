@@ -11,6 +11,7 @@ import {
   useInvitationDetail,
   useWithdrawInvitation,
 } from '@/features/invitations/use-invitations';
+import { ReportBlockLink } from '@/features/safety/report-block-link';
 import { colors } from '@/theme';
 
 /**
@@ -233,6 +234,8 @@ export default function DonorResponseScreen() {
               </AppText>
             </View>
           )}
+
+          <ReportBlockLink userId={invitation.donorId} userName={donorName} />
         </View>
       </ScrollView>
     </View>

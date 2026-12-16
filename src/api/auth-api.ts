@@ -10,7 +10,8 @@ import {
   type TokenPair,
 } from './schemas';
 
-export type OtpPurpose = 'REGISTER' | 'LOGIN';
+/** Signing in always needs the password, so a code only confirms a registration. */
+export type OtpPurpose = 'REGISTER';
 
 type VerifyOtpInput = {
   userId: string;

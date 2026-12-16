@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +14,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
-import { AppText, ErrorState, FormError, LoadingState, ScreenContainer } from '@/components/ui';
+import {
+  AppText,
+  ErrorState,
+  FormError,
+  LoadingState,
+  ScreenContainer,
+  SecondaryButton,
+} from '@/components/ui';
 import {
   useChatMessages,
   useConversations,
@@ -22,6 +30,11 @@ import {
   useOpenChat,
 } from '@/features/chat/use-chat';
 import { isChatClosed } from '@/features/chat/request-chats';
+import { getMessageDetails, getSharedPhone } from '@/features/chat/share-options';
+import { ShareSheet } from '@/features/chat/share-sheet';
+import { ReportBlockSheet } from '@/features/safety/report-block-sheet';
+import { isBlockedByMe } from '@/features/safety/safety-rules';
+import { useBlockedUsers, useUnblockUser } from '@/features/safety/use-safety';
 import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
 
@@ -68,6 +81,7 @@ export default function ChatScreen() {
   const isChatId = by === 'chat';
   const isFocused = useIsFocused();
   const [inputText, setInputText] = useState('');
+  const [openSheet, setOpenSheet] = useState<'share' | 'safety' | null>(null);
   const flatListRef = useRef<FlatList>(null);
 
   const profile = useSessionStore((s) => s.profile);
@@ -79,6 +93,11 @@ export default function ChatScreen() {
   const chatId = isChatId ? id : chat?.chatId;
   const requestId = isChatId ? chat?.requestId : id;
   const isClosed = isChatClosed(chat, conversations);
+
+  const { data: blockedUsers } = useBlockedUsers();
+  const unblockMutation = useUnblockUser();
+  const counterpartId = chat?.counterpartId;
+  const isBlocked = isBlockedByMe(blockedUsers, counterpartId);
 
   // Open chat on mount. Only while idle: a failure must wait for the user's retry, not loop.
   useEffect(() => {
@@ -187,7 +206,13 @@ export default function ChatScreen() {
           </View>
 
           {/* Menu button */}
-          <Pressable style={styles.menuButton} accessibilityRole="button" accessibilityLabel="Report or block">
+          <Pressable
+            style={styles.menuButton}
+            onPress={() => setOpenSheet('safety')}
+            disabled={!counterpartId}
+            accessibilityRole="button"
+            accessibilityLabel="Report or block"
+          >
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={2}>
               <Circle cx="12" cy="5" r="1" />
               <Circle cx="12" cy="12" r="1" />
@@ -208,18 +233,24 @@ export default function ChatScreen() {
         onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
         renderItem={({ item: message }) => {
           const isOutgoing = message.senderId === userId;
+          const sharedPhone = isOutgoing ? null : getSharedPhone(message);
+          const textStyle = [styles.bubbleText, isOutgoing ? styles.bubbleTextOut : styles.bubbleTextIn];
           return (
             <View
               style={[styles.bubble, isOutgoing ? styles.bubbleOut : styles.bubbleIn]}
             >
-              <AppText
-                style={[
-                  styles.bubbleText,
-                  isOutgoing ? styles.bubbleTextOut : styles.bubbleTextIn,
-                ]}
-              >
-                {message.body}
-              </AppText>
+              <AppText style={textStyle}>{message.body}</AppText>
+              {getMessageDetails(message).map((line) => (
+                <AppText key={line} style={textStyle}>
+                  {line}
+                </AppText>
+              ))}
+              {sharedPhone && (
+                <SecondaryButton
+                  label="Call"
+                  onPress={() => void Linking.openURL(`tel:${sharedPhone}`).catch(() => undefined)}
+                />
+              )}
               <AppText style={[styles.messageTime, isOutgoing && styles.messageTimeOut]}>
                 {formatTime(message.createdAtEpochMs)}
               </AppText>
@@ -239,6 +270,16 @@ export default function ChatScreen() {
       {isClosed ? (
         <View style={styles.inputArea}>
           <AppText style={styles.closedText}>This chat is closed. You can still read the messages.</AppText>
+        </View>
+      ) : isBlocked && counterpartId ? (
+        <View style={styles.inputArea}>
+          <AppText style={styles.closedText}>You blocked {participantName}.</AppText>
+          {unblockMutation.error && <FormError message={toApiError(unblockMutation.error).message} />}
+          <SecondaryButton
+            label="Unblock"
+            onPress={() => unblockMutation.mutate(counterpartId)}
+            loading={unblockMutation.isPending}
+          />
         </View>
       ) : (
         <View style={styles.inputArea}>
@@ -265,9 +306,9 @@ export default function ChatScreen() {
             <Pressable
               style={styles.plusButton}
               disabled={!requestId}
-              onPress={() => router.push({ pathname: '/(activity)/share-sheet', params: { requestId } } as any)}
+              onPress={() => setOpenSheet('share')}
               accessibilityRole="button"
-              accessibilityLabel="Share location, contact or mark complete"
+              accessibilityLabel="Share hospital, phone number or mark complete"
             >
               <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
                 <Path d="M12 5v14M5 12h14" />
@@ -297,6 +338,25 @@ export default function ChatScreen() {
             </Pressable>
           </View>
         </View>
+      )}
+
+      {chatId && requestId && (
+        <ShareSheet
+          visible={openSheet === 'share'}
+          onClose={() => setOpenSheet(null)}
+          chatId={chatId}
+          requestId={requestId}
+          counterpartName={participantName}
+        />
+      )}
+      {counterpartId && (
+        <ReportBlockSheet
+          visible={openSheet === 'safety'}
+          onClose={() => setOpenSheet(null)}
+          userId={counterpartId}
+          userName={participantName}
+          chatId={chatId}
+        />
       )}
     </View>
   );

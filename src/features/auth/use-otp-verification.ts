@@ -4,8 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { useForm } from 'react-hook-form';
 
-import { authApi, type OtpPurpose } from '@/api/auth-api';
-import { useSessionStore } from '@/stores/session-store';
+import { authApi } from '@/api/auth-api';
 
 import { otpErrorMessage, resendErrorMessage } from './error-messages';
 import { otpSchema, type OtpValues } from './schemas';
@@ -14,22 +13,18 @@ export const RESEND_COOLDOWN_SECONDS = 30;
 
 type UseOtpVerificationInput = {
   userId: string;
-  purpose: OtpPurpose;
   /** TTL reported by the backend; falls back to the 180 s server default. */
   expiresInSeconds?: number;
 };
 
 /**
- * Owns OTP entry, verification, and resend cooldown. Session state drives the
- * redirect, so a successful verification needs no navigation here.
+ * Owns entering and resending the code that confirms a registration. The user
+ * then signs in with their password.
  */
 export function useOtpVerification({
   userId,
-  purpose,
   expiresInSeconds = 180,
 }: UseOtpVerificationInput) {
-  const startSession = useSessionStore((state) => state.startSession);
-
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
@@ -59,26 +54,19 @@ export function useOtpVerification({
     setResendMessage(null);
 
     try {
-      const tokens = await authApi.verifyOtp({ userId, otp: values.otp, purpose });
+      await authApi.verifyOtp({ userId, otp: values.otp, purpose: 'REGISTER' });
 
-      // Different flow based on purpose
-      if (purpose === 'REGISTER') {
-        // Registration verification: redirect to login page
-        // User needs to login manually with their credentials
-        Alert.alert(
-          'Account verified!',
-          'Your account has been successfully verified. Please sign in to continue.',
-          [
-            {
-              text: 'Sign in',
-              onPress: () => router.replace('/login' as any),
-            },
-          ],
-        );
-      } else {
-        // Login verification: auto-login with tokens
-        await startSession(tokens);
-      }
+      // The user signs in with their password next
+      Alert.alert(
+        'Account verified!',
+        'Your account has been successfully verified. Please sign in to continue.',
+        [
+          {
+            text: 'Sign in',
+            onPress: () => router.replace('/login' as any),
+          },
+        ],
+      );
     } catch (error) {
       setSubmitError(otpErrorMessage(error));
     } finally {
@@ -96,7 +84,7 @@ export function useOtpVerification({
     setResendMessage(null);
 
     try {
-      const response = await authApi.resendOtp(userId, purpose);
+      const response = await authApi.resendOtp(userId, 'REGISTER');
       const ttl = response.otp_expires_in_seconds ?? 180;
       setExpiresIn(ttl);
       setCooldown(RESEND_COOLDOWN_SECONDS);

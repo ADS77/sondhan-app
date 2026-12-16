@@ -302,7 +302,7 @@ export default function ProfileScreen() {
                     <Circle cx="12" cy="12" r="3" />
                   </Svg>
                 </View>
-                <AppText style={styles.linkItemText}>Privacy & discoverability</AppText>
+                <AppText style={styles.linkItemText}>Privacy & blocked people</AppText>
                 <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
                   <Path d="m9 18 6-6-6-6" />
                 </Svg>

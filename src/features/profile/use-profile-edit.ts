@@ -1,10 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
   userApi,
   type UpdateProfileRequest,
   type LocationUpdateRequest,
-  type PrivacySettings,
 } from '@/api/user-api';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -12,7 +11,6 @@ import { useSessionStore } from '@/stores/session-store';
 export const userKeys = {
   all: ['user'] as const,
   profile: () => [...userKeys.all, 'me'] as const,
-  privacy: () => [...userKeys.all, 'privacy'] as const,
 };
 
 /**
@@ -49,31 +47,6 @@ export function useLocationUpdate() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: userKeys.profile() });
       await refreshProfile();
-    },
-  });
-}
-
-/**
- * Hook for fetching privacy settings.
- */
-export function usePrivacySettings() {
-  return useQuery({
-    queryKey: userKeys.privacy(),
-    queryFn: userApi.getPrivacySettings,
-  });
-}
-
-/**
- * Hook for updating privacy settings.
- */
-export function usePrivacySettingsUpdate() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (request: Partial<PrivacySettings>) => userApi.updatePrivacySettings(request),
-    onSuccess: (data) => {
-      // Update the cache with the new settings
-      queryClient.setQueryData(userKeys.privacy(), data);
     },
   });
 }

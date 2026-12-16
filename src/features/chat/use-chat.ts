@@ -5,6 +5,7 @@ import {
   type ChatMessage,
   type ChatMessagesResponse,
   type ChatSummary,
+  type ShareHospitalInput,
 } from '@/api/chat-api';
 import { getChatPollInterval } from './chat-polling';
 
@@ -79,6 +80,28 @@ export function useSendMessage() {
     // The chat may have been closed meanwhile; the list carries its status
     onError: () => queryClient.invalidateQueries({ queryKey: chatKeys.conversations() }),
   });
+}
+
+function useShareInChat<TInput>(mutationFn: (input: TInput) => Promise<ChatMessage>) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn,
+    onSuccess: (message) => {
+      void queryClient.invalidateQueries({ queryKey: chatKeys.messages(message.chatId) });
+      void queryClient.invalidateQueries({ queryKey: chatKeys.conversations() });
+    },
+  });
+}
+
+export function useShareHospital() {
+  return useShareInChat(({ chatId, hospital }: { chatId: string; hospital: ShareHospitalInput }) =>
+    chatApi.shareHospital(chatId, hospital)
+  );
+}
+
+export function useShareContact() {
+  return useShareInChat(chatApi.shareContact);
 }
 
 /**

@@ -12,6 +12,8 @@ import { parsePayload, unwrapEnvelope } from './envelope';
  * - GET /api/chat/:chatId/messages - Get messages (keyset pagination)
  * - POST /api/chat/:chatId/messages - Send a message
  * - POST /api/chat/:chatId/read - Mark messages as read
+ * - POST /api/v1/chats/:chatId/share/hospital - Share the hospital as a message
+ * - POST /api/v1/chats/:chatId/share/contact - Share the user's phone number; can't be undone
  */
 
 /** Chat summary schema (matches ChatSummaryDto) */
@@ -128,11 +130,26 @@ export async function getUnreadCount(): Promise<number> {
   return conversations.reduce((sum, conv) => sum + conv.unreadCount, 0);
 }
 
+export type ShareHospitalInput = { name: string; notes?: string };
+
+export async function shareHospital(chatId: string, hospital: ShareHospitalInput): Promise<ChatMessage> {
+  const response = await apiClient.post(`/api/v1/chats/${chatId}/share/hospital`, hospital);
+  return parsePayload(unwrapEnvelope(response.data), chatMessageSchema);
+}
+
+/** The server adds the number from the user's account. */
+export async function shareContact(chatId: string): Promise<ChatMessage> {
+  const response = await apiClient.post(`/api/v1/chats/${chatId}/share/contact`);
+  return parsePayload(unwrapEnvelope(response.data), chatMessageSchema);
+}
+
 export const chatApi = {
   getConversations,
   openChat,
   getMessages,
   sendMessage,
   markAsRead,
+  shareHospital,
+  shareContact,
   getUnreadCount,
 };

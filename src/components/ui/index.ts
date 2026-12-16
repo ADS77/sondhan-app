@@ -20,6 +20,7 @@ export { BottomSheet } from './bottom-sheet';
 export { ChatBubble } from './chat-bubble';
 export { FAB } from './fab';
 export { FilterPill } from './filter-pill';
+export { MenuRow } from './menu-row';
 export { MessageInput } from './message-input';
 export { PickerModal } from './picker-modal';
 export { RequestCard } from './request-card';
