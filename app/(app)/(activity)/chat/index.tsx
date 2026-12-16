@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,13 +28,15 @@ import { colors, radii, spacing } from '@/theme';
  */
 export default function ChatListScreen() {
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
   const {
-    data: conversations = [],
+    data: loadedConversations,
     isLoading,
     error,
     refetch,
     isRefetching,
-  } = useConversations(true);
+  } = useConversations(isFocused);
+  const conversations = loadedConversations ?? [];
 
   const totalUnreadCount = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
@@ -46,7 +48,8 @@ export default function ChatListScreen() {
     );
   }
 
-  if (error) {
+  // A failed refresh keeps the list on screen
+  if (error && !loadedConversations) {
     return (
       <ScreenContainer>
         <ErrorState

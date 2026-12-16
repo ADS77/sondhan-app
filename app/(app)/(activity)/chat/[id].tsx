@@ -1,4 +1,4 @@
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -66,6 +66,7 @@ export default function ChatScreen() {
   const router = useRouter();
   const { id, donorId, by } = useLocalSearchParams<{ id: string; donorId?: string; by?: string }>();
   const isChatId = by === 'chat';
+  const isFocused = useIsFocused();
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef<FlatList>(null);
 
@@ -88,11 +89,12 @@ export default function ChatScreen() {
 
   // Fetch messages once we have chatId
   const {
-    data: messages = [],
+    data: loadedMessages,
     isLoading: isLoadingMessages,
     error: messagesError,
     refetch,
-  } = useChatMessages(chatId || '', !!chatId);
+  } = useChatMessages(chatId || '', !!chatId, isFocused);
+  const messages = loadedMessages ?? [];
   const sendMutation = useSendMessage();
   const markAsReadMutation = useMarkAsRead();
 
@@ -106,7 +108,7 @@ export default function ChatScreen() {
 
   // Combined loading state
   const isLoading = (!chatId && !openChatMutation.isError) || isLoadingMessages;
-  const error = openChatMutation.error || messagesError;
+  const error = openChatMutation.error || (loadedMessages ? null : messagesError); // a failed refresh keeps the messages on screen
 
   const handleRetry = () => {
     if (chatId) {

@@ -6,6 +6,7 @@ import {
   type ChatMessagesResponse,
   type ChatSummary,
 } from '@/api/chat-api';
+import { getChatPollInterval } from './chat-polling';
 
 /** Query keys for chat */
 export const chatKeys = {
@@ -18,13 +19,13 @@ export const chatKeys = {
 /**
  * Hook to fetch all conversations with polling.
  *
- * @param enablePolling - If true, poll for new messages every 5s
+ * @param enablePolling - Poll every 5s; pass whether the screen is focused
  */
 export function useConversations(enablePolling = true) {
   return useQuery({
     queryKey: chatKeys.conversations(),
     queryFn: chatApi.getConversations,
-    refetchInterval: enablePolling ? 5000 : false,
+    refetchInterval: (query) => getChatPollInterval(query.state, enablePolling),
     refetchOnWindowFocus: true,
   });
 }
@@ -34,14 +35,14 @@ export function useConversations(enablePolling = true) {
  *
  * @param chatId - Chat ID
  * @param enabled - Whether the query is enabled (default: true if chatId is truthy)
- * @param enablePolling - If true, poll for new messages every 5s
+ * @param enablePolling - Poll every 5s; pass whether the screen is focused
  */
 export function useChatMessages(chatId: string, enabled = true, enablePolling = true) {
   return useQuery({
     queryKey: chatKeys.messages(chatId),
     queryFn: () => chatApi.getMessages(chatId),
     enabled: !!chatId && enabled,
-    refetchInterval: enablePolling ? 5000 : false,
+    refetchInterval: (query) => getChatPollInterval(query.state, enablePolling),
     refetchOnWindowFocus: true,
     select: (data: ChatMessagesResponse) => data.messages,
   });
