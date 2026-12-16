@@ -157,6 +157,8 @@ export type CreateBloodRequestDto = {
   };
   message?: string;
   urgency: 'ROUTINE' | 'URGENT' | 'CRITICAL';
+  /** ISO time the blood is needed; the request stays open at least until then */
+  neededBy?: string;
 };
 
 /**

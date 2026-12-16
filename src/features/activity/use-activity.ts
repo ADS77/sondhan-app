@@ -68,7 +68,7 @@ function getStatusColor(status: BloodRequestView['status']): ActivityItem['statu
 function getStatusText(status: BloodRequestView['status'], role: 'donor' | 'requester'): string {
   switch (status) {
     case 'PENDING':
-      return role === 'donor' ? 'Awaiting your reply' : 'Searching for donors';
+      return role === 'donor' ? 'You accepted' : 'Searching for donors';
     case 'ACCEPTED':
       return role === 'donor' ? 'Donation scheduled' : 'Donor accepted';
     case 'PENDING_APPROVAL':

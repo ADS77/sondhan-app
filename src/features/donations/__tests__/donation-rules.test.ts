@@ -24,6 +24,10 @@ describe('canMarkComplete', () => {
     expect(canMarkComplete(request, 'donor-2')).toBe(true);
   });
 
+  it('lets a donor donate while other units still need donors', () => {
+    expect(canMarkComplete({ ...request, status: 'PENDING' }, 'donor-1')).toBe(true);
+  });
+
   it('refuses a donor whose donation is already confirmed', () => {
     expect(canMarkComplete(request, 'donor-3')).toBe(false);
   });
@@ -36,7 +40,6 @@ describe('canMarkComplete', () => {
 
   it('refuses other users, other statuses and a missing session', () => {
     expect(canMarkComplete(request, 'stranger')).toBe(false);
-    expect(canMarkComplete({ ...request, status: 'PENDING' }, 'donor-1')).toBe(false);
     expect(canMarkComplete({ ...request, status: 'PENDING_APPROVAL' }, 'donor-1')).toBe(false);
     expect(canMarkComplete({ ...request, acceptedDonorId: undefined }, undefined)).toBe(false);
     expect(canMarkComplete(undefined, 'donor-1')).toBe(false);

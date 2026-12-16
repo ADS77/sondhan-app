@@ -12,14 +12,15 @@ type RequestWithDonors = Pick<BloodRequestView, 'acceptedDonorId'> & {
 };
 
 /**
- * Mirrors the backend: any donor who accepted and has not donated yet, and only
- * while ACCEPTED. Older requests have no acceptances, only an accepted donor.
+ * Mirrors the backend: any donor who accepted and has not donated yet, even while
+ * other units still need donors, but not while a donation is under review. Older requests have no acceptances, only an accepted donor.
  */
 export function canMarkComplete(
   request: CompletableRequest | undefined,
   userId: string | undefined
 ): boolean {
-  if (!request || !userId || request.status !== 'ACCEPTED') return false;
+  if (!request || !userId) return false;
+  if (request.status !== 'PENDING' && request.status !== 'ACCEPTED') return false;
   if (request.acceptances.length === 0) return request.acceptedDonorId === userId;
   return request.acceptances.some((a) => a.donorId === userId && a.status === 'ACTIVE');
 }

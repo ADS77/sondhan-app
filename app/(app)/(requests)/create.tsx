@@ -8,6 +8,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { AppText } from '@/components/ui';
 import { BLOOD_GROUP_OPTIONS } from '@/features/profile/blood-group';
 import { useLocation } from '@/hooks/use-location';
+import { getLatestNeededBy, getNeededByError } from '@/features/requests/request-rules';
 import { useSessionStore } from '@/stores/session-store';
 import type { BloodGroup } from '@/types/domain';
 import { colors } from '@/theme';
@@ -152,6 +153,12 @@ export default function CreateRequestScreen() {
     // Validate required fields before proceeding
     if (!city || city.trim() === '') {
       Alert.alert('Missing Location', 'Please enter or select a city for the blood request.');
+      return;
+    }
+
+    const neededByError = getNeededByError(neededByDate);
+    if (neededByError) {
+      Alert.alert('Check the date', neededByError);
       return;
     }
 
@@ -373,6 +380,7 @@ export default function CreateRequestScreen() {
                 display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                 onChange={handleDateChange}
                 minimumDate={new Date()}
+                maximumDate={getLatestNeededBy()}
               />
             )}
 

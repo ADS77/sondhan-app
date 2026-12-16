@@ -40,6 +40,7 @@ export default function RequestReviewScreen() {
     latitude: string;
     longitude: string;
     patientName: string;
+    neededByDate?: string;
   }>();
 
   const [showModal, setShowModal] = useState(false);
@@ -92,6 +93,7 @@ export default function RequestReviewScreen() {
           longitude: roundedLng,
         },
         message: message?.trim() || undefined,
+        neededBy: params.neededByDate || undefined,
       };
       const result = await createRequest.mutateAsync(payload);
       setShowModal(false);
