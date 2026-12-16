@@ -3,11 +3,15 @@ import { Linking } from 'react-native';
 
 import {
   correctPoints,
+  decideDispute,
   decideDocument,
+  decideReport,
   findRewardPerson,
+  getDisputes,
   getLedger,
   getPendingDocuments,
   getRepeatedPairs,
+  getReports,
   getRewardPerson,
   getRewardRules,
   reverseEntry,
@@ -17,6 +21,8 @@ import { getDocumentUrl } from '@/api/documents-api';
 
 const adminKeys = {
   documents: ['admin', 'documents'] as const,
+  disputes: ['admin', 'disputes'] as const,
+  reports: ['admin', 'reports'] as const,
   rules: ['admin', 'rules'] as const,
   pairs: ['admin', 'pairs'] as const,
   people: ['admin', 'people'] as const,
@@ -48,6 +54,32 @@ export function useDecideDocument() {
     // Also after a failure: another admin may have decided already.
     // Not awaited: the new list removes the form, which first has to close itself.
     onSettled: () => void queryClient.invalidateQueries({ queryKey: adminKeys.documents }),
+  });
+}
+
+export function useDisputes() {
+  return useQuery({ queryKey: adminKeys.disputes, queryFn: getDisputes, refetchOnMount: 'always' });
+}
+
+export function useDecideDispute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: decideDispute,
+    // Not awaited, for the same reason as with documents
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: adminKeys.disputes }),
+  });
+}
+
+export function useReports() {
+  return useQuery({ queryKey: adminKeys.reports, queryFn: getReports, refetchOnMount: 'always' });
+}
+
+export function useDecideReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: decideReport,
+    // Not awaited, for the same reason as with documents
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: adminKeys.reports }),
   });
 }
 

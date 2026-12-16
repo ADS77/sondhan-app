@@ -4,13 +4,15 @@ import { Circle, Path } from 'react-native-svg';
 
 import { PENDING_DOCUMENTS_LIMIT } from '@/api/admin-api';
 import { AppHeader } from '@/components/ui';
-import { usePendingDocuments, useRepeatedPairs } from '@/features/admin/use-admin';
+import { useDisputes, usePendingDocuments, useRepeatedPairs, useReports } from '@/features/admin/use-admin';
 import { ProfileLink } from '@/features/profile/profile-link';
 import { colors, components, spacing } from '@/theme';
 
 export default function AdminScreen() {
   const router = useRouter();
   const { data: documents } = usePendingDocuments();
+  const { data: disputes } = useDisputes();
+  const { data: reports } = useReports();
   const { data: pairs } = useRepeatedPairs();
   const open = (screen: string) => router.push(`/(profile)/admin/${screen}` as any);
 
@@ -24,6 +26,18 @@ export default function AdminScreen() {
             onPress={() => open('documents')}
             value={documents?.length === PENDING_DOCUMENTS_LIMIT ? `${PENDING_DOCUMENTS_LIMIT}+` : documents?.length}
             icon={<Path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 14l2 2 4-4" />}
+          />
+          <ProfileLink
+            label="Disputed donations"
+            onPress={() => open('disputes')}
+            value={disputes?.length}
+            icon={<Path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />}
+          />
+          <ProfileLink
+            label="Reported people"
+            onPress={() => open('reports')}
+            value={reports?.length}
+            icon={<Path d="M5 21V4M5 4h12l-2 4 2 4H5" />}
           />
           <ProfileLink
             label="Repeated donations"

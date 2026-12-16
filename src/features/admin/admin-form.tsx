@@ -34,18 +34,20 @@ export function AdminForm({ title, error, children }: AdminFormProps) {
 
 type ReasonInputProps = {
   value: string;
+  /** Says who reads the reason. */
+  helperText?: string;
   onChange: (reason: string) => void;
 };
 
 /** Every admin decision that affects someone is explained to them. */
-export function ReasonInput({ value, onChange }: ReasonInputProps) {
+export function ReasonInput({ value, onChange, helperText = 'The person will read this.' }: ReasonInputProps) {
   return (
     <AppInput
       label="Reason"
       value={value}
       onChangeText={onChange}
       maxLength={MAX_REASON_LENGTH}
-      helperText="The person will read this."
+      helperText={helperText}
       returnKeyType="done"
     />
   );

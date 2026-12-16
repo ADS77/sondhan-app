@@ -9,6 +9,11 @@ export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'OTHER', label: 'Something else' },
 ];
 
+/** Older reports may have reasons that can no longer be chosen. */
+export function getReportReasonLabel(reason: string): string {
+  return REPORT_REASONS.find(({ value }) => value === reason)?.label ?? 'Something else';
+}
+
 export function isBlockedByMe(blocked: BlockedUser[] | undefined, userId: string | undefined): boolean {
   return !!userId && (blocked ?? []).some((person) => person.userId === userId);
 }

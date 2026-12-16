@@ -1,4 +1,4 @@
-import { correctPoints, findRewardPerson, getLedger, getPendingDocuments, updateRewardRule } from '../admin-api';
+import { correctPoints, decideReport, findRewardPerson, getLedger, getPendingDocuments, getReports, updateRewardRule } from '../admin-api';
 
 const mockGet = jest.fn<Promise<{ data: unknown }>, unknown[]>();
 const mockPost = jest.fn<Promise<{ data: unknown }>, unknown[]>();
@@ -62,6 +62,29 @@ describe('admin api', () => {
       correctionId: 'c1',
       points: -20,
       reason: 'Entered twice',
+    });
+  });
+
+  it('closes a report in the table it came from', async () => {
+    const report = {
+      source: 'CHAT' as const,
+      id: 'r1',
+      reportedUserId: 'u2',
+      reportedName: 'Test User',
+      reporterName: 'Other User',
+      reason: 'SCAM',
+      description: null,
+      createdAtEpochMs: 1,
+      otherReports: 2,
+    };
+    mockGet.mockResolvedValue(envelope([report]));
+    mockPost.mockResolvedValue({ data: { success: {} } });
+
+    await expect(getReports()).resolves.toEqual([report]);
+    await decideReport({ report, justified: true });
+    expect(mockPost).toHaveBeenLastCalledWith('/api/admin/reports/CHAT/r1/decision', {
+      justified: true,
+      note: undefined,
     });
   });
 });

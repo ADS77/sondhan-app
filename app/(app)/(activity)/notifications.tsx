@@ -5,7 +5,12 @@ import Svg, { Path } from 'react-native-svg';
 
 import { AppHeader, AppText, ErrorState } from '@/components/ui';
 import { conversationHref } from '@/features/chat/request-chats';
-import { getDocumentNoticeText, getPointsNoticeText, getRatingNoticeText } from '@/features/notifications/notice-texts';
+import {
+  getDisputeNoticeText,
+  getDocumentNoticeText,
+  getPointsNoticeText,
+  getRatingNoticeText,
+} from '@/features/notifications/notice-texts';
 import { getClosedNoticeText } from '@/features/requests/request-rules';
 import {
   useNotifications,
@@ -176,9 +181,7 @@ function getNotificationText(notification: Notification): string {
         ? `${payload.donorName} withdrew from your request${payload.reason ? ` - ${payload.reason}` : ''}`
         : 'A donor withdrew from your request';
     case 'DISPUTE_RESOLVED':
-      return payload.resolution
-        ? `Dispute resolved: ${payload.resolution}`
-        : 'Your dispute has been resolved by support';
+      return getDisputeNoticeText(notification.payload);
     default:
       return payload.message || 'You have a new notification';
   }

@@ -13,6 +13,8 @@ import { parsePayload, unwrapEnvelope } from './envelope';
  * - GET /api/admin/rewards/people/:id and /history - Someone's points
  * - POST /api/admin/rewards/people/:id/corrections - Add or take away points
  * - POST /api/admin/rewards/entries/:id/reversal - Undo one entry
+ * - GET /api/admin/disputes, POST /api/admin/disputes/:requestId/decision - Disputed donations
+ * - GET /api/admin/reports, POST /api/admin/reports/:source/:id/decision - Reports about people
  * - GET /api/admin/donations/repeated-pairs - Same donor and requester within a year
  */
 
@@ -82,6 +84,57 @@ const repeatedPairSchema = z.object({
 
 export type RepeatedPair = z.infer<typeof repeatedPairSchema>;
 
+const disputeSchema = z.object({
+  requestId: z.string(),
+  donorId: z.string(),
+  donorName: z.string(),
+  requesterId: z.string(),
+  requesterName: z.string(),
+  bloodGroup: z.string(),
+  donatedAtEpochMs: z.number().nullish(),
+  /** What the donor wrote when they reported the donation. */
+  donorNotes: z.string().nullish(),
+  /** What the requester says is wrong. */
+  reason: z.string().nullish(),
+  disputedAtEpochMs: z.number().nullish(),
+  /** A rejection ends the request instead of opening it for other donors. */
+  closesWhenRejected: z.boolean(),
+});
+
+export type Dispute = z.infer<typeof disputeSchema>;
+
+const reportSchema = z.object({
+  /** Which table the report is in; needed to decide about it. */
+  source: z.enum(['CHAT', 'GENERAL']),
+  id: z.string(),
+  reportedUserId: z.string().nullish(),
+  reportedName: z.string().nullish(),
+  reporterName: z.string(),
+  reason: z.string(),
+  description: z.string().nullish(),
+  createdAtEpochMs: z.number(),
+  /** Other reports about the same person, decided ones included. */
+  otherReports: z.number(),
+});
+
+export type UserReport = z.infer<typeof reportSchema>;
+
+export type DisputeDecision = {
+  requestId: string;
+  /** Whether the donation counts. */
+  approved: boolean;
+  /** Both people read it. */
+  reason: string;
+};
+
+export type ReportDecision = {
+  report: Pick<UserReport, 'source' | 'id'>;
+  /** Whether the reported person did something wrong. */
+  justified: boolean;
+  /** For other admins only. */
+  note?: string;
+};
+
 export type DocumentDecision = {
   documentId: string;
   approved: boolean;
@@ -149,4 +202,22 @@ export async function reverseEntry(entryId: string, reason: string): Promise<Rew
 export async function getRepeatedPairs(): Promise<RepeatedPair[]> {
   const response = await apiClient.get('/api/admin/donations/repeated-pairs');
   return parsePayload(unwrapEnvelope(response.data), z.array(repeatedPairSchema));
+}
+
+export async function getDisputes(): Promise<Dispute[]> {
+  const response = await apiClient.get('/api/admin/disputes');
+  return parsePayload(unwrapEnvelope(response.data), z.array(disputeSchema));
+}
+
+export async function decideDispute({ requestId, approved, reason }: DisputeDecision): Promise<void> {
+  await apiClient.post(`/api/admin/disputes/${requestId}/decision`, { approved, reason });
+}
+
+export async function getReports(): Promise<UserReport[]> {
+  const response = await apiClient.get('/api/admin/reports');
+  return parsePayload(unwrapEnvelope(response.data), z.array(reportSchema));
+}
+
+export async function decideReport({ report, justified, note }: ReportDecision): Promise<void> {
+  await apiClient.post(`/api/admin/reports/${report.source}/${report.id}/decision`, { justified, note });
 }

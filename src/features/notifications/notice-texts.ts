@@ -19,3 +19,19 @@ export function getDocumentNoticeText(payload: Payload): string {
     ? `Your ${document} was not accepted. Tap to see why.`
     : `Your ${document} has been verified`;
 }
+
+/** Sent to both people after an admin decided; an approved donor gets DONATION_APPROVED instead. */
+export function getDisputeNoticeText(payload: Payload): string {
+  const note = typeof payload.note === 'string' && payload.note ? ` Reason: ${payload.note}` : '';
+  if (payload.resolution !== 'REJECTED') {
+    return `Our team checked the donation you disputed and confirmed it.${note}`;
+  }
+  if (payload.role === 'DONOR') {
+    return `Our team could not confirm your donation, so it does not count.${note}`;
+  }
+  const request =
+    payload.requestStatus === 'CANCELLED'
+      ? ' Your request is closed. Create a new one if you still need blood.'
+      : ' Your request is open for other donors again.';
+  return `Our team agreed that the donation did not take place.${request}${note}`;
+}
