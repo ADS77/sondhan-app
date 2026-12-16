@@ -6,18 +6,11 @@ import {
   type NearbyRequest,
   type DeclineReason,
 } from '@/api/invitations-api';
-import { activityKeys } from '@/features/activity/use-activity';
-import { chatKeys } from '@/features/chat/use-chat';
-import { requestKeys } from '@/features/requests/request-keys';
+import { invalidateRequestState } from '@/features/requests/invalidate-request-state';
 
-/** Query keys for invitations */
-export const invitationKeys = {
-  all: ['invitations'] as const,
-  incoming: () => [...invitationKeys.all, 'incoming'] as const,
-  detail: (id: string) => [...invitationKeys.all, 'detail', id] as const,
-  nearbyRequests: () => [...invitationKeys.all, 'nearbyRequests'] as const,
-  forRequest: (requestId: string) => [...invitationKeys.all, 'forRequest', requestId] as const,
-};
+import { invitationKeys } from './invitation-keys';
+
+export { invitationKeys };
 
 /**
  * Hook to fetch incoming invitations for the current donor.
@@ -97,13 +90,7 @@ export function useAcceptInvitation() {
 
   return useMutation({
     mutationFn: (invitationId: string) => invitationsApi.acceptInvitation(invitationId),
-    onSuccess: () => {
-      // Accepting also claims the blood request, so its detail and lists change too
-      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
-      queryClient.invalidateQueries({ queryKey: chatKeys.all });
-      queryClient.invalidateQueries({ queryKey: requestKeys.all });
-      queryClient.invalidateQueries({ queryKey: activityKeys.all });
-    },
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 
@@ -123,9 +110,7 @@ export function useDeclineInvitation() {
       reason?: DeclineReason;
       shareReason?: boolean;
     }) => invitationsApi.declineInvitation(invitationId, reason, shareReason),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
-    },
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 
@@ -180,9 +165,7 @@ export function useSendInvitations() {
       requestId: string;
       donorIds: string[];
     }) => invitationsApi.sendInvitations(requestId, donorIds),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
-    },
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 
@@ -200,9 +183,7 @@ export function useWithdrawInvitation() {
       requestId: string;
       donorId: string;
     }) => invitationsApi.withdrawInvitation(requestId, donorId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
-    },
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 

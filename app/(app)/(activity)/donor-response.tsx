@@ -4,7 +4,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import { toApiError } from '@/api/errors';
+import { AppText, FormError } from '@/components/ui';
 import { useAnswerQuestion, useWithdrawInvitation } from '@/features/invitations/use-invitations';
 import { colors } from '@/theme';
 
@@ -31,59 +32,44 @@ export default function DonorResponseScreen() {
     distance: string;
   }>();
 
-  const [replied, setReplied] = useState(false);
-  const [withdrawn, setWithdrawn] = useState(false);
+  const [sentReply, setSentReply] = useState<string | null>(null);
   const [message, setMessage] = useState('');
 
   const answerMutation = useAnswerQuestion();
   const withdrawMutation = useWithdrawInvitation();
+  const withdrawn = withdrawMutation.isSuccess;
+  const replied = sentReply !== null;
+  // Without a question there is nothing the backend can attach a reply to
+  const canReply = !!params.questionId && !replied;
 
-  // Parse params with defaults for mock/testing
-  const donorName = params.donorName || 'Donor #3107';
-  const donorInitials = params.donorInitials || '#31';
-  const questionText = params.question || 'Is parking available near the hospital, and which entrance should I use?';
-  const bloodGroup = params.bloodGroup || 'O−';
-  const distance = params.distance || '~2.6 km';
+  const donorName = params.donorName || 'Donor';
+  const donorInitials = params.donorInitials || donorName.slice(0, 2).toUpperCase();
 
   const handleQuickReply = (text: string) => {
     setMessage(text);
   };
 
-  const handleSend = async () => {
-    if (!message.trim()) return;
+  const handleSend = () => {
+    const answer = message.trim();
+    if (!answer || !params.questionId) return;
 
-    // If we have a questionId, use the API
-    if (params.questionId) {
-      try {
-        await answerMutation.mutateAsync({
-          questionId: params.questionId,
-          answer: message.trim(),
-        });
-        setReplied(true);
-        setMessage('');
-      } catch {
-        // Error handled silently - UI remains unchanged on failure
+    answerMutation.mutate(
+      { questionId: params.questionId, answer },
+      {
+        onSuccess: () => {
+          setSentReply(answer);
+          setMessage('');
+        },
       }
-    } else {
-      // Fallback for mock/testing
-      setReplied(true);
-      setMessage('');
-    }
+    );
   };
 
-  const handleWithdraw = async () => {
+  const handleWithdraw = () => {
     if (!params.requestId || !params.donorId) return;
-
-    try {
-      await withdrawMutation.mutateAsync({
-        requestId: params.requestId,
-        donorId: params.donorId,
-      });
-      setWithdrawn(true);
-    } catch {
-      // Error handled silently - UI remains unchanged on failure
-    }
+    withdrawMutation.mutate({ requestId: params.requestId, donorId: params.donorId });
   };
+
+  const actionError = answerMutation.error ?? withdrawMutation.error;
 
   return (
     <View style={styles.container}>
@@ -107,11 +93,13 @@ export default function DonorResponseScreen() {
             </View>
             <View style={styles.donorContent}>
               <AppText style={styles.donorName}>{donorName}</AppText>
-              <AppText style={styles.donorDetails}>{distance} · 1 verified donation</AppText>
+              {params.distance && <AppText style={styles.donorDetails}>{params.distance}</AppText>}
               <View style={styles.donorBadges}>
-                <View style={styles.bloodGroupBadgeSmall}>
-                  <AppText style={styles.bloodGroupBadgeSmallText}>{bloodGroup}</AppText>
-                </View>
+                {params.bloodGroup && (
+                  <View style={styles.bloodGroupBadgeSmall}>
+                    <AppText style={styles.bloodGroupBadgeSmallText}>{params.bloodGroup}</AppText>
+                  </View>
+                )}
                 <View style={styles.warningBadge}>
                   <AppText style={styles.warningBadgeText}>Asked a question</AppText>
                 </View>
@@ -120,7 +108,9 @@ export default function DonorResponseScreen() {
           </View>
 
           {/* Request reference */}
-          <AppText style={styles.requestRef}>For request SDN-24-01874 · O− · 2 units</AppText>
+          {params.requestId && (
+            <AppText style={styles.requestRef}>For request {params.requestId.slice(0, 8)}</AppText>
+          )}
 
           {/* Messages */}
           <View style={styles.messagesContainer}>
@@ -133,20 +123,18 @@ export default function DonorResponseScreen() {
 
             {/* Incoming message - the question */}
             <View style={styles.bubbleIn}>
-              <AppText style={styles.bubbleText}>{questionText}</AppText>
+              <AppText style={styles.bubbleText}>
+                {params.question || 'This question could not be loaded.'}
+              </AppText>
             </View>
-            <AppText style={styles.timestamp}>Just now</AppText>
 
             {/* Outgoing message (shown after reply) */}
             {replied && (
               <>
                 <View style={styles.bubbleOut}>
-                  <AppText style={styles.bubbleTextOut}>
-                    Yes — parking is at the basement, use the main Panthapath gate. I&apos;ll meet you at the blood
-                    bank desk.
-                  </AppText>
+                  <AppText style={styles.bubbleTextOut}>{sentReply}</AppText>
                 </View>
-                <AppText style={styles.timestampOut}>Now · Delivered</AppText>
+                <AppText style={styles.timestampOut}>Sent</AppText>
 
                 {/* Waiting note */}
                 <View style={styles.note}>
@@ -172,8 +160,10 @@ export default function DonorResponseScreen() {
 
           <View style={{ flex: 1 }} />
 
+          {actionError && <FormError message={toApiError(actionError).message} />}
+
           {/* Quick reply pills (shown before reply) */}
-          {!replied && (
+          {canReply && (
             <View style={styles.quickReplyContainer}>
               <View style={styles.pillsRow}>
                 <Pressable
@@ -404,11 +394,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.surface,
-  },
-  timestamp: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginLeft: 4,
   },
   timestampOut: {
     fontSize: 12,

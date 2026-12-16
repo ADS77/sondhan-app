@@ -5,7 +5,8 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import { toApiError } from '@/api/errors';
+import { AppText, ErrorState, FormError } from '@/components/ui';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
 import { useScheduleRequest } from '@/features/invitations/use-invitations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
@@ -40,10 +41,10 @@ export default function ScheduleDonationScreen() {
   const [scheduledDate, setScheduledDate] = useState<Date>(getDefaultDate());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
-  const [scheduled, setScheduled] = useState(false);
 
-  const { data: request, isLoading } = useBloodRequestDetail(requestId);
+  const { data: request, isLoading, isError, refetch } = useBloodRequestDetail(requestId);
   const scheduleMutation = useScheduleRequest();
+  const scheduled = scheduleMutation.isSuccess;
 
   const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (Platform.OS === 'android') {
@@ -69,19 +70,11 @@ export default function ScheduleDonationScreen() {
     }
   };
 
-  const handleSchedule = async () => {
+  const handleSchedule = () => {
     if (!requestId) return;
 
-    try {
-      await scheduleMutation.mutateAsync({
-        requestId,
-        scheduledTime: scheduledDate.toISOString(),
-        // No donorId needed - backend uses authenticated user
-      });
-      setScheduled(true);
-    } catch {
-      // Error handled silently - UI remains unchanged on failure
-    }
+    // No donorId needed - backend uses authenticated user
+    scheduleMutation.mutate({ requestId, scheduledTime: scheduledDate.toISOString() });
   };
 
   const formatDate = (date: Date): string => {
@@ -112,6 +105,18 @@ export default function ScheduleDonationScreen() {
     return (
       <View style={[styles.container, styles.centered]}>
         <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (isError || !request) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ErrorState
+          title="Could not load this request"
+          onRetry={requestId ? () => void refetch() : () => router.back()}
+          retryLabel={requestId ? 'Try again' : 'Go back'}
+        />
       </View>
     );
   }
@@ -240,6 +245,8 @@ export default function ScheduleDonationScreen() {
                   </View>
                 </View>
               )}
+
+              {scheduleMutation.error && <FormError message={toApiError(scheduleMutation.error).message} />}
 
               {/* Schedule button */}
               <Pressable

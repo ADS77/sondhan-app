@@ -4,7 +4,8 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import { toApiError } from '@/api/errors';
+import { AppText, FormError } from '@/components/ui';
 import { useBloodRequestDetail, useCancelBloodRequest, useWithdrawAcceptance, type WithdrawalReason } from '@/features/requests/use-blood-requests';
 import { useRequestInvitations, useRenotifyDonors, type Invitation } from '@/features/invitations/use-invitations';
 import { canMarkComplete, canReviewDonation } from '@/features/donations/donation-rules';
@@ -132,6 +133,10 @@ const WITHDRAWAL_REASONS: { value: WithdrawalReason; label: string }[] = [
   { value: 'OTHER', label: 'Other reason' },
 ];
 
+const TOAST_DURATION_MS = 2600;
+
+type ToastState = { message: string; isError: boolean };
+
 export default function RequestDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -142,8 +147,7 @@ export default function RequestDetailsScreen() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState<WithdrawalReason>('SCHEDULE_CONFLICT');
-  const [showToast, setShowToast] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
+  const [toast, setToast] = useState<ToastState | null>(null);
 
   // API hooks
   const { data: request, isLoading, isError, refetch } = useBloodRequestDetail(id);
@@ -157,47 +161,54 @@ export default function RequestDetailsScreen() {
   const isDonor = !isRequester && request?.acceptances.some((a) => a.donorId === userId && a.status === 'ACTIVE');
   const myAcceptance = request?.acceptances.find((a) => a.donorId === userId);
 
-  const handleResend = async () => {
-    if (!id) return;
-    try {
-      await renotifyMutation.mutateAsync(id);
-      setToastMessage('Reminder sent to donors who haven\'t replied yet.');
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 2600);
-    } catch {
-      setToastMessage('Failed to send reminder. Try again later.');
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 2600);
-    }
+  const showToast = (message: string, isError = false) => {
+    setToast({ message, isError });
+    setTimeout(() => setToast(null), TOAST_DURATION_MS);
   };
 
-  const handleCancel = async () => {
+  const handleResend = () => {
     if (!id) return;
-    try {
-      await cancelMutation.mutateAsync(id);
-      setShowCancelModal(false);
-      setToastMessage('Request cancelled. Donors have been notified.');
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 2600);
-    } catch {
-      setShowCancelModal(false);
-    }
+    renotifyMutation.mutate(id, {
+      onSuccess: () => showToast("Reminder sent to donors who haven't replied yet."),
+      onError: (error) => showToast(toApiError(error).message, true),
+    });
   };
 
-  const handleWithdraw = async () => {
+  // Failures stay in the open modal, next to the button that caused them
+  const handleCancel = () => {
     if (!id) return;
-    try {
-      await withdrawMutation.mutateAsync({ id, reason: withdrawReason });
-      setShowWithdrawModal(false);
-      setToastMessage('You have withdrawn from this request.');
-      setShowToast(true);
-      setTimeout(() => {
-        setShowToast(false);
-        router.back();
-      }, 2600);
-    } catch {
-      setShowWithdrawModal(false);
-    }
+    cancelMutation.mutate(id, {
+      onSuccess: () => {
+        setShowCancelModal(false);
+        showToast('Request cancelled.');
+      },
+    });
+  };
+
+  const handleWithdraw = () => {
+    if (!id) return;
+    withdrawMutation.mutate(
+      { id, reason: withdrawReason },
+      {
+        onSuccess: () => {
+          setShowWithdrawModal(false);
+          showToast('You have withdrawn from this request.');
+          setTimeout(() => router.back(), TOAST_DURATION_MS);
+        },
+      }
+    );
+  };
+
+  const closeCancelModal = () => {
+    if (cancelMutation.isPending) return;
+    setShowCancelModal(false);
+    cancelMutation.reset();
+  };
+
+  const closeWithdrawModal = () => {
+    if (withdrawMutation.isPending) return;
+    setShowWithdrawModal(false);
+    withdrawMutation.reset();
   };
 
   const canConfirm = canReviewDonation(request, userId);
@@ -607,13 +618,16 @@ export default function RequestDetailsScreen() {
                 </AppText>
               </Pressable>
 
-              <Pressable
-                style={styles.cancelButton}
-                onPress={() => setShowCancelModal(true)}
-                accessibilityRole="button"
-              >
-                <AppText style={styles.cancelButtonText}>Cancel request</AppText>
-              </Pressable>
+              {/* The backend only cancels requests that are still looking for donors */}
+              {request.status === 'PENDING' && (
+                <Pressable
+                  style={styles.cancelButton}
+                  onPress={() => setShowCancelModal(true)}
+                  accessibilityRole="button"
+                >
+                  <AppText style={styles.cancelButtonText}>Cancel request</AppText>
+                </Pressable>
+              )}
             </>
           )}
 
@@ -674,9 +688,9 @@ export default function RequestDetailsScreen() {
       </ScrollView>
 
       {/* Cancel Modal */}
-      <Modal visible={showCancelModal} transparent animationType="fade">
+      <Modal visible={showCancelModal} transparent animationType="fade" onRequestClose={closeCancelModal}>
         <View style={styles.modalOverlay}>
-          <Pressable style={styles.scrim} onPress={() => setShowCancelModal(false)} />
+          <Pressable style={styles.scrim} onPress={closeCancelModal} />
           <View style={styles.modalContent}>
             <AppText style={styles.modalTitle}>Cancel this request?</AppText>
             <AppText style={styles.modalText}>
@@ -688,10 +702,11 @@ export default function RequestDetailsScreen() {
                 <AppText style={styles.reasonInputText}>Blood arranged elsewhere</AppText>
               </View>
             </View>
+            {cancelMutation.error && <FormError message={toApiError(cancelMutation.error).message} />}
             <View style={styles.modalButtons}>
               <Pressable
                 style={styles.modalButtonSecondary}
-                onPress={() => setShowCancelModal(false)}
+                onPress={closeCancelModal}
                 disabled={cancelMutation.isPending}
                 accessibilityRole="button"
               >
@@ -715,9 +730,9 @@ export default function RequestDetailsScreen() {
       </Modal>
 
       {/* Withdraw Modal - for donors to withdraw their acceptance */}
-      <Modal visible={showWithdrawModal} transparent animationType="fade">
+      <Modal visible={showWithdrawModal} transparent animationType="fade" onRequestClose={closeWithdrawModal}>
         <View style={styles.modalOverlay}>
-          <Pressable style={styles.scrim} onPress={() => setShowWithdrawModal(false)} />
+          <Pressable style={styles.scrim} onPress={closeWithdrawModal} />
           <View style={styles.modalContent}>
             <AppText style={styles.modalTitle}>Withdraw from request?</AppText>
             <AppText style={styles.modalText}>
@@ -745,10 +760,11 @@ export default function RequestDetailsScreen() {
                 ))}
               </View>
             </View>
+            {withdrawMutation.error && <FormError message={toApiError(withdrawMutation.error).message} />}
             <View style={styles.modalButtons}>
               <Pressable
                 style={styles.modalButtonSecondary}
-                onPress={() => setShowWithdrawModal(false)}
+                onPress={closeWithdrawModal}
                 disabled={withdrawMutation.isPending}
                 accessibilityRole="button"
               >
@@ -772,12 +788,19 @@ export default function RequestDetailsScreen() {
       </Modal>
 
       {/* Toast */}
-      {showToast && (
-        <View style={styles.toast}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#7FD6A8" strokeWidth={2.4}>
-            <Path d="M5 12l5 5L20 7" />
+      {toast && (
+        <View style={styles.toast} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <Svg
+            width={20}
+            height={20}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={toast.isError ? colors.primaryMuted : '#7FD6A8'}
+            strokeWidth={2.4}
+          >
+            <Path d={toast.isError ? 'M12 8v5M12 16h.01' : 'M5 12l5 5L20 7'} />
           </Svg>
-          <AppText style={styles.toastText}>{toastMessage}</AppText>
+          <AppText style={styles.toastText}>{toast.message}</AppText>
         </View>
       )}
     </View>

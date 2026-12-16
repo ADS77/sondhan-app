@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { toApiError } from '@/api/errors';
 import { AppText } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useAvailabilityToggle } from '@/features/profile/use-profile-edit';
@@ -68,7 +69,9 @@ export default function ProfileScreen() {
   const email = profile?.email ?? '';
 
   const handleAvailabilityToggle = () => {
-    availabilityToggle.mutate(!isAvailable);
+    availabilityToggle.mutate(!isAvailable, {
+      onError: (error) => Alert.alert('Could not update availability', toApiError(error).message),
+    });
   };
 
   const handleLogout = async () => {

@@ -12,7 +12,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { AppText, ErrorState, LoadingState, ScreenContainer } from '@/components/ui';
+import { toApiError } from '@/api/errors';
+import { AppText, ErrorState, FormError, LoadingState, ScreenContainer } from '@/components/ui';
 import {
   useChatMessages,
   useSendMessage,
@@ -73,9 +74,9 @@ export default function ChatScreen() {
   const [chatId, setChatId] = useState<string | null>(null);
   const [counterpartName, setCounterpartName] = useState<string>(paramCounterpartName || 'Chat');
 
-  // Open chat on mount
+  // Open chat on mount. Only while idle: a failure must wait for the user's retry, not loop.
   useEffect(() => {
-    if (requestId && !chatId && !openChatMutation.isPending) {
+    if (requestId && !chatId && openChatMutation.isIdle) {
       openChatMutation.mutate(requestId, {
         onSuccess: (chat) => {
           setChatId(chat.chatId);
@@ -109,16 +110,27 @@ export default function ChatScreen() {
   const isLoading = openChatMutation.isPending || (!chatId && !openChatMutation.isError) || isLoadingMessages;
   const error = openChatMutation.error || messagesError;
 
+  const handleRetry = () => {
+    if (chatId) {
+      void refetch();
+      return;
+    }
+    openChatMutation.reset(); // back to idle, so the effect opens the chat again
+  };
+
   const handleQuickReply = (text: string) => {
     if (!chatId) return;
     sendMutation.mutate({ chatId, body: text });
   };
 
   const handleSend = () => {
-    if (inputText.trim() && chatId) {
-      sendMutation.mutate({ chatId, body: inputText.trim() });
-      setInputText('');
-    }
+    const body = inputText.trim();
+    if (!body || !chatId) return;
+    // Keep the text until it is sent, and keep anything typed in the meantime
+    sendMutation.mutate(
+      { chatId, body },
+      { onSuccess: () => setInputText((current) => (current.trim() === body ? '' : current)) }
+    );
   };
 
   const participantName = counterpartName || 'Chat';
@@ -137,8 +149,8 @@ export default function ChatScreen() {
       <ScreenContainer>
         <ErrorState
           title="Failed to load messages"
-          description="Could not load the conversation. Please try again."
-          onRetry={() => void refetch()}
+          description={toApiError(error).message}
+          onRetry={handleRetry}
         />
       </ScreenContainer>
     );
@@ -240,6 +252,8 @@ export default function ChatScreen() {
             ))}
           </View>
         </ScrollView>
+
+        {sendMutation.error && <FormError message={toApiError(sendMutation.error).message} />}
 
         {/* Input row */}
         <View style={styles.inputRow}>

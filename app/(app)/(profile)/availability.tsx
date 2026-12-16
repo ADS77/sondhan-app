@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { toApiError } from '@/api/errors';
 import { AppText } from '@/components/ui';
 import { useAvailabilityToggle, useLocationUpdate } from '@/features/profile/use-profile-edit';
 import { useLocation } from '@/hooks/use-location';
@@ -60,7 +61,9 @@ export default function AvailabilityScreen() {
   const locationDisplay = [city, district].filter(Boolean).join(', ') || 'Location not set';
 
   const handleToggleAvailability = useCallback(() => {
-    availabilityToggle.mutate(!isAvailable);
+    availabilityToggle.mutate(!isAvailable, {
+      onError: (error) => Alert.alert('Could not update availability', toApiError(error).message),
+    });
   }, [availabilityToggle, isAvailable]);
 
   const handleUpdateLocation = useCallback(async () => {

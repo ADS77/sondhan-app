@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   donationsApi,
@@ -8,26 +8,11 @@ import {
   type ApprovalRequest,
   type DisputeRequest,
 } from '@/api/donations-api';
-import { activityKeys } from '@/features/activity/use-activity';
-import { chatKeys } from '@/features/chat/use-chat';
-import { invitationKeys } from '@/features/invitations/use-invitations';
-import { requestKeys } from '@/features/requests/request-keys';
+import { invalidateRequestState } from '@/features/requests/invalidate-request-state';
 
-/** Query keys for donations */
-export const donationKeys = {
-  all: ['donations'] as const,
-  history: () => [...donationKeys.all, 'history'] as const,
-  stats: (donorId: string) => [...donationKeys.all, 'stats', donorId] as const,
-};
+import { donationKeys } from './donation-keys';
 
-/** Every donation transition also changes the blood request, its chat and the lists built from it. */
-function invalidateDonationState(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: donationKeys.all });
-  void queryClient.invalidateQueries({ queryKey: requestKeys.all });
-  void queryClient.invalidateQueries({ queryKey: activityKeys.all });
-  void queryClient.invalidateQueries({ queryKey: invitationKeys.all });
-  void queryClient.invalidateQueries({ queryKey: chatKeys.all });
-}
+export { donationKeys };
 
 /**
  * Hook to fetch the current user's donation history.
@@ -65,7 +50,7 @@ export function useMarkComplete() {
       requestId: string;
       body?: MarkCompleteRequest;
     }) => donationsApi.markComplete(requestId, body),
-    onSuccess: () => invalidateDonationState(queryClient),
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 
@@ -83,7 +68,7 @@ export function useApproveDonation() {
       requestId: string;
       body?: ApprovalRequest;
     }) => donationsApi.approveDonation(requestId, body),
-    onSuccess: () => invalidateDonationState(queryClient),
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 
@@ -101,7 +86,7 @@ export function useDisputeDonation() {
       requestId: string;
       body: DisputeRequest;
     }) => donationsApi.disputeDonation(requestId, body),
-    onSuccess: () => invalidateDonationState(queryClient),
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 

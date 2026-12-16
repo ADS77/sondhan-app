@@ -7,8 +7,9 @@ import {
   type CreateBloodRequestDto,
   type WithdrawalReason,
 } from '@/api/requests-api';
-import { invitationKeys } from '@/features/invitations/use-invitations';
-import { requestKeys } from '@/features/requests/request-keys';
+
+import { invalidateRequestState } from './invalidate-request-state';
+import { requestKeys } from './request-keys';
 
 export { requestKeys };
 
@@ -64,10 +65,7 @@ export function useCreateBloodRequest() {
 
   return useMutation({
     mutationFn: (request: CreateBloodRequestDto) => requestsApi.createBloodRequest(request),
-    onSuccess: () => {
-      // Invalidate all request lists
-      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
-    },
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 
@@ -79,11 +77,7 @@ export function useCancelBloodRequest() {
 
   return useMutation({
     mutationFn: (id: string) => requestsApi.cancelBloodRequest(id),
-    onSuccess: (_, id) => {
-      // Invalidate detail and lists
-      queryClient.invalidateQueries({ queryKey: requestKeys.detail(id) });
-      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
-    },
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 
@@ -95,11 +89,7 @@ export function useAcceptBloodRequest() {
 
   return useMutation({
     mutationFn: (id: string) => requestsApi.acceptBloodRequest(id),
-    onSuccess: (_, id) => {
-      // Invalidate detail and lists
-      queryClient.invalidateQueries({ queryKey: requestKeys.detail(id) });
-      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
-    },
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 
@@ -120,13 +110,7 @@ export function useWithdrawAcceptance() {
       id: string;
       reason?: WithdrawalReason;
     }) => requestsApi.withdrawAcceptance(id, reason),
-    onSuccess: (_, { id }) => {
-      // Invalidate request detail and lists
-      queryClient.invalidateQueries({ queryKey: requestKeys.detail(id) });
-      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
-      // Also invalidate invitations since status may change
-      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
-    },
+    onSuccess: () => invalidateRequestState(queryClient),
   });
 }
 
