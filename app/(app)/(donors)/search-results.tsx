@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
+import { toApiError } from '@/api/errors';
 import { AppText } from '@/components/ui';
 import { useDonorSearch } from '@/features/donors/use-donor-search';
 import { useSendInvitations } from '@/features/invitations/use-invitations';
@@ -105,14 +106,13 @@ export default function SearchResultsScreen() {
         setToastMessage('Invitation sent! We\'ll notify you when they respond.');
         setShowToast(true);
         setTimeout(() => setShowToast(false), 2600);
-      } catch {
-        setToastMessage('Failed to send invitation. Please try again.');
+      } catch (sendError: unknown) {
+        setToastMessage(toApiError(sendError).message);
         setShowToast(true);
         setTimeout(() => setShowToast(false), 2600);
       }
     } else {
-      // No request linked - prompt to create one first or show info
-      setSentRequests(new Set([...sentRequests, donorId]));
+      // No request linked, so nothing was sent
       setToastMessage('Create a blood request first to invite donors.');
       setShowToast(true);
       setTimeout(() => setShowToast(false), 2600);

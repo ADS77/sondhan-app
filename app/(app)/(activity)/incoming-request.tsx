@@ -3,7 +3,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppHeader, AppText } from '@/components/ui';
+import { toApiError } from '@/api/errors';
+import { AppHeader, AppText, FormError } from '@/components/ui';
 import {
   useInvitationDetail,
   useInvitationByRequestId,
@@ -126,6 +127,8 @@ export default function IncomingRequestScreen() {
   // Unified accept mutation state
   const acceptMutation = isDirectRequestMode ? acceptRequestMutation : acceptInvitationMutation;
 
+  const actionError = acceptMutation.error ?? declineMutation.error ?? askMutation.error;
+
   const handleAccept = useCallback(async () => {
     if (isDirectRequestMode) {
       // Direct request acceptance - no invitation exists
@@ -134,7 +137,7 @@ export default function IncomingRequestScreen() {
         await acceptRequestMutation.mutateAsync(requestIdFromParam);
         setState('accepted');
       } catch {
-        // Error handled silently - UI remains unchanged on failure
+        // Shown through actionError
       }
     } else {
       // Standard invitation acceptance
@@ -143,7 +146,7 @@ export default function IncomingRequestScreen() {
         await acceptInvitationMutation.mutateAsync(invitationId);
         setState('accepted');
       } catch {
-        // Error handled silently - UI remains unchanged on failure
+        // Shown through actionError
       }
     }
   }, [isDirectRequestMode, requestIdFromParam, invitationId, acceptRequestMutation, acceptInvitationMutation]);
@@ -160,7 +163,7 @@ export default function IncomingRequestScreen() {
       });
       router.back();
     } catch {
-      // Error handled silently - stay on page on failure
+      // Shown through actionError
     }
   }, [invitationId, selectedReason, declineMutation, router]);
 
@@ -176,7 +179,7 @@ export default function IncomingRequestScreen() {
       setState('pending');
       setQuestion('');
     } catch {
-      // Error handled silently - UI remains unchanged on failure
+      // Shown through actionError
     }
   }, [invitationId, question, askMutation]);
 
@@ -385,10 +388,11 @@ export default function IncomingRequestScreen() {
               <Path d="M12 11v5M12 8h.01" />
             </Svg>
             <AppText style={styles.noteText}>
-              Your last recorded donation was 2 Aug 2026 (~3.5 months ago). If unsure about eligibility, check
-              with the hospital&apos;s blood bank staff before donating.
+              If unsure about eligibility, check with the hospital&apos;s blood bank staff before donating.
             </AppText>
           </View>
+
+          {actionError && <FormError message={toApiError(actionError).message} />}
 
           {/* Pending state - action buttons */}
           {effectiveState === 'pending' && (
@@ -509,6 +513,14 @@ export default function IncomingRequestScreen() {
                     <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
                   </Svg>
                   <AppText style={styles.openChatButtonText}>Open chat</AppText>
+                </Pressable>
+                <Pressable
+                  style={styles.openChatButton}
+                  onPress={() => router.push(`/(requests)/${displayData.requestId}` as any)}
+                  accessibilityRole="button"
+                  accessibilityHint="Mark the donation complete or withdraw from there"
+                >
+                  <AppText style={styles.openChatButtonText}>View request</AppText>
                 </Pressable>
               </View>
             </View>

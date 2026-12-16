@@ -117,9 +117,7 @@ function getNotificationText(notification: Notification): string {
     case 'DONATION_APPROVED':
       return payload.message || 'Your donation was confirmed. Thank you!';
     case 'DONATION_DISPUTED':
-      return payload.requestId
-        ? `A donation completion for ${payload.requestId} was disputed. Add your clarification.`
-        : 'A donation was disputed';
+      return 'The requester reported a problem with your donation. Tap for details.';
     case 'LOCATION_RECONFIRMATION':
       return "It's been a while since you updated your location. Update availability?";
     case 'DIGEST':
@@ -194,7 +192,8 @@ function getNotificationHref(notification: Notification): string {
     case 'DONATION_APPROVED':
       return '/(activity)/donation-history';
     case 'DONATION_DISPUTED':
-      return refId ? `/(activity)/dispute?id=${refId}` : '/(activity)/dispute';
+      // Sent to the donor; only the requester can use the dispute form
+      return refId ? `/(requests)/${refId}` : '/(activity)';
     case 'LOCATION_RECONFIRMATION':
       return '/(profile)/availability';
     case 'DOCUMENT_VERIFIED':

@@ -1,9 +1,12 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
+import { canMarkComplete } from '@/features/donations/donation-rules';
+import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
+import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
 
 /**
@@ -17,6 +20,9 @@ type SheetMode = 'menu' | 'phone';
 
 export default function ShareSheetScreen() {
   const router = useRouter();
+  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
+  const userId = useSessionStore((s) => s.profile?.id);
+  const { data: request } = useBloodRequestDetail(requestId);
   const [mode, setMode] = useState<SheetMode>('menu');
 
   return (
@@ -97,24 +103,28 @@ export default function ShareSheetScreen() {
               </Pressable>
             </View>
 
-            <AppText style={styles.sectionLabel}>Donor actions</AppText>
+            {canMarkComplete(request, userId) && (
+              <>
+                <AppText style={styles.sectionLabel}>Donor actions</AppText>
 
-            {/* Mark complete button */}
-            <Pressable
-              style={styles.markCompleteCard}
-              onPress={() => router.push('/(activity)/mark-complete' as any)}
-              accessibilityRole="button"
-            >
-              <View style={styles.iconContainerSuccess}>
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#2E9D65" strokeWidth={2.4}>
-                  <Path d="M5 12l5 5L20 7" />
-                </Svg>
-              </View>
-              <View style={styles.listItemContent}>
-                <AppText style={styles.listItemTitle}>Mark donation as completed</AppText>
-                <AppText style={styles.listItemSubtitle}>The requester will be asked to confirm</AppText>
-              </View>
-            </Pressable>
+                {/* Mark complete button */}
+                <Pressable
+                  style={styles.markCompleteCard}
+                  onPress={() => router.replace({ pathname: '/(activity)/mark-complete', params: { requestId } } as any)}
+                  accessibilityRole="button"
+                >
+                  <View style={styles.iconContainerSuccess}>
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#2E9D65" strokeWidth={2.4}>
+                      <Path d="M5 12l5 5L20 7" />
+                    </Svg>
+                  </View>
+                  <View style={styles.listItemContent}>
+                    <AppText style={styles.listItemTitle}>Mark donation as completed</AppText>
+                    <AppText style={styles.listItemSubtitle}>The requester will be asked to confirm</AppText>
+                  </View>
+                </Pressable>
+              </>
+            )}
           </>
         )}
 

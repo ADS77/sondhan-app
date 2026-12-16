@@ -6,7 +6,9 @@ import {
   type NearbyRequest,
   type DeclineReason,
 } from '@/api/invitations-api';
+import { activityKeys } from '@/features/activity/use-activity';
 import { chatKeys } from '@/features/chat/use-chat';
+import { requestKeys } from '@/features/requests/request-keys';
 
 /** Query keys for invitations */
 export const invitationKeys = {
@@ -96,9 +98,11 @@ export function useAcceptInvitation() {
   return useMutation({
     mutationFn: (invitationId: string) => invitationsApi.acceptInvitation(invitationId),
     onSuccess: () => {
-      // Invalidate invitations and conversations
+      // Accepting also claims the blood request, so its detail and lists change too
       queryClient.invalidateQueries({ queryKey: invitationKeys.all });
       queryClient.invalidateQueries({ queryKey: chatKeys.all });
+      queryClient.invalidateQueries({ queryKey: requestKeys.all });
+      queryClient.invalidateQueries({ queryKey: activityKeys.all });
     },
   });
 }

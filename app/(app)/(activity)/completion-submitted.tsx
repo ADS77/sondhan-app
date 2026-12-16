@@ -1,9 +1,11 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
+import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
+import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
 
 /**
@@ -16,6 +18,10 @@ import { colors } from '@/theme';
 export default function CompletionSubmittedScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
+  const firstName = useSessionStore((s) => s.profile?.firstName);
+  const { data: request } = useBloodRequestDetail(requestId);
+  const submittedAt = request?.timeline.completionRequestedAt;
 
   return (
     <View style={styles.container}>
@@ -50,9 +56,9 @@ export default function CompletionSubmittedScreen() {
                 />
               </Svg>
             </View>
-            <AppText style={styles.heroTitle}>Thank you, Farhana</AppText>
+            <AppText style={styles.heroTitle}>{firstName ? `Thank you, ${firstName}` : 'Thank you'}</AppText>
             <AppText style={styles.heroDescription}>
-              Your donation has been submitted. Nusrat J. has been asked to confirm it.
+              Your donation has been submitted. {request?.requester.name || 'The requester'} has been asked to confirm it.
             </AppText>
           </View>
 
@@ -75,7 +81,9 @@ export default function CompletionSubmittedScreen() {
                 </View>
                 <View style={styles.timelineContent}>
                   <AppText style={styles.timelineTitle}>Submitted by donor</AppText>
-                  <AppText style={styles.timelineSubtitle}>Today, 9:52 AM · slip attached</AppText>
+                  {submittedAt && (
+                    <AppText style={styles.timelineSubtitle}>{new Date(submittedAt).toLocaleString()}</AppText>
+                  )}
                 </View>
               </View>
 
@@ -83,7 +91,6 @@ export default function CompletionSubmittedScreen() {
                 <View style={styles.timelineDot} />
                 <View style={styles.timelineContent}>
                   <AppText style={styles.timelineTitle}>Awaiting requester confirmation</AppText>
-                  <AppText style={styles.timelineSubtitle}>Usually within a day · we&apos;ll remind them</AppText>
                 </View>
               </View>
 
@@ -123,13 +130,15 @@ export default function CompletionSubmittedScreen() {
             >
               <AppText style={styles.primaryButtonText}>View donation history</AppText>
             </Pressable>
-            <Pressable
-              style={styles.secondaryButton}
-              onPress={() => router.push('/(activity)/chat/1' as any)}
-              accessibilityRole="button"
-            >
-              <AppText style={styles.secondaryButtonText}>Back to chat</AppText>
-            </Pressable>
+            {requestId && (
+              <Pressable
+                style={styles.secondaryButton}
+                onPress={() => router.replace(`/(activity)/chat/${requestId}` as any)}
+                accessibilityRole="button"
+              >
+                <AppText style={styles.secondaryButtonText}>Back to chat</AppText>
+              </Pressable>
+            )}
           </View>
         </View>
       </ScrollView>

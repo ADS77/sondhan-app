@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { AppText } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useLocation, formatLocationDisplay } from '@/hooks/use-location';
-import { BLOOD_GROUPS } from '@/types/domain';
+import { BLOOD_GROUPS, type BloodGroup } from '@/types/domain';
 import { colors } from '@/theme';
 
 /**
@@ -17,8 +17,27 @@ import { colors } from '@/theme';
  * Search form for finding blood donors with filters.
  */
 export default function FindDonorsScreen() {
+  const { bloodGroup, requestId } = useLocalSearchParams<{ bloodGroup?: string; requestId?: string }>();
+
+  // The tab stays mounted, so remount the form when it is opened for another request
+  return (
+    <FindDonorsForm
+      key={requestId ?? 'no-request'}
+      initialBloodGroup={BLOOD_GROUPS.find((group) => group === bloodGroup)}
+      requestId={requestId}
+    />
+  );
+}
+
+type FindDonorsFormProps = {
+  initialBloodGroup?: BloodGroup;
+  /** When set, found donors are invited to this request. */
+  requestId?: string;
+};
+
+function FindDonorsForm({ initialBloodGroup = 'O_NEGATIVE', requestId }: FindDonorsFormProps) {
   const insets = useSafeAreaInsets();
-  const [selectedBloodGroup, setSelectedBloodGroup] = useState('O_NEGATIVE');
+  const [selectedBloodGroup, setSelectedBloodGroup] = useState<BloodGroup>(initialBloodGroup);
   const [units, setUnits] = useState(2);
   const [locationMode, setLocationMode] = useState<'current' | 'manual'>('current');
   const [selectedRadius, setSelectedRadius] = useState('10 km');
@@ -63,6 +82,7 @@ export default function FindDonorsScreen() {
       pathname: '/(donors)/search-results',
       params: {
         bloodGroup: selectedBloodGroup,
+        ...(requestId && { requestId }),
         units: units.toString(),
         radiusKm: radiusKm.toString(),
         isAvailable: availableOnly ? 'true' : 'false',
@@ -75,7 +95,7 @@ export default function FindDonorsScreen() {
   };
 
   const handleReset = () => {
-    setSelectedBloodGroup('O_NEGATIVE');
+    setSelectedBloodGroup(initialBloodGroup);
     setUnits(2);
     setLocationMode('current');
     setSelectedRadius('10 km');
@@ -106,6 +126,20 @@ export default function FindDonorsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+        {requestId && (
+          <View style={styles.requestBanner}>
+            <AppText style={styles.requestBannerText}>Inviting donors to your request</AppText>
+            <Pressable
+              onPress={() => router.setParams({ requestId: undefined, bloodGroup: undefined } as any)}
+              accessibilityRole="button"
+              accessibilityLabel="Stop inviting to this request"
+              hitSlop={12}
+            >
+              <AppText style={styles.requestBannerAction}>Clear</AppText>
+            </Pressable>
+          </View>
+        )}
+
         {/* Blood group needed */}
         <View style={styles.fieldContainer}>
           <AppText style={styles.fieldLabel}>
@@ -468,6 +502,24 @@ export default function FindDonorsScreen() {
 }
 
 const styles = StyleSheet.create({
+  requestBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.primaryLight,
+  },
+  requestBannerText: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.navy,
+  },
+  requestBannerAction: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primaryDark,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.background,

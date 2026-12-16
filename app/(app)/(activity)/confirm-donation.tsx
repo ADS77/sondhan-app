@@ -4,10 +4,13 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import { toApiError } from '@/api/errors';
+import { AppText, ErrorState, FormError } from '@/components/ui';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
+import { canReviewDonation, getAcceptedDonorName } from '@/features/donations/donation-rules';
 import { useApproveDonation } from '@/features/donations/use-donations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
+import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
 
 /**
@@ -29,37 +32,54 @@ function getInitials(name: string): string {
 export default function ConfirmDonationScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ requestId: string; donorName?: string }>();
-  const requestId = params.requestId;
-  const donorName = params.donorName || 'Donor';
+  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
+  const userId = useSessionStore((s) => s.profile?.id);
 
-  const [confirmed, setConfirmed] = useState(false);
   const [selectedThankYou, setSelectedThankYou] = useState<string | null>(null);
   const [rating, setRating] = useState<number>(0);
 
-  const { data: request, isLoading } = useBloodRequestDetail(requestId);
+  const { data: request, isLoading, isError, refetch } = useBloodRequestDetail(requestId);
   const approveMutation = useApproveDonation();
+  const confirmed = approveMutation.isSuccess || request?.status === 'FULFILLED';
+  const donorName = getAcceptedDonorName(request);
+  const thankYouOptions = ['Thank you for helping.', `You're a hero, ${donorName}.`];
 
-  const handleConfirm = async () => {
+  const handleConfirm = () => {
     if (!requestId) return;
-    try {
-      await approveMutation.mutateAsync({
-        requestId,
-        body: {
-          rating: rating > 0 ? rating : undefined,
-          thankYouMessage: selectedThankYou || undefined,
-        },
-      });
-      setConfirmed(true);
-    } catch {
-      // Error handled silently - UI remains unchanged on failure
-    }
+    approveMutation.mutate({
+      requestId,
+      body: {
+        rating: rating > 0 ? rating : undefined,
+        review: selectedThankYou ?? undefined,
+      },
+    });
   };
 
   if (isLoading) {
     return (
       <View style={[styles.container, styles.centered]}>
         <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ErrorState title="Could not load this donation" onRetry={() => void refetch()} />
+      </View>
+    );
+  }
+
+  if (!request || (!confirmed && !canReviewDonation(request, userId))) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ErrorState
+          title="Nothing to confirm"
+          description="You can confirm a donation after the donor marks it as completed."
+          onRetry={() => router.back()}
+          retryLabel="Go back"
+        />
       </View>
     );
   }
@@ -106,7 +126,7 @@ export default function ConfirmDonationScreen() {
               <View style={styles.donorInfo}>
                 <AppText style={styles.donorName}>{donorName}</AppText>
                 <AppText style={styles.donorDetails}>
-                  Donor · {request ? formatBloodGroup(request.bloodGroup) : '?'}
+                  Donor · {formatBloodGroup(request.bloodGroup)}
                 </AppText>
               </View>
               <View style={confirmed ? styles.verifiedBadge : styles.awaitingBadge}>
@@ -122,25 +142,25 @@ export default function ConfirmDonationScreen() {
               <View style={styles.detailItem}>
                 <AppText style={styles.detailLabel}>Donation date</AppText>
                 <AppText style={styles.detailValue}>
-                  {request ? new Date(request.requestTime).toLocaleDateString() : 'Unknown'}
+                  {request.timeline.donatedAt ? new Date(request.timeline.donatedAt).toLocaleDateString() : 'Unknown'}
                 </AppText>
               </View>
               <View style={styles.detailItem}>
                 <AppText style={styles.detailLabel}>Request</AppText>
-                <AppText style={styles.detailValue}>{requestId?.slice(0, 12) || 'Unknown'}</AppText>
+                <AppText style={styles.detailValue}>{request.id.slice(0, 12)}</AppText>
               </View>
             </View>
 
             <View style={styles.detailItem}>
               <AppText style={styles.detailLabel}>Hospital</AppText>
               <AppText style={styles.detailValue}>
-                {request?.location?.address || request?.location?.city || 'Unknown location'}
+                {request.location.address || request.location.city}
               </AppText>
             </View>
 
-            {request?.message && (
+            {request.message && (
               <View style={styles.detailItem}>
-                <AppText style={styles.detailLabel}>Note</AppText>
+                <AppText style={styles.detailLabel}>Your request message</AppText>
                 <AppText style={styles.noteText}>&quot;{request.message}&quot;</AppText>
               </View>
             )}
@@ -158,7 +178,11 @@ export default function ConfirmDonationScreen() {
                 </View>
                 <View style={styles.timelineContent}>
                   <AppText style={styles.timelineTitle}>Submitted by donor</AppText>
-                  <AppText style={styles.timelineSubtitle}>Today, 1:40 PM</AppText>
+                  {request.timeline.completionRequestedAt && (
+                    <AppText style={styles.timelineSubtitle}>
+                      {new Date(request.timeline.completionRequestedAt).toLocaleString()}
+                    </AppText>
+                  )}
                 </View>
               </View>
 
@@ -173,9 +197,6 @@ export default function ConfirmDonationScreen() {
                 <View style={styles.timelineContent}>
                   <AppText style={styles.timelineTitle}>
                     {confirmed ? 'Confirmed by you' : 'Awaiting your confirmation'}
-                  </AppText>
-                  <AppText style={styles.timelineSubtitle}>
-                    {confirmed ? 'Just now' : 'Reminder in 12 h'}
                   </AppText>
                 </View>
               </View>
@@ -242,12 +263,28 @@ export default function ConfirmDonationScreen() {
                 )}
               </View>
 
+              <View style={styles.thanksPills} accessibilityRole="radiogroup">
+                {thankYouOptions.map((message) => (
+                  <Pressable
+                    key={message}
+                    style={[styles.thanksPill, selectedThankYou === message && styles.thanksPillSelected]}
+                    onPress={() => setSelectedThankYou(selectedThankYou === message ? null : message)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selectedThankYou === message }}
+                  >
+                    <AppText style={styles.thanksPillText}>{message}</AppText>
+                  </Pressable>
+                ))}
+              </View>
+
               <AppText style={styles.disclaimerText}>
                 Confirming means the donation happened as described. It doesn&apos;t certify the blood was medically
                 used — that&apos;s the hospital&apos;s record.
               </AppText>
 
               <View style={{ flex: 1 }} />
+
+              {approveMutation.error && <FormError message={toApiError(approveMutation.error).message} />}
 
               <View style={styles.actions}>
                 <Pressable
@@ -269,7 +306,8 @@ export default function ConfirmDonationScreen() {
                 </Pressable>
                 <Pressable
                   style={styles.reportButton}
-                  onPress={() => router.push('/(activity)/dispute' as any)}
+                  onPress={() => router.push({ pathname: '/(activity)/dispute', params: { requestId } } as any)}
+                  disabled={approveMutation.isPending}
                   accessibilityRole="button"
                 >
                   <AppText style={styles.reportButtonText}>Report a problem</AppText>
@@ -284,22 +322,8 @@ export default function ConfirmDonationScreen() {
               <View style={styles.successCard}>
                 <AppText style={styles.successTitle}>Donation verified</AppText>
                 <AppText style={styles.successText}>
-                  {donorName}&apos;s history, your request and community impact have been updated. Want to say thanks?
+                  {donorName}&apos;s history, your request and community impact have been updated.
                 </AppText>
-                <View style={styles.thanksPills}>
-                  <Pressable
-                    style={[styles.thanksPill, selectedThankYou === 'Thank you for helping.' && styles.thanksPillSelected]}
-                    onPress={() => setSelectedThankYou('Thank you for helping.')}
-                  >
-                    <AppText style={styles.thanksPillText}>Thank you for helping.</AppText>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.thanksPill, selectedThankYou === `You're a hero, ${donorName}.` && styles.thanksPillSelected]}
-                    onPress={() => setSelectedThankYou(`You're a hero, ${donorName}.`)}
-                  >
-                    <AppText style={styles.thanksPillText}>You&apos;re a hero, {donorName}.</AppText>
-                  </Pressable>
-                </View>
               </View>
 
               <Pressable

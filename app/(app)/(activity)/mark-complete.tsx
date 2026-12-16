@@ -5,36 +5,48 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import { toApiError } from '@/api/errors';
+import { AppText, ErrorState, FormError } from '@/components/ui';
 import { useBloodRequestDetail } from '@/features/requests/use-blood-requests';
+import {
+  buildCompletionNotes,
+  canMarkComplete,
+  MAX_DONATION_TEXT_LENGTH,
+} from '@/features/donations/donation-rules';
 import { useMarkComplete } from '@/features/donations/use-donations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
+import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
 
 /**
  * 23 Mark Complete Screen
  * Design reference: MarkComplete.dc.html
  *
- * Form for donors to mark a donation as completed with details and optional receipt.
+ * Form for donors to mark a donation as completed with its date, place and an optional note.
  */
+
+/** Hospital and note share one backend field, so their limits add up to less than it allows. */
+const MAX_HOSPITAL_LENGTH = 150;
+const MAX_NOTE_LENGTH = MAX_DONATION_TEXT_LENGTH - MAX_HOSPITAL_LENGTH - 'Hospital: \n'.length;
 
 export default function MarkCompleteScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ requestId: string }>();
-  const requestId = params.requestId;
+  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
+  const userId = useSessionStore((s) => s.profile?.id);
 
-  const [hasFile, setHasFile] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [note, setNote] = useState('');
-  const [hospitalName, setHospitalName] = useState('');
+  /** null until edited, so the request's location shows as the default but can still be cleared. */
+  const [editedHospital, setEditedHospital] = useState<string | null>(null);
 
   // Date and time state
   const [donationDate, setDonationDate] = useState<Date>(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
 
-  const { data: request, isLoading } = useBloodRequestDetail(requestId);
+  const { data: request, isLoading, isError, refetch } = useBloodRequestDetail(requestId);
+  const hospitalName = editedHospital ?? (request?.location.address || request?.location.city || '');
   const markCompleteMutation = useMarkComplete();
 
   const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
@@ -75,29 +87,49 @@ export default function MarkCompleteScreen() {
     });
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (!requestId) return;
-    try {
-      await markCompleteMutation.mutateAsync({
+    markCompleteMutation.mutate(
+      {
         requestId,
         body: {
-          note: note || undefined,
-          hospitalName: hospitalName || request?.location?.address || undefined,
           donatedAt: donationDate.toISOString(),
+          notes: buildCompletionNotes(hospitalName, note),
         },
-      });
-      setShowModal(false);
-      router.push('/(activity)/completion-submitted' as any);
-    } catch {
-      setShowModal(false);
-      // Error handled silently - modal closes on failure
-    }
+      },
+      {
+        onSuccess: () =>
+          router.replace({ pathname: '/(activity)/completion-submitted', params: { requestId } } as any),
+        onSettled: () => setShowModal(false),
+      }
+    );
   };
 
-  if (isLoading || !request) {
+  if (isLoading) {
     return (
       <View style={[styles.container, styles.centered]}>
         <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ErrorState title="Could not load this request" onRetry={() => void refetch()} />
+      </View>
+    );
+  }
+
+  if (!request || (!markCompleteMutation.isSuccess && !canMarkComplete(request, userId))) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ErrorState
+          title="Not ready to complete"
+          description="Only the accepted donor can mark a donation complete, once the request has all the donors it needs."
+          onRetry={() => router.back()}
+          retryLabel="Go back"
+        />
       </View>
     );
   }
@@ -176,8 +208,10 @@ export default function MarkCompleteScreen() {
               </Svg>
               <TextInput
                 style={styles.inputTextEditable}
-                value={hospitalName || request?.location?.address || request?.location?.city || ''}
-                onChangeText={setHospitalName}
+                value={hospitalName}
+                onChangeText={setEditedHospital}
+                maxLength={MAX_HOSPITAL_LENGTH}
+                accessibilityLabel="Hospital or donation centre"
                 placeholder="Enter hospital name"
                 placeholderTextColor="#9CA3AF"
               />
@@ -195,51 +229,9 @@ export default function MarkCompleteScreen() {
               onChangeText={setNote}
               multiline
               numberOfLines={3}
+              maxLength={MAX_NOTE_LENGTH}
+              accessibilityLabel="Note"
             />
-          </View>
-
-          {/* Receipt upload */}
-          <View style={styles.field}>
-            <AppText style={styles.fieldLabel}>
-              Receipt or slip photo <AppText style={styles.optional}>(optional)</AppText>
-            </AppText>
-
-            {!hasFile ? (
-              <Pressable
-                style={styles.uploadButton}
-                onPress={() => setHasFile(true)}
-                accessibilityRole="button"
-              >
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth={1.8}>
-                  <Path d="M12 15V3m-5 5 5-5 5 5M4 17v3h16v-3" />
-                </Svg>
-                <AppText style={styles.uploadButtonText}>Upload photo</AppText>
-                <AppText style={styles.uploadButtonHint}>Hide any personal medical details first</AppText>
-              </Pressable>
-            ) : (
-              <View style={styles.fileCard}>
-                <View style={styles.fileIcon}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                    <Rect x="3" y="4" width="18" height="16" rx="2" />
-                    <Path d="M9 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM21 17l-5-5-9 8" />
-                  </Svg>
-                </View>
-                <View style={styles.fileContent}>
-                  <AppText style={styles.fileName}>blood-bank-slip.jpg</AppText>
-                  <AppText style={styles.fileSize}>412 KB · visible to requester only</AppText>
-                </View>
-                <Pressable
-                  style={styles.removeButton}
-                  onPress={() => setHasFile(false)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove photo"
-                >
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                    <Path d="M18 6 6 18M6 6l12 12" />
-                  </Svg>
-                </Pressable>
-              </View>
-            )}
           </View>
 
           {/* Warning note */}
@@ -263,10 +255,13 @@ export default function MarkCompleteScreen() {
 
           <View style={{ flex: 1 }} />
 
+          {markCompleteMutation.error && <FormError message={toApiError(markCompleteMutation.error).message} />}
+
           {/* Submit button */}
           <Pressable
-            style={styles.submitButton}
+            style={[styles.submitButton, !hospitalName.trim() && styles.buttonDisabled]}
             onPress={() => setShowModal(true)}
+            disabled={!hospitalName.trim()}
             accessibilityRole="button"
           >
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4}>
@@ -505,64 +500,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.navy,
     textAlignVertical: 'top',
-  },
-  uploadButton: {
-    height: 96,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: '#CBD5E1',
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  uploadButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  uploadButtonHint: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  fileCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 12,
-  },
-  fileIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 10,
-    backgroundColor: '#EEF2F6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fileContent: {
-    flex: 1,
-    gap: 2,
-  },
-  fileName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.navy,
-  },
-  fileSize: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  removeButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   warningNote: {
     flexDirection: 'row',

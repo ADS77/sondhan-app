@@ -8,15 +8,9 @@ import {
   type WithdrawalReason,
 } from '@/api/requests-api';
 import { invitationKeys } from '@/features/invitations/use-invitations';
+import { requestKeys } from '@/features/requests/request-keys';
 
-/** Query keys for blood requests */
-export const requestKeys = {
-  all: ['requests'] as const,
-  lists: () => [...requestKeys.all, 'list'] as const,
-  list: (params: BloodRequestListParams) => [...requestKeys.lists(), params] as const,
-  details: () => [...requestKeys.all, 'detail'] as const,
-  detail: (id: string) => [...requestKeys.details(), id] as const,
-};
+export { requestKeys };
 
 /**
  * Hook to fetch paginated blood requests.

@@ -7,6 +7,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { AppText } from '@/components/ui';
 import { useBloodRequestDetail, useCancelBloodRequest, useWithdrawAcceptance, type WithdrawalReason } from '@/features/requests/use-blood-requests';
 import { useRequestInvitations, useRenotifyDonors, type Invitation } from '@/features/invitations/use-invitations';
+import { canMarkComplete, canReviewDonation } from '@/features/donations/donation-rules';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
@@ -146,13 +147,13 @@ export default function RequestDetailsScreen() {
 
   // API hooks
   const { data: request, isLoading, isError, refetch } = useBloodRequestDetail(id);
-  const { data: invitations, isLoading: invitationsLoading } = useRequestInvitations(id);
+  const isRequester = !!userId && request?.requester.id === userId;
+  // Only the requester may list a request's invitations
+  const { data: invitations, isLoading: invitationsLoading } = useRequestInvitations(isRequester ? id : undefined);
   const cancelMutation = useCancelBloodRequest();
   const renotifyMutation = useRenotifyDonors();
   const withdrawMutation = useWithdrawAcceptance();
 
-  // Determine if current user is the requester or a donor
-  const isRequester = request?.requester.id === userId;
   const isDonor = !isRequester && request?.acceptances.some((a) => a.donorId === userId && a.status === 'ACTIVE');
   const myAcceptance = request?.acceptances.find((a) => a.donorId === userId);
 
@@ -198,6 +199,9 @@ export default function RequestDetailsScreen() {
       setShowWithdrawModal(false);
     }
   };
+
+  const canConfirm = canReviewDonation(request, userId);
+  const canComplete = canMarkComplete(request, userId);
 
   const handleFindMoreDonors = () => {
     if (!request) return;
@@ -351,115 +355,117 @@ export default function RequestDetailsScreen() {
             )}
           </View>
 
-          {/* Donor responses */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <AppText style={styles.sectionTitle}>Donor responses</AppText>
-              <AppText style={styles.sectionMeta}>{totalInvited} invited</AppText>
-            </View>
-            <View style={styles.donorsList}>
-              {invitationsLoading ? (
-                <View style={styles.pendingItem}>
-                  <ActivityIndicator size="small" color={colors.primary} />
-                  <AppText style={styles.pendingText}>Loading responses...</AppText>
-                </View>
-              ) : invitations && invitations.length > 0 ? (
-                <>
-                  {invitations.map((invitation) => {
-                    const statusDisplay = getInvitationStatusDisplay(invitation.status);
-                    const statusStyle = getStatusStyle(statusDisplay.type);
-                    const donorName = invitation.requesterName || `Donor #${invitation.donorId.slice(-4)}`;
-                    const isAnonymous = !invitation.requesterName;
-
-                    return (
-                      <Pressable
-                        key={invitation.id}
-                        style={styles.donorItem}
-                        onPress={() => handleDonorResponsePress(invitation)}
-                        accessibilityRole="button"
-                        disabled={!['QUESTION', 'ACCEPTED'].includes(invitation.status)}
-                      >
-                        <View style={[styles.avatar, isAnonymous && styles.avatarAnonymous]}>
-                          <AppText style={styles.avatarText}>{getInitials(donorName)}</AppText>
-                        </View>
-                        <View style={styles.donorContent}>
-                          <AppText style={styles.donorName}>{donorName}</AppText>
-                          <AppText style={styles.donorDetails}>
-                            {formatBloodGroup(invitation.bloodGroup)} · {statusDisplay.label}
-                          </AppText>
-                        </View>
-                        <View style={[styles.donorStatusBadge, { backgroundColor: statusStyle.backgroundColor }]}>
-                          <AppText style={[styles.donorStatusText, { color: statusStyle.color }]}>
-                            {statusDisplay.label}
-                          </AppText>
-                        </View>
-                        {invitation.status === 'ACCEPTED' && (
-                          <View style={styles.donorActions}>
-                            <Pressable
-                              style={styles.scheduleIconButton}
-                              onPress={() => router.push({
-                                pathname: '/(activity)/schedule-donation',
-                                params: {
-                                  requestId: id,
-                                  donorId: invitation.donorId,
-                                  requesterName: invitation.requesterName || 'Donor',
-                                },
-                              } as any)}
-                              accessibilityRole="button"
-                              accessibilityLabel="Schedule donation"
-                            >
-                              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                                <Rect x="3" y="5" width="18" height="16" rx="2" />
-                                <Path d="M3 10h18M8 3v4M16 3v4" />
-                              </Svg>
-                            </Pressable>
-                            <Pressable
-                              style={styles.chatButton}
-                              onPress={() => router.push(`/(activity)/chat/${id}` as any)}
-                              accessibilityRole="button"
-                              accessibilityLabel="Open chat"
-                            >
-                              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-                                <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
-                              </Svg>
-                            </Pressable>
-                          </View>
-                        )}
-                        {invitation.status === 'QUESTION' && (
-                          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth={1.8}>
-                            <Path d="m9 18 6-6-6-6" />
-                          </Svg>
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                  {pendingCount > 0 && (
-                    <View style={styles.pendingItem}>
-                      <View style={styles.pendingIcon}>
-                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
-                          <Circle cx="12" cy="12" r="9" />
-                          <Path d="M12 7v5l3 2" />
-                        </Svg>
-                      </View>
-                      <AppText style={styles.pendingText}>
-                        {pendingCount} donor{pendingCount !== 1 ? 's' : ''} haven&apos;t replied yet
-                      </AppText>
-                    </View>
-                  )}
-                </>
-              ) : (
-                <View style={styles.pendingItem}>
-                  <View style={styles.pendingIcon}>
-                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
-                      <Circle cx="12" cy="12" r="9" />
-                      <Path d="M12 8v5M12 16h.01" />
-                    </Svg>
+          {/* Donor responses - requester only */}
+          {isRequester && (
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <AppText style={styles.sectionTitle}>Donor responses</AppText>
+                <AppText style={styles.sectionMeta}>{totalInvited} invited</AppText>
+              </View>
+              <View style={styles.donorsList}>
+                {invitationsLoading ? (
+                  <View style={styles.pendingItem}>
+                    <ActivityIndicator size="small" color={colors.primary} />
+                    <AppText style={styles.pendingText}>Loading responses...</AppText>
                   </View>
-                  <AppText style={styles.pendingText}>No donors invited yet</AppText>
-                </View>
-              )}
+                ) : invitations && invitations.length > 0 ? (
+                  <>
+                    {invitations.map((invitation) => {
+                      const statusDisplay = getInvitationStatusDisplay(invitation.status);
+                      const statusStyle = getStatusStyle(statusDisplay.type);
+                      const donorName = invitation.requesterName || `Donor #${invitation.donorId.slice(-4)}`;
+                      const isAnonymous = !invitation.requesterName;
+
+                      return (
+                        <Pressable
+                          key={invitation.id}
+                          style={styles.donorItem}
+                          onPress={() => handleDonorResponsePress(invitation)}
+                          accessibilityRole="button"
+                          disabled={!['QUESTION', 'ACCEPTED'].includes(invitation.status)}
+                        >
+                          <View style={[styles.avatar, isAnonymous && styles.avatarAnonymous]}>
+                            <AppText style={styles.avatarText}>{getInitials(donorName)}</AppText>
+                          </View>
+                          <View style={styles.donorContent}>
+                            <AppText style={styles.donorName}>{donorName}</AppText>
+                            <AppText style={styles.donorDetails}>
+                              {formatBloodGroup(invitation.bloodGroup)} · {statusDisplay.label}
+                            </AppText>
+                          </View>
+                          <View style={[styles.donorStatusBadge, { backgroundColor: statusStyle.backgroundColor }]}>
+                            <AppText style={[styles.donorStatusText, { color: statusStyle.color }]}>
+                              {statusDisplay.label}
+                            </AppText>
+                          </View>
+                          {invitation.status === 'ACCEPTED' && (
+                            <View style={styles.donorActions}>
+                              <Pressable
+                                style={styles.scheduleIconButton}
+                                onPress={() => router.push({
+                                  pathname: '/(activity)/schedule-donation',
+                                  params: {
+                                    requestId: id,
+                                    donorId: invitation.donorId,
+                                    requesterName: invitation.requesterName || 'Donor',
+                                  },
+                                } as any)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Schedule donation"
+                              >
+                                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                                  <Rect x="3" y="5" width="18" height="16" rx="2" />
+                                  <Path d="M3 10h18M8 3v4M16 3v4" />
+                                </Svg>
+                              </Pressable>
+                              <Pressable
+                                style={styles.chatButton}
+                                onPress={() => router.push(`/(activity)/chat/${id}` as any)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Open chat"
+                              >
+                                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                                  <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
+                                </Svg>
+                              </Pressable>
+                            </View>
+                          )}
+                          {invitation.status === 'QUESTION' && (
+                            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth={1.8}>
+                              <Path d="m9 18 6-6-6-6" />
+                            </Svg>
+                          )}
+                        </Pressable>
+                      );
+                    })}
+                    {pendingCount > 0 && (
+                      <View style={styles.pendingItem}>
+                        <View style={styles.pendingIcon}>
+                          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
+                            <Circle cx="12" cy="12" r="9" />
+                            <Path d="M12 7v5l3 2" />
+                          </Svg>
+                        </View>
+                        <AppText style={styles.pendingText}>
+                          {pendingCount} donor{pendingCount !== 1 ? 's' : ''} haven&apos;t replied yet
+                        </AppText>
+                      </View>
+                    )}
+                  </>
+                ) : (
+                  <View style={styles.pendingItem}>
+                    <View style={styles.pendingIcon}>
+                      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
+                        <Circle cx="12" cy="12" r="9" />
+                        <Path d="M12 8v5M12 16h.01" />
+                      </Svg>
+                    </View>
+                    <AppText style={styles.pendingText}>No donors invited yet</AppText>
+                  </View>
+                )}
+              </View>
             </View>
-          </View>
+          )}
 
           {/* Timeline - dynamic based on real lifecycle data */}
           <View style={styles.timelineCard}>
@@ -587,8 +593,18 @@ export default function RequestDetailsScreen() {
                 </Pressable>
               </View>
 
-              <Pressable style={[styles.disabledButton]} accessibilityRole="button" disabled>
-                <AppText style={styles.disabledButtonText}>Confirm donation (after donor marks it)</AppText>
+              <Pressable
+                style={canConfirm ? styles.primaryActionButton : styles.disabledButton}
+                onPress={() =>
+                  router.push({ pathname: '/(activity)/confirm-donation', params: { requestId: id } } as any)
+                }
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !canConfirm }}
+                disabled={!canConfirm}
+              >
+                <AppText style={canConfirm ? styles.primaryActionButtonText : styles.disabledButtonText}>
+                  {canConfirm ? 'Confirm donation' : 'Confirm donation (after donor marks it)'}
+                </AppText>
               </Pressable>
 
               <Pressable
@@ -630,6 +646,20 @@ export default function RequestDetailsScreen() {
                   <AppText style={styles.secondaryButtonText}>Chat</AppText>
                 </Pressable>
               </View>
+
+              <Pressable
+                style={canComplete ? styles.primaryActionButton : styles.disabledButton}
+                onPress={() =>
+                  router.push({ pathname: '/(activity)/mark-complete', params: { requestId: id } } as any)
+                }
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !canComplete }}
+                disabled={!canComplete}
+              >
+                <AppText style={canComplete ? styles.primaryActionButtonText : styles.disabledButtonText}>
+                  Mark donation complete
+                </AppText>
+              </Pressable>
 
               <Pressable
                 style={styles.cancelButton}
@@ -808,6 +838,8 @@ const styles = StyleSheet.create({
   timeline: { gap: 0 },
   secondaryButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 36, borderRadius: 10, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
   secondaryButtonText: { fontSize: 14, fontWeight: '600', color: colors.navy },
+  primaryActionButton: { height: 52, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  primaryActionButtonText: { fontSize: 16, fontWeight: '600', color: colors.surface },
   disabledButton: { height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
   disabledButtonText: { fontSize: 16, fontWeight: '600', color: '#94A3B8' },
   cancelButton: { height: 52, borderRadius: 14, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },

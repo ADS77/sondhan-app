@@ -245,7 +245,7 @@ export default function ChatScreen() {
         <View style={styles.inputRow}>
           <Pressable
             style={styles.plusButton}
-            onPress={() => router.push('/(activity)/share-sheet' as any)}
+            onPress={() => router.push({ pathname: '/(activity)/share-sheet', params: { requestId } } as any)}
             accessibilityRole="button"
             accessibilityLabel="Share location, contact or mark complete"
           >

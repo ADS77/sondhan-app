@@ -1,16 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import {
   donationsApi,
   type Donation,
-  type DonationStatus,
   type DonorStats,
   type MarkCompleteRequest,
   type ApprovalRequest,
   type DisputeRequest,
-  type DisputeReason,
 } from '@/api/donations-api';
+import { activityKeys } from '@/features/activity/use-activity';
+import { chatKeys } from '@/features/chat/use-chat';
 import { invitationKeys } from '@/features/invitations/use-invitations';
+import { requestKeys } from '@/features/requests/request-keys';
 
 /** Query keys for donations */
 export const donationKeys = {
@@ -18,6 +19,15 @@ export const donationKeys = {
   history: () => [...donationKeys.all, 'history'] as const,
   stats: (donorId: string) => [...donationKeys.all, 'stats', donorId] as const,
 };
+
+/** Every donation transition also changes the blood request, its chat and the lists built from it. */
+function invalidateDonationState(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: donationKeys.all });
+  void queryClient.invalidateQueries({ queryKey: requestKeys.all });
+  void queryClient.invalidateQueries({ queryKey: activityKeys.all });
+  void queryClient.invalidateQueries({ queryKey: invitationKeys.all });
+  void queryClient.invalidateQueries({ queryKey: chatKeys.all });
+}
 
 /**
  * Hook to fetch the current user's donation history.
@@ -55,11 +65,7 @@ export function useMarkComplete() {
       requestId: string;
       body?: MarkCompleteRequest;
     }) => donationsApi.markComplete(requestId, body),
-    onSuccess: () => {
-      // Invalidate donation history and invitations
-      queryClient.invalidateQueries({ queryKey: donationKeys.all });
-      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
-    },
+    onSuccess: () => invalidateDonationState(queryClient),
   });
 }
 
@@ -77,10 +83,7 @@ export function useApproveDonation() {
       requestId: string;
       body?: ApprovalRequest;
     }) => donationsApi.approveDonation(requestId, body),
-    onSuccess: () => {
-      // Invalidate donation history and stats
-      queryClient.invalidateQueries({ queryKey: donationKeys.all });
-    },
+    onSuccess: () => invalidateDonationState(queryClient),
   });
 }
 
@@ -98,19 +101,15 @@ export function useDisputeDonation() {
       requestId: string;
       body: DisputeRequest;
     }) => donationsApi.disputeDonation(requestId, body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: donationKeys.all });
-    },
+    onSuccess: () => invalidateDonationState(queryClient),
   });
 }
 
 // Re-export types
 export type {
   Donation,
-  DonationStatus,
   DonorStats,
   MarkCompleteRequest,
   ApprovalRequest,
   DisputeRequest,
-  DisputeReason,
 };

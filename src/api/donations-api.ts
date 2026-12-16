@@ -14,28 +14,19 @@ import { parsePayload, unwrapEnvelope } from './envelope';
  * - GET /my - Get donor's donation history
  */
 
-/** Donation status */
-export type DonationStatus = 'PENDING_APPROVAL' | 'FULFILLED' | 'DISPUTED' | 'REJECTED';
-
-/** Dispute reason */
-export type DisputeReason = 'NO_SHOW' | 'HOSPITAL_DID_NOT_ACCEPT' | 'FEWER_UNITS' | 'OTHER';
-
-/** Donation schema (matches DonationDto) */
+/**
+ * Donation schema (matches DonationDto). It carries no status: the blood
+ * request holds that, and history lists approved donations only.
+ */
 const donationSchema = z.object({
   id: z.string(),
   requestId: z.string(),
   donorId: z.string(),
-  status: z.string() as z.ZodType<DonationStatus>,
+  requesterId: z.string(),
   bloodGroup: z.string(),
-  units: z.number().optional(),
-  hospitalName: z.string().nullish(),
-  donatedAt: z.string().nullish(),
-  note: z.string().nullish(),
+  donatedAtEpochMs: z.number(),
   rating: z.number().nullish(),
-  createdAt: z.string(),
-  updatedAt: z.string().nullish(),
-  completedAt: z.string().nullish(),
-  requesterName: z.string().nullish(),
+  review: z.string().nullish(),
 });
 
 export type Donation = z.infer<typeof donationSchema>;
@@ -55,25 +46,21 @@ const donorStatsSchema = z.object({
 
 export type DonorStats = z.infer<typeof donorStatsSchema>;
 
-/** Mark complete request */
+/** Mark complete request (matches DonationCompleteRequest) */
 export type MarkCompleteRequest = {
   donatedAt?: string; // ISO date string
-  hospitalName?: string;
-  note?: string;
-  evidenceUploadId?: string;
+  notes?: string; // max 500 characters
 };
 
-/** Approval request */
+/** Approval request (matches DonationApprovalRequest) */
 export type ApprovalRequest = {
   rating?: number; // 1-5
-  thankYouMessage?: string;
+  review?: string; // max 500 characters
 };
 
-/** Dispute request */
+/** Dispute request (matches DonationDisputeRequest) */
 export type DisputeRequest = {
-  reason: DisputeReason;
-  details?: string;
-  evidenceUploadId?: string;
+  reason: string; // max 500 characters
 };
 
 /**
@@ -95,7 +82,7 @@ export async function markComplete(
  * Approve a donation (requester only).
  *
  * @param requestId - Blood request ID
- * @param body - Optional approval details (rating, thank you message)
+ * @param body - Optional approval details (rating, review)
  * @returns Updated donation
  */
 export async function approveDonation(
