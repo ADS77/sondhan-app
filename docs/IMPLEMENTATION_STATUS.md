@@ -129,7 +129,7 @@ Tests: `src/api/__tests__/` covers envelope unwrapping, both error shapes, 401 r
 - **iOS verification pending**: this workstation is Linux, so iOS rendering must be checked on a Mac before release.
 - **Emulator environment**: the headless AVD occasionally shows a System UI ANR while booting; dismissing it lets the app load normally.
 - `TokenResponse` serializes access-token TTL as `otp_expires_in_seconds` (backend naming bug).
-- Login phone identifiers must be E.164; registration without `+` yields un-loginable accounts — mobile normalizes to `+880…`.
+- Login phone identifiers must be E.164; registration without `+` yields un-loginable accounts — mobile normalizes to E.164 using the selected country code (default `+880…`).
 - Backend working tree has a pre-existing `pom.xml` modification (user work, untouched).
 
 Resolved since discovery: B1 (`GET /api/user/me`), B2 (`GET /api/donors/{donorId}`), B3 (blood-request list/detail).

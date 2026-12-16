@@ -285,19 +285,21 @@ Sondhan is a blood donor finder mobile application built with React Native (Expo
 - [x] Registration form improvements (DOB, gender, district/city pickers)
 - [x] Phone number input with country code
 
-### Phase 2: Invitation Flow Enhancement
-- [ ] Ask question before accepting invitation
-- [ ] Requester answer questions UI
-- [ ] Send invitations to specific donors from search results
-- [ ] Invitation management on request detail
-- [ ] Withdraw invitation functionality
+### Phase 2: Invitation Flow Enhancement ✅
+- [x] Ask question before accepting invitation (incoming-request.tsx)
+- [x] Requester answer questions UI (donor-response.tsx)
+- [x] Send invitations to specific donors from search results (search-results.tsx)
+- [x] Invitation management on request detail ([id].tsx)
+- [x] Withdraw invitation functionality (donor-response.tsx, invitations API)
 
-### Phase 3: Scheduling & Coordination
-- [ ] Schedule donation date/time picker
-- [ ] Calendar integration
-- [ ] Reminder notifications
-- [ ] Renotify donors action
-- [ ] Donation location confirmation
+### Phase 3: Scheduling & Coordination ✅
+- [x] Schedule donation date/time picker (schedule-donation.tsx)
+- [x] Date/time pickers in mark-complete.tsx
+- [x] Location confirmation in incoming-request.tsx
+- [x] Renotify donors action (request detail screen)
+- [x] Schedule button on request detail for accepted donors
+- [ ] Calendar integration (native calendar add - future enhancement)
+- [ ] Reminder notifications (push notification - future enhancement)
 
 ### Phase 4: Polish & Settings
 - [ ] Security settings (password change, 2FA)
@@ -426,6 +428,7 @@ Sondhan is a blood donor finder mobile application built with React Native (Expo
 | POST | `/api/v1/invitations/:id/decline` | Decline invitation |
 | POST | `/api/v1/invitations/:id/question` | Ask question |
 | POST | `/api/v1/questions/:id/reply` | Reply to question |
+| GET | `/api/v1/requests/:requestId/invitations` | Get invitations for request |
 | POST | `/api/v1/requests/:requestId/invitations` | Send invitations |
 | DELETE | `/api/v1/requests/:requestId/invitations/:donorId` | Withdraw invitation |
 | POST | `/api/v1/requests/:requestId/schedule` | Schedule donation |
