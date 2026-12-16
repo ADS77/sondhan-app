@@ -18,7 +18,6 @@ export function useFindDonors(initialBloodGroup: BloodGroup, requestId?: string)
   const [bloodGroup, setBloodGroup] = useState(initialBloodGroup);
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
   const [availableOnly, setAvailableOnly] = useState(true);
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [showPlaceErrors, setShowPlaceErrors] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -38,7 +37,6 @@ export function useFindDonors(initialBloodGroup: BloodGroup, requestId?: string)
         bloodGroup,
         radiusKm: String(radiusKm),
         isAvailable: String(availableOnly),
-        isVerified: String(verifiedOnly),
         latitude: String(center.latitude),
         longitude: String(center.longitude),
         locationName: city || district || 'you',
@@ -61,8 +59,6 @@ export function useFindDonors(initialBloodGroup: BloodGroup, requestId?: string)
     setRadiusKm,
     availableOnly,
     setAvailableOnly,
-    verifiedOnly,
-    setVerifiedOnly,
     search,
     searching,
     searchError,

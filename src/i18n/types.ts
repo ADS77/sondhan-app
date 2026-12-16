@@ -50,7 +50,6 @@ export type Translations = {
     title: string;
     searchNear: string;
     bloodGroup: string;
-    verifiedOnly: string;
     availableOnly: string;
     searchRadius: string;
     clearFilters: string;

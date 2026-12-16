@@ -12,7 +12,6 @@ export type DonorSearchParams = {
   bloodGroup?: string;
   radiusKm?: string;
   isAvailable?: string;
-  isVerified?: string;
   latitude?: string;
   longitude?: string;
   locationName?: string;
@@ -44,7 +43,6 @@ export function toSearchRequest(params: DonorSearchParams): NearbyDonorSearchReq
     ...(bloodGroup && { bloodGroup }),
     // A filter that is off means "everyone", not "only the unavailable ones"
     ...(params.isAvailable === 'true' && { isAvailable: true }),
-    ...(params.isVerified === 'true' && { isVerified: true }),
     // The whole radius at once; by default the server stops at the first donors it finds
     initialRadiusKm: radiusKm,
     maxRadiusKm: radiusKm,

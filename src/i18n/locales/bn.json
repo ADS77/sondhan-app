@@ -46,7 +46,6 @@
     "title": "দাতা খুঁজুন",
     "searchNear": "{{city}} এর কাছে {{radius}} কিমি এর মধ্যে অনুসন্ধান",
     "bloodGroup": "রক্তের গ্রুপ",
-    "verifiedOnly": "শুধুমাত্র যাচাইকৃত",
     "availableOnly": "শুধুমাত্র উপলব্ধ",
     "searchRadius": "অনুসন্ধান ব্যাসার্ধ",
     "clearFilters": "ফিল্টার সাফ করুন",

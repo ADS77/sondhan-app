@@ -4,18 +4,17 @@ const dhaka = { latitude: '23.75', longitude: '90.38' };
 
 describe('toSearchRequest', () => {
   it('searches everyone in the whole radius when the filters are off', () => {
-    const request = toSearchRequest({ ...dhaka, radiusKm: '25', isAvailable: 'false', isVerified: 'false' });
+    const request = toSearchRequest({ ...dhaka, radiusKm: '25', isAvailable: 'false' });
 
     expect(request).toMatchObject({ latitude: 23.75, longitude: 90.38, initialRadiusKm: 25, maxRadiusKm: 25 });
     expect(request).not.toHaveProperty('isAvailable');
-    expect(request).not.toHaveProperty('isVerified');
     expect(request).not.toHaveProperty('bloodGroup');
   });
 
   it('passes on the filters that are on', () => {
     expect(
-      toSearchRequest({ ...dhaka, bloodGroup: 'O_NEGATIVE', isAvailable: 'true', isVerified: 'true' }),
-    ).toMatchObject({ bloodGroup: 'O_NEGATIVE', isAvailable: true, isVerified: true });
+      toSearchRequest({ ...dhaka, bloodGroup: 'O_NEGATIVE', isAvailable: 'true' }),
+    ).toMatchObject({ bloodGroup: 'O_NEGATIVE', isAvailable: true });
   });
 
   it('keeps the radius within what the server accepts', () => {

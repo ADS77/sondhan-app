@@ -46,7 +46,6 @@
     "title": "Find donors",
     "searchNear": "Searching near {{city}} within {{radius}} km",
     "bloodGroup": "Blood group",
-    "verifiedOnly": "Verified only",
     "availableOnly": "Available only",
     "searchRadius": "Search radius",
     "clearFilters": "Clear filters",

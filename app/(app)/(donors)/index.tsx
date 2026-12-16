@@ -85,7 +85,6 @@ function FindDonorsForm({ initialBloodGroup = 'O_NEGATIVE', requestId }: FindDon
             value={form.availableOnly}
             onChange={form.setAvailableOnly}
           />
-          <ToggleRow label="Verified donors only" value={form.verifiedOnly} onChange={form.setVerifiedOnly} />
         </View>
 
         {form.searchError && <FormError message={form.searchError} />}
