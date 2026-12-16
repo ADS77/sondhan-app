@@ -9,6 +9,7 @@ import { toApiError } from '@/api/errors';
 import type { AcceptanceView } from '@/api/requests-api';
 import { AppText, FormError } from '@/components/ui';
 import { useBloodRequestDetail, useCancelBloodRequest, useWithdrawAcceptance, type WithdrawalReason } from '@/features/requests/use-blood-requests';
+import { getInvitationDisplayStatus } from '@/features/invitations/invitation-rules';
 import { useRequestInvitations, useRenotifyDonors, type Invitation } from '@/features/invitations/use-invitations';
 import { chatHref, getDonorsWithoutInvitation, markWithdrawnDonors } from '@/features/chat/request-chats';
 import { canCancelRequest, isRequestClosed } from '@/features/requests/request-rules';
@@ -266,17 +267,10 @@ export default function RequestDetailsScreen() {
   };
 
   const handleDonorResponsePress = (invitation: Invitation) => {
-    if (invitation.status === 'QUESTION') {
-      // Navigate to donor response screen to answer question
+    if (getInvitationDisplayStatus(invitation) === 'QUESTION') {
       router.push({
         pathname: '/(activity)/donor-response',
-        params: {
-          requestId: id,
-          donorId: invitation.donorId,
-          invitationId: invitation.id,
-          donorName: invitation.donorName || `Donor #${invitation.donorId.slice(-4)}`,
-          bloodGroup: formatBloodGroup(invitation.bloodGroup),
-        },
+        params: { invitationId: invitation.id },
       } as any);
     } else if (invitation.status === 'ACCEPTED') {
       openDonorChat(invitation.donorId);
@@ -442,7 +436,8 @@ export default function RequestDetailsScreen() {
                 ) : invitations && invitations.length > 0 ? (
                   <>
                     {markWithdrawnDonors(invitations, request.acceptances).map((invitation) => {
-                      const statusDisplay = getInvitationStatusDisplay(invitation.status);
+                      const displayStatus = getInvitationDisplayStatus(invitation);
+                      const statusDisplay = getInvitationStatusDisplay(displayStatus);
                       const statusStyle = getStatusStyle(statusDisplay.type);
                       const donorName = invitation.donorName || `Donor #${invitation.donorId.slice(-4)}`;
                       const isAnonymous = !invitation.donorName;
@@ -453,7 +448,7 @@ export default function RequestDetailsScreen() {
                           style={styles.donorItem}
                           onPress={() => handleDonorResponsePress(invitation)}
                           accessibilityRole="button"
-                          disabled={!['QUESTION', 'ACCEPTED'].includes(invitation.status)}
+                          disabled={!['QUESTION', 'ACCEPTED'].includes(displayStatus)}
                         >
                           <View style={[styles.avatar, isAnonymous && styles.avatarAnonymous]}>
                             <AppText style={styles.avatarText}>{getInitials(donorName)}</AppText>
@@ -503,7 +498,7 @@ export default function RequestDetailsScreen() {
                               </Pressable>
                             </View>
                           )}
-                          {invitation.status === 'QUESTION' && (
+                          {displayStatus === 'QUESTION' && (
                             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth={1.8}>
                               <Path d="m9 18 6-6-6-6" />
                             </Svg>

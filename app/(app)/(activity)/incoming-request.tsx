@@ -14,6 +14,7 @@ import {
   type DeclineReason,
 } from '@/features/invitations/use-invitations';
 import { chatHref } from '@/features/chat/request-chats';
+import { canAskQuestion, getClosedInvitationText } from '@/features/invitations/invitation-rules';
 import { useBloodRequestDetail, useAcceptBloodRequest } from '@/features/requests/use-blood-requests';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { useSessionStore } from '@/stores/session-store';
@@ -27,6 +28,9 @@ import { colors, components, radii, spacing, typography } from '@/theme';
  */
 
 type RequestState = 'pending' | 'accepted' | 'declined' | 'asked';
+
+/** Backend limit for questions and answers. */
+const MAX_QUESTION_LENGTH = 500;
 
 const DECLINE_REASONS: { label: string; value: DeclineReason }[] = [
   { label: 'Not available', value: 'NOT_AVAILABLE' },
@@ -167,6 +171,10 @@ export default function IncomingRequestScreen() {
       // Shown through actionError
     }
   }, [invitationId, selectedReason, declineMutation, router]);
+
+  const latestQuestion = invitation?.latestQuestion;
+  const canAsk = canAskQuestion(latestQuestion);
+  const closedText = getClosedInvitationText(invitation?.status);
 
   const handleAsk = useCallback(() => setState('asked'), []);
 
@@ -395,8 +403,25 @@ export default function IncomingRequestScreen() {
 
           {actionError && <FormError message={toApiError(actionError).message} />}
 
+          {latestQuestion && (
+            <View style={styles.questionCard} accessibilityLiveRegion="polite">
+              <AppText style={styles.messageLabel}>You asked</AppText>
+              <AppText style={styles.messageText}>{latestQuestion.question}</AppText>
+              <AppText style={styles.messageLabel}>{displayData.requesterName || 'The requester'}</AppText>
+              <AppText style={styles.messageText}>
+                {latestQuestion.answer || "No answer yet. We'll notify you when they reply."}
+              </AppText>
+            </View>
+          )}
+
+          {closedText && (
+            <View style={styles.note}>
+              <AppText style={styles.noteText}>{closedText}</AppText>
+            </View>
+          )}
+
           {/* Pending state - action buttons */}
-          {effectiveState === 'pending' && (
+          {effectiveState === 'pending' && !closedText && (
             <>
               <View style={{ flex: 1 }} />
               <View style={styles.actionsContainer}>
@@ -437,7 +462,13 @@ export default function IncomingRequestScreen() {
                 {/* Ask and Decline only available in invitation mode */}
                 {!isDirectRequestMode && (
                   <View style={styles.twoColumnGrid}>
-                    <Pressable style={styles.secondaryButton} onPress={handleAsk} accessibilityRole="button">
+                    <Pressable
+                      style={[styles.secondaryButton, !canAsk && styles.buttonDisabled]}
+                      onPress={handleAsk}
+                      disabled={!canAsk}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !canAsk }}
+                    >
                       <AppText style={styles.secondaryButtonText}>Ask for info</AppText>
                     </Pressable>
                     <Pressable style={styles.secondaryButton} onPress={handleDecline} accessibilityRole="button">
@@ -532,7 +563,7 @@ export default function IncomingRequestScreen() {
             <View style={styles.declinedCard}>
               <AppText style={styles.declinedTitle}>Decline request?</AppText>
               <AppText style={styles.declinedSubtitle}>
-                We&apos;ll let {displayData.requesterName || 'the requester'} know you&apos;re unavailable — no reason is shared unless you add one.
+                We&apos;ll let {displayData.requesterName || 'the requester'} know you can&apos;t donate. Your reason stays private.
               </AppText>
               <View style={styles.pillsRow}>
                 {DECLINE_REASONS.map((reason) => (
@@ -589,6 +620,7 @@ export default function IncomingRequestScreen() {
               <TextInput
                 style={styles.input}
                 placeholder="Type your question…"
+                maxLength={MAX_QUESTION_LENGTH}
                 placeholderTextColor="#64748B"
                 value={question}
                 onChangeText={setQuestion}
@@ -715,6 +747,14 @@ const styles = StyleSheet.create({
   listItemSubtitle: {
     ...typography.caption,
     color: colors.textSecondary,
+  },
+  questionCard: {
+    gap: spacing.xs,
+    padding: spacing.base,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   messageSection: {
     padding: spacing['md+'],

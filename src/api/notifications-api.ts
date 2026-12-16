@@ -32,6 +32,8 @@ export type NotificationType =
   | 'INVITATION_RECEIVED'    // When donor receives an invitation
   | 'INVITATION_DECLINED'    // When donor declines (notify requester)
   | 'INVITATION_EXPIRED'     // When invitation expires
+  | 'DONOR_QUESTION'         // Donor asked something before answering (to requester)
+  | 'QUESTION_ANSWERED'      // Requester replied (to donor)
   | 'DONATION_SCHEDULED'     // When donation time is scheduled
   | 'DONATION_REMINDER'      // 24h before scheduled donation
   | 'REQUEST_EXPIRED'        // When blood request expires

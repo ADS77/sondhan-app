@@ -1,11 +1,11 @@
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import { AppText, ErrorState, LoadingState } from '@/components/ui';
 import { useDonorDetail } from '@/features/donors';
+import { InviteDonorSection } from '@/features/invitations/invite-donor-section';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { colors } from '@/theme';
 
@@ -56,8 +56,7 @@ function buildBadges(donor: { totalDonations?: number | null; isVerified?: boole
 export default function DonorProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const [requestSent, setRequestSent] = useState(false);
+  const { id, requestId } = useLocalSearchParams<{ id: string; requestId?: string }>();
 
   const { data: donor, isLoading, error, refetch } = useDonorDetail(id);
 
@@ -82,11 +81,6 @@ export default function DonorProfileScreen() {
   const memberSince = formatMemberSince(donor.memberSince);
   const badges = buildBadges(donor);
   const firstName = donor.name.split(' ')[0];
-
-  const handleSendRequest = () => {
-    setRequestSent(true);
-    // TODO: Send actual request
-  };
 
   return (
     <View style={styles.container}>
@@ -227,55 +221,12 @@ export default function DonorProfileScreen() {
           {/* Spacer */}
           <View style={{ height: 20 }} />
 
-          {/* Action button or success note */}
-          {!requestSent ? (
-            <Pressable
-              style={styles.sendButton}
-              onPress={handleSendRequest}
-              accessibilityRole="button"
-              accessibilityLabel="Send blood request"
-            >
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
-                <Path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" />
-              </Svg>
-              <AppText style={styles.sendButtonText}>Send blood request</AppText>
-            </Pressable>
-          ) : (
-            <View style={styles.successNote}>
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#2E9D65" strokeWidth={2.4}>
-                <Path d="M5 12l5 5L20 7" />
-              </Svg>
-              <View style={styles.successNoteContent}>
-                <AppText style={styles.successNoteText}>
-                  <AppText style={styles.successNoteBold}>Request SDN-1874 sent.</AppText> Status: Donor
-                  contacted.
-                </AppText>
-              </View>
-              <Pressable
-                onPress={() => router.push('/(requests)/SDN-1874' as any)}
-                accessibilityRole="button"
-              >
-                <AppText style={styles.trackLink}>Track</AppText>
-              </Pressable>
-            </View>
-          )}
-
-          {/* Bottom actions */}
-          <View style={styles.bottomActions}>
-            <Pressable style={styles.ghostButton} accessibilityRole="button">
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                <Path d="M5 21V4h11l-1.5 4L16 12H5" />
-              </Svg>
-              <AppText style={styles.ghostButtonText}>Report profile</AppText>
-            </Pressable>
-            <Pressable style={styles.ghostButton} accessibilityRole="button">
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                <Circle cx="12" cy="12" r="9" />
-                <Path d="m5.6 5.6 12.8 12.8" />
-              </Svg>
-              <AppText style={styles.ghostButtonText}>Block user</AppText>
-            </Pressable>
-          </View>
+          <InviteDonorSection
+            donorId={donor.id}
+            donorFirstName={firstName}
+            isAvailable={donor.isAvailable}
+            requestId={requestId}
+          />
         </View>
       </ScrollView>
     </View>
@@ -519,64 +470,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     color: colors.textSecondary,
-  },
-  sendButton: {
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  sendButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.surface,
-  },
-  successNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: '#E6F5ED',
-    borderWidth: 1,
-    borderColor: '#7FD6A8',
-    gap: 10,
-  },
-  successNoteContent: {
-    flex: 1,
-  },
-  successNoteText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.navy,
-  },
-  successNoteBold: {
-    fontWeight: '600',
-  },
-  trackLink: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2E9D65',
-  },
-  bottomActions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  ghostButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'transparent',
-  },
-  ghostButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#64748B',
   },
 });

@@ -7,6 +7,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { toApiError } from '@/api/errors';
 import { AppText } from '@/components/ui';
 import { useDonorSearch } from '@/features/donors/use-donor-search';
+import { getInviteNotice } from '@/features/invitations/invitation-rules';
 import { useSendInvitations } from '@/features/invitations/use-invitations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import type { BloodGroup } from '@/types/domain';
@@ -18,6 +19,8 @@ import { colors } from '@/theme';
  *
  * Shows list or map view of donor search results with filtering options.
  */
+
+const TOAST_DURATION_MS = 2600;
 
 /** Get initials from name */
 function getInitials(name: string): string {
@@ -65,8 +68,7 @@ export default function SearchResultsScreen() {
 
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [sentRequests, setSentRequests] = useState<Set<string>>(new Set());
-  const [showToast, setShowToast] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
+  const [toast, setToast] = useState<{ message: string; isSuccess: boolean } | null>(null);
 
   // Invitation mutation
   const sendInvitationsMutation = useSendInvitations();
@@ -92,35 +94,38 @@ export default function SearchResultsScreen() {
   const donors = data?.donors || [];
   const totalHits = data?.totalHits || 0;
 
+  const showNotice = (message: string, isSuccess: boolean) => {
+    setToast({ message, isSuccess });
+    setTimeout(() => setToast(null), TOAST_DURATION_MS);
+  };
+
   const handleSendRequest = async (donorId: string) => {
     if (sentRequests.has(donorId)) return;
 
-    // If we have a requestId, send actual invitation via API
-    if (params.requestId) {
-      try {
-        await sendInvitationsMutation.mutateAsync({
-          requestId: params.requestId,
-          donorIds: [donorId],
-        });
-        setSentRequests(new Set([...sentRequests, donorId]));
-        setToastMessage('Invitation sent! We\'ll notify you when they respond.');
-        setShowToast(true);
-        setTimeout(() => setShowToast(false), 2600);
-      } catch (sendError: unknown) {
-        setToastMessage(toApiError(sendError).message);
-        setShowToast(true);
-        setTimeout(() => setShowToast(false), 2600);
-      }
-    } else {
-      // No request linked, so nothing was sent
-      setToastMessage('Create a blood request first to invite donors.');
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 2600);
+    // Without a request, the profile lets the user pick or create one
+    if (!params.requestId) {
+      handleViewProfile(donorId);
+      return;
+    }
+
+    try {
+      const invitations = await sendInvitationsMutation.mutateAsync({
+        requestId: params.requestId,
+        donorIds: [donorId],
+      });
+      const notice = getInviteNotice(invitations.length);
+      if (notice.sent) setSentRequests((sent) => new Set([...sent, donorId]));
+      showNotice(notice.message, notice.sent);
+    } catch (sendError: unknown) {
+      showNotice(toApiError(sendError).message, false);
     }
   };
 
   const handleViewProfile = (donorId: string) => {
-    router.push(`/(donors)/${donorId}` as any);
+    router.push({
+      pathname: '/(donors)/[id]',
+      params: { id: donorId, ...(params.requestId && { requestId: params.requestId }) },
+    } as any);
   };
 
   return (
@@ -392,12 +397,14 @@ export default function SearchResultsScreen() {
       </ScrollView>
 
       {/* Toast notification */}
-      {showToast && (
-        <View style={styles.toast}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#7FD6A8" strokeWidth={2.4}>
-            <Path d="M5 12l5 5L20 7" />
-          </Svg>
-          <AppText style={styles.toastText}>{toastMessage || 'Request sent. We\'ll notify you when they reply.'}</AppText>
+      {toast && (
+        <View style={styles.toast} accessibilityLiveRegion="polite">
+          {toast.isSuccess && (
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#7FD6A8" strokeWidth={2.4}>
+              <Path d="M5 12l5 5L20 7" />
+            </Svg>
+          )}
+          <AppText style={styles.toastText}>{toast.message}</AppText>
         </View>
       )}
     </View>

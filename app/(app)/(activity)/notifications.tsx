@@ -36,6 +36,8 @@ function getFilterCategory(type: NotificationType): FilterType {
     case 'INVITATION_RECEIVED':
     case 'INVITATION_DECLINED':
     case 'INVITATION_EXPIRED':
+    case 'DONOR_QUESTION':
+    case 'QUESTION_ANSWERED':
     case 'REQUEST_EXPIRED':
     case 'REQUEST_CLOSED':
     case 'DONOR_WITHDREW':
@@ -60,6 +62,8 @@ function getIconConfig(type: NotificationType): { color: string; path: string } 
   switch (type) {
     case 'CHAT_MESSAGE':
     case 'CHAT_OPENED':
+    case 'DONOR_QUESTION':
+    case 'QUESTION_ANSWERED':
       return { color: '#EEF2F6', path: 'M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z' };
     case 'REQUEST_ACCEPTED':
       return { color: '#E6F5ED', path: 'M5 12l5 5L20 7' };
@@ -143,6 +147,10 @@ function getNotificationText(notification: Notification): string {
       return payload.donorName
         ? `Invitation to ${payload.donorName} has expired`
         : 'An invitation has expired';
+    case 'DONOR_QUESTION':
+      return `${payload.donorName || 'A donor'} asked: "${payload.question || 'Tap to read the question'}"`;
+    case 'QUESTION_ANSWERED':
+      return `${payload.requesterName || 'The requester'} answered: "${payload.answer || 'Tap to read the answer'}"`;
     case 'DONATION_SCHEDULED':
       return payload.scheduledTime
         ? `Donation scheduled for ${new Date(payload.scheduledTime).toLocaleDateString()}`
@@ -182,6 +190,7 @@ function getNotificationHref(notification: Notification): string {
     case 'DONOR_ALERT':
     case 'URGENT_REQUEST_ALERT':
     case 'INVITATION_RECEIVED':
+    case 'QUESTION_ANSWERED':
       // Navigate to incoming-request screen
       // Try invitationId from payload first, then use requestId from payload or referenceId
       if (payload.invitationId) {
@@ -193,6 +202,10 @@ function getNotificationHref(notification: Notification): string {
       }
       // Fallback to activity screen which shows pending invitations
       return '/(activity)';
+    case 'DONOR_QUESTION':
+      return payload.invitationId
+        ? `/(activity)/donor-response?invitationId=${payload.invitationId}`
+        : `/(requests)/${refId}`;
     case 'DONATION_COMPLETED':
       return refId ? `/(activity)/confirm-donation?requestId=${refId}` : '/(activity)/confirm-donation';
     case 'DONATION_APPROVED':

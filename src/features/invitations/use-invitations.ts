@@ -32,6 +32,7 @@ export function useInvitationDetail(invitationId: string) {
     queryKey: invitationKeys.detail(invitationId),
     queryFn: () => invitationsApi.getInvitationDetail(invitationId),
     enabled: !!invitationId,
+    refetchInterval: 30000, // Questions, answers and withdrawals arrive while it is open
   });
 }
 
@@ -128,11 +129,7 @@ export function useAskQuestion() {
       invitationId: string;
       question: string;
     }) => invitationsApi.askQuestion(invitationId, question),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: invitationKeys.detail(variables.invitationId),
-      });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: invitationKeys.all }),
   });
 }
 
@@ -140,6 +137,8 @@ export function useAskQuestion() {
  * Hook to answer a donor's question.
  */
 export function useAnswerQuestion() {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: ({
       questionId,
@@ -148,6 +147,7 @@ export function useAnswerQuestion() {
       questionId: string;
       answer: string;
     }) => invitationsApi.answerQuestion(questionId, answer),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: invitationKeys.all }),
   });
 }
 

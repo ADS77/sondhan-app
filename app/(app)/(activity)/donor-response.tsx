@@ -5,8 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
-import { AppText, FormError } from '@/components/ui';
-import { useAnswerQuestion, useWithdrawInvitation } from '@/features/invitations/use-invitations';
+import { AppText, ErrorState, FormError, LoadingState } from '@/components/ui';
+import {
+  useAnswerQuestion,
+  useInvitationDetail,
+  useWithdrawInvitation,
+} from '@/features/invitations/use-invitations';
 import { colors } from '@/theme';
 
 /**
@@ -17,57 +21,51 @@ import { colors } from '@/theme';
  * Now wired to real API for answering questions and withdrawing invitations.
  */
 
+/** Backend limit for questions and answers. */
+const MAX_ANSWER_LENGTH = 500;
+
 export default function DonorResponseScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{
-    questionId: string;
-    invitationId: string;
-    requestId: string;
-    donorId: string;
-    donorName: string;
-    donorInitials: string;
-    question: string;
-    bloodGroup: string;
-    distance: string;
-  }>();
-
-  const [sentReply, setSentReply] = useState<string | null>(null);
+  const { invitationId = '' } = useLocalSearchParams<{ invitationId?: string }>();
   const [message, setMessage] = useState('');
 
+  const { data: invitation, isLoading, refetch } = useInvitationDetail(invitationId);
   const answerMutation = useAnswerQuestion();
   const withdrawMutation = useWithdrawInvitation();
-  const withdrawn = withdrawMutation.isSuccess;
-  const replied = sentReply !== null;
-  // Without a question there is nothing the backend can attach a reply to
-  const canReply = !!params.questionId && !replied;
 
-  const donorName = params.donorName || 'Donor';
-  const donorInitials = params.donorInitials || donorName.slice(0, 2).toUpperCase();
+  if (isLoading) {
+    return <LoadingState message="Loading the question..." />;
+  }
+  if (!invitation) {
+    return (
+      <ErrorState
+        title="Question unavailable"
+        description="Could not load this donor's question. Please try again."
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  const question = invitation.latestQuestion;
+  const answer = question?.answer;
+  const isPending = invitation.status === 'PENDING';
+  const canReply = isPending && !!question && !answer;
+  const withdrawn = withdrawMutation.isSuccess || invitation.status === 'WITHDRAWN';
+  const donorName = invitation.donorName || 'Donor';
 
   const handleQuickReply = (text: string) => {
     setMessage(text);
   };
 
   const handleSend = () => {
-    const answer = message.trim();
-    if (!answer || !params.questionId) return;
-
-    answerMutation.mutate(
-      { questionId: params.questionId, answer },
-      {
-        onSuccess: () => {
-          setSentReply(answer);
-          setMessage('');
-        },
-      }
-    );
+    const text = message.trim();
+    if (!text || !question) return;
+    answerMutation.mutate({ questionId: question.id, answer: text }, { onSuccess: () => setMessage('') });
   };
 
-  const handleWithdraw = () => {
-    if (!params.requestId || !params.donorId) return;
-    withdrawMutation.mutate({ requestId: params.requestId, donorId: params.donorId });
-  };
+  const handleWithdraw = () =>
+    withdrawMutation.mutate({ requestId: invitation.requestId, donorId: invitation.donorId });
 
   const actionError = answerMutation.error ?? withdrawMutation.error;
 
@@ -89,28 +87,22 @@ export default function DonorResponseScreen() {
           {/* Donor card */}
           <View style={styles.donorCard}>
             <View style={styles.avatarAnonymous}>
-              <AppText style={styles.avatarText}>{donorInitials}</AppText>
+              <AppText style={styles.avatarText}>{donorName.slice(0, 2).toUpperCase()}</AppText>
             </View>
             <View style={styles.donorContent}>
               <AppText style={styles.donorName}>{donorName}</AppText>
-              {params.distance && <AppText style={styles.donorDetails}>{params.distance}</AppText>}
               <View style={styles.donorBadges}>
-                {params.bloodGroup && (
-                  <View style={styles.bloodGroupBadgeSmall}>
-                    <AppText style={styles.bloodGroupBadgeSmallText}>{params.bloodGroup}</AppText>
+                {canReply && (
+                  <View style={styles.warningBadge}>
+                    <AppText style={styles.warningBadgeText}>Asked a question</AppText>
                   </View>
                 )}
-                <View style={styles.warningBadge}>
-                  <AppText style={styles.warningBadgeText}>Asked a question</AppText>
-                </View>
               </View>
             </View>
           </View>
 
           {/* Request reference */}
-          {params.requestId && (
-            <AppText style={styles.requestRef}>For request {params.requestId.slice(0, 8)}</AppText>
-          )}
+          <AppText style={styles.requestRef}>For request {invitation.requestId.slice(0, 8)}</AppText>
 
           {/* Messages */}
           <View style={styles.messagesContainer}>
@@ -124,36 +116,37 @@ export default function DonorResponseScreen() {
             {/* Incoming message - the question */}
             <View style={styles.bubbleIn}>
               <AppText style={styles.bubbleText}>
-                {params.question || 'This question could not be loaded.'}
+                {question?.question || `${donorName} has not asked anything yet.`}
               </AppText>
             </View>
 
             {/* Outgoing message (shown after reply) */}
-            {replied && (
+            {answer && (
               <>
                 <View style={styles.bubbleOut}>
-                  <AppText style={styles.bubbleTextOut}>{sentReply}</AppText>
+                  <AppText style={styles.bubbleTextOut}>{answer}</AppText>
                 </View>
                 <AppText style={styles.timestampOut}>Sent</AppText>
 
-                {/* Waiting note */}
-                <View style={styles.note}>
-                  <Svg
-                    width={16}
-                    height={16}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke={colors.textSecondary}
-                    strokeWidth={1.8}
-                    style={{ marginTop: 2 }}
-                  >
-                    <Circle cx="12" cy="12" r="9" />
-                    <Path d="M12 7v5l3 2" />
-                  </Svg>
-                  <AppText style={styles.noteText}>
-                    Waiting for {donorName} to accept or decline. We&apos;ll notify you.
-                  </AppText>
-                </View>
+                {isPending && (
+                  <View style={styles.note}>
+                    <Svg
+                      width={16}
+                      height={16}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke={colors.textSecondary}
+                      strokeWidth={1.8}
+                      style={{ marginTop: 2 }}
+                    >
+                      <Circle cx="12" cy="12" r="9" />
+                      <Path d="M12 7v5l3 2" />
+                    </Svg>
+                    <AppText style={styles.noteText}>
+                      Waiting for {donorName} to accept or decline. We&apos;ll notify you.
+                    </AppText>
+                  </View>
+                )}
               </>
             )}
           </View>
@@ -190,6 +183,7 @@ export default function DonorResponseScreen() {
                   placeholderTextColor="#64748B"
                   value={message}
                   onChangeText={setMessage}
+                  maxLength={MAX_ANSWER_LENGTH}
                   multiline
                 />
                 <Pressable
@@ -212,7 +206,7 @@ export default function DonorResponseScreen() {
           )}
 
           {/* Bottom action buttons */}
-          {!withdrawn ? (
+          {isPending && !withdrawn && (
             <View style={styles.bottomActions}>
               <Pressable
                 style={[styles.bottomButton, withdrawMutation.isPending && styles.bottomButtonDisabled]}
@@ -226,11 +220,9 @@ export default function DonorResponseScreen() {
                   <AppText style={styles.bottomButtonText}>Withdraw request for this donor</AppText>
                 )}
               </Pressable>
-              <Pressable style={styles.bottomButton} accessibilityRole="button">
-                <AppText style={styles.bottomButtonText}>Report</AppText>
-              </Pressable>
             </View>
-          ) : (
+          )}
+          {withdrawn && (
             <View style={styles.withdrawnNote}>
               <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth={1.8}>
                 <Circle cx="12" cy="12" r="9" />
@@ -316,25 +308,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.navy,
   },
-  donorDetails: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
   donorBadges: {
     flexDirection: 'row',
     gap: 6,
     marginTop: 4,
-  },
-  bloodGroupBadgeSmall: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: colors.primary,
-  },
-  bloodGroupBadgeSmallText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.surface,
   },
   warningBadge: {
     paddingHorizontal: 10,

@@ -27,6 +27,18 @@ export type InvitationStatus = 'PENDING' | 'SENT' | 'SEEN' | 'QUESTION' | 'ACCEP
 /** Decline reason */
 export type DeclineReason = 'NOT_AVAILABLE' | 'RECENTLY_DONATED' | 'TOO_FAR' | 'OTHER';
 
+/** Donor question schema */
+const donorQuestionSchema = z.object({
+  id: z.string(),
+  invitationId: z.string(),
+  question: z.string(),
+  answer: z.string().nullish(),
+  askedAt: z.string(),
+  answeredAt: z.string().nullish(),
+});
+
+export type DonorQuestion = z.infer<typeof donorQuestionSchema>;
+
 /** Invitation schema */
 const invitationSchema = z.object({
   id: z.string(),
@@ -46,6 +58,8 @@ const invitationSchema = z.object({
   expiresAt: z.string().nullish(),
   createdAt: z.string().nullish(),
   invitedAt: z.string().nullish(),
+  /** What the donor last asked, with the requester's answer once there is one */
+  latestQuestion: donorQuestionSchema.nullish(),
 });
 
 export type Invitation = z.infer<typeof invitationSchema>;
@@ -66,18 +80,6 @@ const nearbyRequestSchema = z.object({
 });
 
 export type NearbyRequest = z.infer<typeof nearbyRequestSchema>;
-
-/** Donor question schema */
-const donorQuestionSchema = z.object({
-  id: z.string(),
-  invitationId: z.string(),
-  question: z.string(),
-  answer: z.string().nullish(),
-  askedAt: z.string(),
-  answeredAt: z.string().nullish(),
-});
-
-export type DonorQuestion = z.infer<typeof donorQuestionSchema>;
 
 /** Schedule schema - matches backend ScheduleDto */
 const scheduleSchema = z.object({
