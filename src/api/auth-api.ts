@@ -72,6 +72,20 @@ export const authApi = {
     await publicClient.post('/api/auth/password/reset/complete', { token, newPassword });
   },
 
+  /** Signs out every device. The returned tokens replace the ones of this device. */
+  async changePassword(
+    accessToken: string | null,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<TokenPair> {
+    const response = await publicClient.post(
+      '/api/auth/password/change',
+      { currentPassword, newPassword },
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    return toTokenPair(parsePayload(unwrapEnvelope(response.data), tokenResponseSchema));
+  },
+
   async refresh(refreshToken: string): Promise<TokenPair> {
     const response = await publicClient.post('/api/auth/refresh', { refreshToken });
     const payload = parsePayload(unwrapEnvelope(response.data), tokenResponseSchema);

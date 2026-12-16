@@ -5,19 +5,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
-import { AppText } from '@/components/ui';
+import { AppText, ErrorState } from '@/components/ui';
+import { DEFAULT_RADIUS_KM, toSearchRequest, type DonorSearchParams } from '@/features/donors/search-params';
 import { useDonorSearch } from '@/features/donors/use-donor-search';
+import { calculateDistance } from '@/features/home/use-home-data';
 import { getInviteNotice } from '@/features/invitations/invitation-rules';
 import { useSendInvitations } from '@/features/invitations/use-invitations';
 import { formatBloodGroup } from '@/features/profile/blood-group';
-import type { BloodGroup } from '@/types/domain';
 import { colors } from '@/theme';
 
 /**
  * 11 Search Results Screen
  * Design reference: SearchResults.dc.html
  *
- * Shows list or map view of donor search results with filtering options.
+ * Donors around a place, nearest first.
  */
 
 const TOAST_DURATION_MS = 2600;
@@ -31,66 +32,23 @@ function getInitials(name: string): string {
   return name.slice(0, 2).toUpperCase();
 }
 
-/** Calculate approximate distance in km */
-function calculateDistance(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number
-): number {
-  const R = 6371; // Earth's radius in km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
 export default function SearchResultsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{
-    bloodGroup: string;
-    units: string;
-    radiusKm: string;
-    isAvailable: string;
-    isVerified: string;
-    latitude: string;
-    longitude: string;
-    locationName: string;
-    requestId: string; // Optional: If provided, we can send invitations
-  }>();
+  const params = useLocalSearchParams<DonorSearchParams>();
 
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [sentRequests, setSentRequests] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<{ message: string; isSuccess: boolean } | null>(null);
 
   // Invitation mutation
   const sendInvitationsMutation = useSendInvitations();
 
-  // Parse search params
-  const latitude = parseFloat(params.latitude || '23.7465');
-  const longitude = parseFloat(params.longitude || '90.3760');
-  const radiusKm = parseInt(params.radiusKm || '10', 10);
-  const bloodGroup = params.bloodGroup ? (params.bloodGroup as BloodGroup) : undefined;
-  const units = parseInt(params.units || '2', 10);
-  const locationName = params.locationName || 'Unknown';
+  const request = toSearchRequest(params);
+  const { data, isLoading, isLoadingError, error, refetch } = useDonorSearch(request);
 
-  // Fetch donors from API
-  const { data, isLoading, isError, error } = useDonorSearch({
-    latitude,
-    longitude,
-    ...(bloodGroup && { bloodGroup }),
-    isAvailable: params.isAvailable === 'true',
-    isVerified: params.isVerified === 'true' ? true : undefined,
-    maxRadiusKm: radiusKm,
-  });
-
+  const bloodGroup = request?.bloodGroup;
+  const radiusKm = request?.maxRadiusKm ?? DEFAULT_RADIUS_KM;
+  const locationName = params.locationName || 'you';
   const donors = data?.donors || [];
   const totalHits = data?.totalHits || 0;
 
@@ -147,71 +105,12 @@ export default function SearchResultsScreen() {
             {bloodGroup ? `${formatBloodGroup(bloodGroup)} donors` : 'Available donors'} near {locationName.split(',')[0]}
           </AppText>
           <AppText style={styles.headerSubtitle}>
-            {totalHits} found{bloodGroup ? ` · ${units} ${units === 1 ? 'unit' : 'units'}` : ''} · within {radiusKm} km
+            {data ? `${totalHits} found · ` : ''}within {radiusKm} km
           </AppText>
         </View>
-        <Pressable
-          onPress={() => router.push('/(donors)/filters' as any)}
-          style={styles.filterButton}
-          accessibilityRole="button"
-          accessibilityLabel="Filters"
-        >
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
-            <Path d="M3 5h18M6 12h12M10 19h4" />
-          </Svg>
-        </Pressable>
       </View>
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        {/* View toggle and filter pills */}
-        <View style={styles.controlsContainer}>
-          {/* Segmented control */}
-          <View style={styles.segmentedControl}>
-            <Pressable
-              style={[styles.segment, viewMode === 'list' && styles.segmentSelected]}
-              onPress={() => setViewMode('list')}
-              accessibilityRole="button"
-              accessibilityLabel="List view"
-            >
-              <AppText style={[styles.segmentText, viewMode === 'list' && styles.segmentTextSelected]}>
-                List
-              </AppText>
-            </Pressable>
-            <Pressable
-              style={[styles.segment, viewMode === 'map' && styles.segmentSelected]}
-              onPress={() => setViewMode('map')}
-              accessibilityRole="button"
-              accessibilityLabel="Map view"
-            >
-              <AppText style={[styles.segmentText, viewMode === 'map' && styles.segmentTextSelected]}>
-                Map
-              </AppText>
-            </Pressable>
-          </View>
-
-          {/* Filter pills */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterPillsScroll}>
-            <View style={styles.filterPills}>
-              <View style={[styles.pill, styles.pillActive]}>
-                <AppText style={[styles.pillText, styles.pillTextActive]}>Nearest</AppText>
-              </View>
-              <View style={styles.pill}>
-                <AppText style={styles.pillText}>Available now</AppText>
-              </View>
-              <View style={styles.pill}>
-                <AppText style={styles.pillText}>Verified</AppText>
-              </View>
-              <Pressable
-                style={styles.pill}
-                onPress={() => router.push('/(donors)/filters' as any)}
-                accessibilityRole="button"
-              >
-                <AppText style={styles.pillText}>+ More</AppText>
-              </Pressable>
-            </View>
-          </ScrollView>
-        </View>
-
         {/* Body content */}
         <View style={styles.body}>
           {/* Privacy note */}
@@ -233,47 +132,6 @@ export default function SearchResultsScreen() {
             </AppText>
           </View>
 
-          {/* Map view */}
-          {viewMode === 'map' && (
-            <View style={styles.mapContainer}>
-              {/* Grid background */}
-              <View style={styles.mapGrid} />
-
-              {/* User location pin */}
-              <View style={styles.userPin} />
-
-              {/* Donor pins */}
-              <View style={[styles.donorPin, { left: 70, top: 60 }]}>
-                <View style={styles.donorPinCircle}>
-                  <View style={styles.bloodGroupBadgeSmall}>
-                    <AppText style={styles.bloodGroupBadgeSmallText}>O−</AppText>
-                  </View>
-                </View>
-              </View>
-
-              <View style={[styles.donorPin, { left: 230, top: 170 }]}>
-                <View style={styles.donorPinCircle}>
-                  <View style={styles.bloodGroupBadgeSmall}>
-                    <AppText style={styles.bloodGroupBadgeSmallText}>2</AppText>
-                  </View>
-                </View>
-              </View>
-
-              <View style={[styles.donorPin, { left: 30, top: 200 }]}>
-                <View style={styles.donorPinCircle}>
-                  <View style={styles.bloodGroupBadgeSmall}>
-                    <AppText style={styles.bloodGroupBadgeSmallText}>O−</AppText>
-                  </View>
-                </View>
-              </View>
-
-              {/* Privacy label */}
-              <View style={styles.mapLabel}>
-                <AppText style={styles.mapLabelText}>Areas shown, never exact homes</AppText>
-              </View>
-            </View>
-          )}
-
           {/* Loading state */}
           {isLoading && (
             <View style={styles.loadingContainer}>
@@ -282,20 +140,25 @@ export default function SearchResultsScreen() {
             </View>
           )}
 
-          {/* Error state */}
-          {isError && (
-            <View style={styles.errorContainer}>
-              <AppText style={styles.errorText}>
-                {error instanceof Error ? error.message : 'Failed to search donors'}
-              </AppText>
-              <Pressable style={styles.retryButton} onPress={() => router.back()}>
-                <AppText style={styles.retryButtonText}>Go back and try again</AppText>
-              </Pressable>
-            </View>
+          {isLoadingError && (
+            <ErrorState
+              title="Could not search for donors"
+              description={toApiError(error).message}
+              onRetry={() => void refetch()}
+            />
+          )}
+
+          {!request && (
+            <ErrorState
+              title="Where should we search?"
+              description="Choose a town or use your location."
+              onRetry={() => router.replace('/(donors)' as any)}
+              retryLabel="Choose a place"
+            />
           )}
 
           {/* Empty state */}
-          {!isLoading && !isError && donors.length === 0 && (
+          {data && donors.length === 0 && (
             <View style={styles.emptyContainer}>
               <AppText style={styles.emptyTitle}>No donors found</AppText>
               <AppText style={styles.emptyText}>
@@ -308,8 +171,8 @@ export default function SearchResultsScreen() {
           {donors.map((donor) => {
             const isRequestSent = sentRequests.has(donor.id);
             const donorLocation = donor.location;
-            const distance = donorLocation
-              ? calculateDistance(latitude, longitude, donorLocation.latitude, donorLocation.longitude)
+            const distance = donorLocation && request
+              ? calculateDistance(request.latitude, request.longitude, donorLocation.latitude, donorLocation.longitude)
               : null;
             const area = donorLocation?.city || donorLocation?.district || 'Unknown area';
             const initials = getInitials(donor.name);
@@ -346,7 +209,7 @@ export default function SearchResultsScreen() {
 
                     {/* Location + availability */}
                     <AppText style={styles.locationText} numberOfLines={1}>
-                      {distance !== null ? `~${distance.toFixed(1)} km` : ''} · {area} · {donor.isAvailable ? 'Available' : 'Unavailable'}
+                      {distance !== null ? `~${distance.toFixed(1)} km · ` : ''}{area} · {donor.isAvailable ? 'Available' : 'Unavailable'}
                     </AppText>
                   </View>
                 </View>
@@ -446,83 +309,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textSecondary,
   },
-  filterButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
   scrollView: {
     flex: 1,
-  },
-  controlsContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 0,
-    gap: 12,
-    backgroundColor: colors.surface,
-  },
-  segmentedControl: {
-    flexDirection: 'row',
-    backgroundColor: colors.background,
-    borderRadius: 10,
-    padding: 2,
-    height: 40,
-  },
-  segment: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-  },
-  segmentSelected: {
-    backgroundColor: colors.surface,
-    shadowColor: 'rgba(15,23,42,0.08)',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  segmentText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: colors.textSecondary,
-  },
-  segmentTextSelected: {
-    color: colors.navy,
-    fontWeight: '600',
-  },
-  filterPillsScroll: {
-    marginHorizontal: -20,
-    paddingHorizontal: 20,
-  },
-  filterPills: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingBottom: 12,
-  },
-  pill: {
-    paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 999,
-    backgroundColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillActive: {
-    backgroundColor: colors.navy,
-  },
-  pillText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: colors.navy,
-  },
-  pillTextActive: {
-    color: colors.surface,
   },
   body: {
     paddingHorizontal: 20,
@@ -548,50 +336,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: colors.textSecondary,
   },
-  mapContainer: {
-    height: 300,
-    borderRadius: 18,
-    backgroundColor: '#EEF2F6',
-    position: 'relative',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  mapGrid: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: '#EEF2F6',
-  },
-  userPin: {
-    position: 'absolute',
-    left: 160,
-    top: 130,
-    width: 22,
-    height: 22,
-    borderRadius: 999,
-    backgroundColor: colors.navy,
-    borderWidth: 4,
-    borderColor: colors.surface,
-    shadowColor: 'rgba(23,43,77,0.15)',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  donorPin: {
-    position: 'absolute',
-  },
-  donorPinCircle: {
-    width: 70,
-    height: 70,
-    borderRadius: 999,
-    backgroundColor: 'rgba(214,40,57,0.14)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   bloodGroupBadgeSmall: {
     width: 40,
     height: 40,
@@ -604,25 +348,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Manrope_700Bold',
     fontSize: 14,
     color: colors.surface,
-  },
-  mapLabel: {
-    position: 'absolute',
-    left: 12,
-    bottom: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-    shadowColor: 'rgba(15,23,42,0.08)',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  mapLabelText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.navy,
   },
   donorCard: {
     padding: 14,
@@ -774,31 +499,6 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 15,
     color: colors.textSecondary,
-  },
-  errorContainer: {
-    padding: 24,
-    alignItems: 'center',
-    gap: 16,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  errorText: {
-    fontSize: 15,
-    color: colors.primary,
-    textAlign: 'center',
-  },
-  retryButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: colors.navy,
-  },
-  retryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.surface,
   },
   emptyContainer: {
     padding: 32,

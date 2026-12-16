@@ -268,22 +268,6 @@ export default function ProfileScreen() {
                   <Path d="m9 18 6-6-6-6" />
                 </Svg>
               </Pressable>
-
-              <Pressable
-                style={styles.linkItem}
-                onPress={() => router.push('/(home)/dashboard' as any)}
-                accessibilityRole="button"
-              >
-                <View style={styles.linkItemIcon}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                    <Path d="M3 12h4l3-8 4 16 3-8h4" />
-                  </Svg>
-                </View>
-                <AppText style={styles.linkItemText}>Dashboard & impact</AppText>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
-                  <Path d="m9 18 6-6-6-6" />
-                </Svg>
-              </Pressable>
             </View>
           </View>
 

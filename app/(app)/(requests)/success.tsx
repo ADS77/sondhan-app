@@ -33,22 +33,22 @@ function getUrgencyInfo(urgency: string) {
     case 'CRITICAL':
       return {
         title: 'Emergency request is live',
-        description: 'We&apos;re alerting nearby donors every 15 minutes. Most critical requests get a response within an hour.',
+        description: "We alert donors near the hospital now, and more of them every 15 minutes while nobody has accepted.",
         notifyText: 'Auto-notifying donors',
         showFindDonors: true,
       };
     case 'URGENT':
       return {
         title: 'Urgent request is live',
-        description: 'We&apos;ll alert nearby donors every hour. You can also invite specific donors for faster response.',
+        description: "We alert donors near the hospital now, and more of them every hour while nobody has accepted.",
         notifyText: 'Auto-notifying donors',
         showFindDonors: true,
       };
     default: // ROUTINE
       return {
         title: 'Request is live',
-        description: 'Your request is visible to donors. For faster results, invite matching donors directly.',
-        notifyText: 'Waiting for invitations',
+        description: 'We tell donors near the hospital about it once. For faster results, invite matching donors directly.',
+        notifyText: 'Notifying donors',
         showFindDonors: true,
       };
   }
@@ -91,7 +91,7 @@ export default function RequestSuccessScreen() {
         latitude: request.location.latitude.toString(),
         longitude: request.location.longitude.toString(),
         radiusKm: '25',
-        units: request.requiredQuantity.toString(),
+        isAvailable: 'true',
         locationName: request.location.city,
       },
     } as any);
@@ -205,13 +205,13 @@ export default function RequestSuccessScreen() {
               <AppText style={styles.infoTitle}>What happens next?</AppText>
               {!isRoutine ? (
                 <AppText style={styles.infoText}>
-                  • We&apos;ll automatically alert nearby {formatBloodGroup(request.bloodGroup)} donors{'\n'}
+                  • We&apos;ll alert nearby donors who can give {formatBloodGroup(request.bloodGroup)}{'\n'}
                   • You&apos;ll get a notification when someone responds{'\n'}
                   • Chat opens automatically when a donor accepts
                 </AppText>
               ) : (
                 <AppText style={styles.infoText}>
-                  • Your request is visible to donors searching nearby{'\n'}
+                  • Donors near the hospital are told about your request{'\n'}
                   • Invite donors directly for faster response{'\n'}
                   • You&apos;ll get a notification when someone responds
                 </AppText>

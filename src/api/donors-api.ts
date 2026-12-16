@@ -9,6 +9,7 @@ import { z } from 'zod';
  *
  * Endpoints:
  * - POST /api/search/donors/nearby - Search for nearby donors
+ * - GET /api/search/places - Coordinates of a town
  * - GET /api/donors/:id - Get donor detail
  */
 
@@ -161,7 +162,18 @@ export async function getDonorDetail(donorId: string): Promise<DonorDetail> {
   return parsePayload(unwrapEnvelope(response.data), donorDetailSchema);
 }
 
+const coordinatesSchema = z.object({ latitude: z.number(), longitude: z.number() });
+
+export type PlaceCoordinates = z.infer<typeof coordinatesSchema>;
+
+/** The middle of a town, for a search somewhere else than at the user's position. */
+export async function locatePlace(city: string, district: string): Promise<PlaceCoordinates> {
+  const response = await apiClient.get('/api/search/places', { params: { city, district } });
+  return parsePayload(unwrapEnvelope(response.data), coordinatesSchema);
+}
+
 export const donorsApi = {
+  locatePlace,
   searchNearbyDonors,
   getHomeDashboard,
   getDonorDetail,

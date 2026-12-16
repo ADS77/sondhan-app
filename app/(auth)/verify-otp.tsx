@@ -155,6 +155,11 @@ export default function VerifyOtpScreen() {
           ) : null}
         </View>
       </AppCard>
+
+      <AppText variant="bodySmall" color="textSecondary">
+        No code? You may already have an account with this email address or phone number. Check your email, then
+        sign in or reset your password.
+      </AppText>
     </ScreenContainer>
   );
 }

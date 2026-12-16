@@ -41,15 +41,25 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Cancelled',
 };
 
+const PATIENTS_PER_DONATION = 3;
+
+function SectionError({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <Pressable style={styles.emptyCard} onPress={onRetry} accessibilityRole="button">
+      <AppText style={styles.emptyText}>{text}. Tap to try again.</AppText>
+    </Pressable>
+  );
+}
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const profile = useSessionStore((state) => state.profile);
   const { data: unreadCount = 0 } = useUnreadCount(true);
 
   // Data hooks - single API call for dashboard data (donors + stats)
-  const { data: dashboardData, isLoading: loadingDashboard, refetch: refetchDashboard } = useHomeDashboard();
-  const { data: activeRequests = [], isLoading: loadingRequests, refetch: refetchRequests } = useActiveRequests();
-  const { data: pendingInvitations = [], isLoading: loadingInvitations, refetch: refetchInvitations } = useIncomingInvitations();
+  const { data: dashboardData, isLoading: loadingDashboard, isLoadingError: dashboardFailed, refetch: refetchDashboard } = useHomeDashboard();
+  const { data: activeRequests = [], isLoading: loadingRequests, isLoadingError: requestsFailed, refetch: refetchRequests } = useActiveRequests();
+  const { data: pendingInvitations = [], isLoadingError: invitationsFailed, refetch: refetchInvitations } = useIncomingInvitations();
 
   const bloodGroupStats = dashboardData?.bloodGroupStats ?? [];
 
@@ -368,6 +378,10 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
+        {invitationsFailed && (
+          <SectionError text="Could not check for requests sent to you" onRetry={() => void refetchInvitations()} />
+        )}
+
         {/* Pending Requests For You - only show if there are pending invitations */}
         {pendingForResponse.length > 0 && (
           <View style={styles.section}>
@@ -382,42 +396,36 @@ export default function HomeScreen() {
                 <AppText style={styles.sectionLink}>See all</AppText>
               </Pressable>
             </View>
-            {loadingInvitations ? (
-              <View style={styles.loadingRow}>
-                <ActivityIndicator size="small" color={colors.primary} />
-              </View>
-            ) : (
-              <View style={styles.list}>
-                {pendingForResponse.map((invitation) => (
-                  <Pressable
-                    key={invitation.id}
-                    style={styles.pendingCard}
-                    onPress={() => handleInvitationPress(invitation.id)}
-                    accessibilityRole="button"
-                  >
-                    <View style={styles.pendingCardLeft}>
-                      <View style={styles.bloodGroupBadge}>
-                        <AppText style={styles.bloodGroupBadgeText}>
-                          {invitation.bloodGroup ? formatBloodGroup(invitation.bloodGroup as any) : '?'}
-                        </AppText>
-                      </View>
-                      <View style={styles.pendingCardInfo}>
-                        <AppText style={styles.pendingCardTitle} numberOfLines={1}>
-                          {invitation.requesterName || 'Someone'} needs {invitation.requiredQuantity || 1} unit{(invitation.requiredQuantity || 1) > 1 ? 's' : ''}
-                        </AppText>
-                        <AppText style={styles.pendingCardSubtitle} numberOfLines={1}>
-                          {invitation.hospitalName || invitation.city || 'Nearby'}
-                          {invitation.approxDistanceKm ? ` · ~${invitation.approxDistanceKm.toFixed(1)} km` : ''}
-                        </AppText>
-                      </View>
+            <View style={styles.list}>
+              {pendingForResponse.map((invitation) => (
+                <Pressable
+                  key={invitation.id}
+                  style={styles.pendingCard}
+                  onPress={() => handleInvitationPress(invitation.id)}
+                  accessibilityRole="button"
+                >
+                  <View style={styles.pendingCardLeft}>
+                    <View style={styles.bloodGroupBadge}>
+                      <AppText style={styles.bloodGroupBadgeText}>
+                        {invitation.bloodGroup ? formatBloodGroup(invitation.bloodGroup as any) : '?'}
+                      </AppText>
                     </View>
-                    <View style={styles.respondButton}>
-                      <AppText style={styles.respondButtonText}>Respond</AppText>
+                    <View style={styles.pendingCardInfo}>
+                      <AppText style={styles.pendingCardTitle} numberOfLines={1}>
+                        {invitation.requesterName || 'Someone'} needs {invitation.requiredQuantity || 1} unit{(invitation.requiredQuantity || 1) > 1 ? 's' : ''}
+                      </AppText>
+                      <AppText style={styles.pendingCardSubtitle} numberOfLines={1}>
+                        {invitation.hospitalName || invitation.city || 'Nearby'}
+                        {invitation.approxDistanceKm ? ` · ~${invitation.approxDistanceKm.toFixed(1)} km` : ''}
+                      </AppText>
                     </View>
-                  </Pressable>
-                ))}
-              </View>
-            )}
+                  </View>
+                  <View style={styles.respondButton}>
+                    <AppText style={styles.respondButtonText}>Respond</AppText>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
           </View>
         )}
 
@@ -431,6 +439,8 @@ export default function HomeScreen() {
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
+          ) : dashboardFailed ? (
+            <SectionError text="Could not load the donors near you" onRetry={() => void refetchDashboard()} />
           ) : (
             <View style={styles.bloodGroupGrid}>
               {bloodGroupStats.map((group) => (
@@ -462,6 +472,8 @@ export default function HomeScreen() {
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
+          ) : dashboardFailed ? (
+            <SectionError text="Could not load the donors near you" onRetry={() => void refetchDashboard()} />
           ) : processedDonors.length > 0 ? (
             <View style={styles.list}>
               {processedDonors.map((donor) => (
@@ -518,6 +530,8 @@ export default function HomeScreen() {
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
+          ) : requestsFailed ? (
+            <SectionError text="Could not load the active requests" onRetry={() => void refetchRequests()} />
           ) : processedRequests.length > 0 ? (
             <View style={styles.list}>
               {processedRequests.map((request) => (
@@ -582,28 +596,18 @@ export default function HomeScreen() {
           <View style={styles.impactGrid}>
             <View style={styles.impactStat}>
               <AppText style={styles.impactValue}>{profile?.totalDonations ?? 0}</AppText>
-              <AppText style={styles.impactLabel}>Total donations</AppText>
-            </View>
-            <View style={styles.impactStat}>
-              <AppText style={[styles.impactValue, { color: '#1E7A4C' }]}>
-                {profile?.isVerified ? profile?.totalDonations ?? 0 : 0}
-              </AppText>
-              <AppText style={styles.impactLabel}>Verified donations</AppText>
+              <AppText style={styles.impactLabel}>Confirmed donations</AppText>
             </View>
             <View style={styles.impactStat}>
               <AppText style={styles.impactValue}>
-                up to {(profile?.totalDonations ?? 0) * 3}
+                up to {(profile?.totalDonations ?? 0) * PATIENTS_PER_DONATION}
               </AppText>
               <AppText style={styles.impactLabel}>Patients helped (estimate)</AppText>
             </View>
-            <View style={styles.impactStat}>
-              <AppText style={styles.impactValue}>{profile?.ratingCount ?? 0}</AppText>
-              <AppText style={styles.impactLabel}>Requests you supported</AppText>
-            </View>
           </View>
           <AppText style={styles.impactNote}>
-            Estimate assumes one donation may help up to 3 patients. Only requester-confirmed
-            donations count as verified.
+            One donation may help up to {PATIENTS_PER_DONATION} patients. Only donations confirmed by the requester
+            count.
           </AppText>
         </View>
       </ScrollView>

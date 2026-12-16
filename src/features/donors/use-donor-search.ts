@@ -10,14 +10,16 @@ import {
  * Hook for searching nearby donors.
  * Returns donor search results with pagination support.
  *
- * @param request - Search parameters (latitude, longitude, filters)
- * @param enabled - Whether the query should run
+ * @param request - Search parameters; nothing is searched while this is null
  */
-export function useDonorSearch(request: NearbyDonorSearchRequest, enabled = true) {
+export function useDonorSearch(request: NearbyDonorSearchRequest | null) {
   return useQuery<NearbyDonorSearchResponse>({
     queryKey: ['donors', 'search', request],
-    queryFn: () => donorsApi.searchNearbyDonors(request),
-    enabled: enabled && !!request.latitude && !!request.longitude,
+    queryFn: () => {
+      if (!request) throw new Error('A position is required');
+      return donorsApi.searchNearbyDonors(request);
+    },
+    enabled: request !== null,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 }

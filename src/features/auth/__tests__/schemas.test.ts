@@ -1,4 +1,4 @@
-import { loginSchema, otpSchema, resetPasswordSchema } from '../schemas';
+import { changePasswordSchema, loginSchema, otpSchema, resetPasswordSchema } from '../schemas';
 
 describe('loginSchema', () => {
   it('accepts an email identifier', () => {
@@ -53,5 +53,20 @@ describe('resetPasswordSchema', () => {
       false,
     );
     expect(resetPasswordSchema.safeParse({ ...values, confirmPassword: 'Secret#124' }).success).toBe(false);
+  });
+});
+
+describe('changePasswordSchema', () => {
+  const values = { currentPassword: 'old', password: 'Secret#123', confirmPassword: 'Secret#123' };
+
+  it('accepts an old password that predates the current rules', () => {
+    expect(changePasswordSchema.safeParse(values).success).toBe(true);
+  });
+
+  it('rejects a weak password, one typed differently and the one already in use', () => {
+    const weak = { ...values, password: 'secret', confirmPassword: 'secret' };
+    expect(changePasswordSchema.safeParse(weak).success).toBe(false);
+    expect(changePasswordSchema.safeParse({ ...values, confirmPassword: 'Secret#124' }).success).toBe(false);
+    expect(changePasswordSchema.safeParse({ ...values, currentPassword: 'Secret#123' }).success).toBe(false);
   });
 });

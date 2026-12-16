@@ -58,6 +58,20 @@ export const resetPasswordSchema = otpSchema
 
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: loginSchema.shape.password,
+    password: newPasswordSchema,
+    confirmPassword: z.string().min(1, 'Confirm your password'),
+  })
+  .refine((data) => data.password === data.confirmPassword, PASSWORDS_DIFFER)
+  .refine((data) => data.password !== data.currentPassword, {
+    message: 'Choose a password you are not using already',
+    path: ['password'],
+  });
+
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
+
 export function createRegisterSchema(countryCode: CountryCode) {
   return z.object({
     firstName: z

@@ -55,6 +55,20 @@ describe('authApi', () => {
     expect(mockPost).toHaveBeenCalledWith('/api/auth/refresh', { refreshToken: 'refresh-1' });
   });
 
+  it('changes the password as the signed-in user and returns the new tokens', async () => {
+    mockPost.mockResolvedValue({ data: { success: { data: tokenBody } } });
+
+    await expect(authApi.changePassword('access-0', 'old', 'Secret#123')).resolves.toEqual({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+    });
+    expect(mockPost).toHaveBeenCalledWith(
+      '/api/auth/password/change',
+      { currentPassword: 'old', newPassword: 'Secret#123' },
+      { headers: { Authorization: 'Bearer access-0' } },
+    );
+  });
+
   it('rejects a malformed success payload', async () => {
     mockPost.mockResolvedValue({ data: { success: { data: { access_token: 'only-one' } } } });
 

@@ -50,8 +50,6 @@ export default function CreateRequestScreen() {
   const [address, setAddress] = useState('');
   const [instructions, setInstructions] = useState('');
   const [message, setMessage] = useState('');
-  const [visibility, setVisibility] = useState<'all' | 'selected'>('all');
-  const [showDraftSaved, setShowDraftSaved] = useState(false);
   const [showPlaceErrors, setShowPlaceErrors] = useState(false);
   const placeErrors = getPlaceErrors(place.place);
 
@@ -121,11 +119,6 @@ export default function CreateRequestScreen() {
     }
   };
 
-  const handleSaveDraft = () => {
-    setShowDraftSaved(true);
-    setTimeout(() => setShowDraftSaved(false), 2200);
-  };
-
   const handleReview = () => {
     // Validate required fields before proceeding
     setShowPlaceErrors(true);
@@ -182,13 +175,6 @@ export default function CreateRequestScreen() {
           </Svg>
         </Pressable>
         <AppText style={styles.headerTitle}>Request blood</AppText>
-        <Pressable
-          style={styles.saveDraftButton}
-          onPress={handleSaveDraft}
-          accessibilityRole="button"
-        >
-          <AppText style={styles.saveDraftText}>{showDraftSaved ? 'Saved' : 'Save draft'}</AppText>
-        </Pressable>
       </View>
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
@@ -445,13 +431,13 @@ export default function CreateRequestScreen() {
             </View>
           </View>
 
-          {/* Section 4: Message & privacy */}
+          {/* Section 4: Message */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionNumber}>
                 <AppText style={styles.sectionNumberText}>4</AppText>
               </View>
-              <AppText style={styles.sectionTitle}>Message & privacy</AppText>
+              <AppText style={styles.sectionTitle}>Message</AppText>
             </View>
 
             <View style={styles.field}>
@@ -472,34 +458,6 @@ export default function CreateRequestScreen() {
                 {message.length} / 300
               </AppText>
             </View>
-
-            <View style={styles.field}>
-              <AppText style={styles.label}>Who can see this request?</AppText>
-              <View style={styles.segmentedControl}>
-                <Pressable
-                  style={[styles.segment, visibility === 'all' && styles.segmentSelected]}
-                  onPress={() => setVisibility('all')}
-                  accessibilityRole="button"
-                >
-                  <AppText
-                    style={[styles.segmentText, visibility === 'all' && styles.segmentTextSelected]}
-                  >
-                    Nearby donors
-                  </AppText>
-                </Pressable>
-                <Pressable
-                  style={[styles.segment, visibility === 'selected' && styles.segmentSelected]}
-                  onPress={() => setVisibility('selected')}
-                  accessibilityRole="button"
-                >
-                  <AppText
-                    style={[styles.segmentText, visibility === 'selected' && styles.segmentTextSelected]}
-                  >
-                    Only donors I pick
-                  </AppText>
-                </Pressable>
-              </View>
-            </View>
           </View>
 
           {/* Review button */}
@@ -508,16 +466,6 @@ export default function CreateRequestScreen() {
           </Pressable>
         </View>
       </ScrollView>
-
-      {/* Toast notification */}
-      {showDraftSaved && (
-        <View style={styles.toast}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#7FD6A8" strokeWidth={2.4}>
-            <Path d="M5 12l5 5L20 7" />
-          </Svg>
-          <AppText style={styles.toastText}>Draft saved</AppText>
-        </View>
-      )}
     </View>
   );
 }
@@ -549,19 +497,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
     color: colors.navy,
-  },
-  saveDraftButton: {
-    paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveDraftText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.primary,
   },
   scrollView: {
     flex: 1,
@@ -777,36 +712,6 @@ const styles = StyleSheet.create({
     color: colors.navy,
     textAlignVertical: 'top',
   },
-  segmentedControl: {
-    flexDirection: 'row',
-    backgroundColor: colors.background,
-    borderRadius: 10,
-    padding: 2,
-    height: 40,
-  },
-  segment: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-  },
-  segmentSelected: {
-    backgroundColor: colors.surface,
-    shadowColor: 'rgba(15,23,42,0.08)',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  segmentText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: colors.textSecondary,
-  },
-  segmentTextSelected: {
-    color: colors.navy,
-    fontWeight: '600',
-  },
   reviewButton: {
     height: 52,
     borderRadius: 14,
@@ -817,30 +722,6 @@ const styles = StyleSheet.create({
   reviewButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: colors.surface,
-  },
-  toast: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    bottom: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: colors.navy,
-    shadowColor: 'rgba(15,23,42,0.2)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  toastText: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '500',
     color: colors.surface,
   },
 });

@@ -4,7 +4,8 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { AppText } from '@/components/ui';
+import { toApiError } from '@/api/errors';
+import { AppText, ErrorState } from '@/components/ui';
 import { useDonorActivity, useRequesterActivity } from '@/features/activity/use-activity';
 import { colors } from '@/theme';
 
@@ -28,6 +29,7 @@ export default function ActivityScreen() {
   const requesterQuery = useRequesterActivity();
 
   const isLoading = role === 'donor' ? donorQuery.isLoading : requesterQuery.isLoading;
+  const error = role === 'donor' ? donorQuery.error : requesterQuery.error;
   const isRefetching = role === 'donor' ? donorQuery.isRefetching : requesterQuery.isRefetching;
   const activities = useMemo(
     () => role === 'donor' ? (donorQuery.data ?? []) : (requesterQuery.data ?? []),
@@ -144,6 +146,12 @@ export default function ActivityScreen() {
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
             </View>
+          ) : error && activities.length === 0 ? (
+            <ErrorState
+              title="Could not load your activity"
+              description={toApiError(error).message}
+              onRetry={handleRefresh}
+            />
           ) : filteredActivities.length > 0 ? (
             filteredActivities.map((activity) => {
               const statusStyle = getStatusStyle(activity.statusColor);

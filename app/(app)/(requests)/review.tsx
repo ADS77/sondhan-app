@@ -84,8 +84,8 @@ export default function RequestReviewScreen() {
       });
       const result = await createRequest.mutateAsync(payload);
       setShowModal(false);
-      // Navigate to success screen with created request data
-      router.push({
+      // Replaced, so that going back cannot send the same request again
+      router.replace({
         pathname: '/(requests)/success',
         params: { requestId: result.id },
       } as any);

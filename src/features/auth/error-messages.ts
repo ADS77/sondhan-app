@@ -74,6 +74,17 @@ export function otpErrorMessage(error: unknown): string {
   return error.message;
 }
 
+/** User-facing message for a failed password change. */
+export function changePasswordErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return GENERIC_ERROR;
+  }
+  if (error.status === 429) {
+    return 'Too many attempts. Please wait a few minutes and try again.';
+  }
+  return detailsMessage(error) ?? error.message;
+}
+
 /** User-facing message for a failed OTP resend. */
 export function resendErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) {
