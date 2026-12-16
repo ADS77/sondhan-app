@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
+import { toApiError } from '@/api/errors';
 import { AppText, ErrorState, LoadingState } from '@/components/ui';
 import { getDonorFirstName, getDonorInitials } from '@/features/donors/donor-name';
 import { useDonorDetail } from '@/features/donors';
@@ -55,6 +56,18 @@ export default function DonorProfileScreen() {
 
   if (isLoading) {
     return <LoadingState message="Loading donor profile..." />;
+  }
+
+  // Donors are hidden while they rest after a donation, or by their own choice
+  if (error && toApiError(error).status === 404) {
+    return (
+      <ErrorState
+        title="Donor not available"
+        description="This donor cannot be contacted right now. Please choose another donor."
+        retryLabel="Go back"
+        onRetry={() => router.back()}
+      />
+    );
   }
 
   if (error || !donor) {
