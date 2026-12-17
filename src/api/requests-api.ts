@@ -93,6 +93,8 @@ const bloodRequestViewSchema = z.object({
   }),
   acceptedDonorId: z.string().nullish(),
   requestTime: z.string(),
+  /** When the blood is needed. Null on older requests; the request can stay open longer. */
+  neededBy: z.string().nullish(),
   expiresAt: z.string(),
   chatAvailable: z.boolean(),
   // Multi-donor acceptance fields

@@ -1,6 +1,8 @@
-import { Text, type TextProps } from 'react-native';
+import { StyleSheet, Text, type TextProps } from 'react-native';
 
 import { colors, tabularNumbers, typography, type ColorToken, type TypographyToken } from '@/theme';
+
+import { getSafeLineHeight } from './line-height';
 
 type AppTextProps = TextProps & {
   variant?: TypographyToken;
@@ -18,6 +20,8 @@ export function AppText({
   style,
   ...rest
 }: AppTextProps) {
+  const lineHeight = getSafeLineHeight(typography[variant], StyleSheet.flatten(style));
+
   return (
     <Text
       {...rest}
@@ -27,6 +31,7 @@ export function AppText({
         align ? { textAlign: align } : null,
         numeric ? tabularNumbers : null,
         style,
+        lineHeight ? { lineHeight } : null,
       ]}
     />
   );

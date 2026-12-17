@@ -4,8 +4,8 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { getRequestPlace } from '@/features/requests/request-details';
-import { AppText, FAB } from '@/components/ui';
+import { getRequestDeadlineText, getRequestPlace } from '@/features/requests/request-details';
+import { AppText, CountBadge } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import {
   useHomeDashboard,
@@ -22,7 +22,7 @@ import { colors, components, radii, spacing, typography } from '@/theme';
  * 07 Home Screen
  * Design reference: Home.dc.html
  *
- * Main dashboard with availability, quick actions, donor search, and active requests.
+ * Main dashboard with availability, blood requests, donors nearby, and active requests.
  */
 
 const URGENCY_LABELS: Record<string, string> = {
@@ -103,14 +103,6 @@ export default function HomeScreen() {
     router.push('/(requests)/create' as any);
   }, []);
 
-  const navigateToDonors = useCallback(() => {
-    router.push('/(donors)' as any);
-  }, []);
-
-  const navigateToMyRequests = useCallback(() => {
-    router.push('/(requests)' as any);
-  }, []);
-
   const navigateToHistory = useCallback(() => {
     router.push('/(activity)/donation-history' as any);
   }, []);
@@ -179,13 +171,7 @@ export default function HomeScreen() {
         ? calculateDistance(userLat, userLng, request.location.latitude, request.location.longitude)
         : 0;
       const isUrgent = request.urgency === 'CRITICAL';
-      const expiresAt = new Date(request.expiresAt);
-      const timeStr = expiresAt.toLocaleString('en-US', {
-        weekday: 'short',
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-      return { ...request, distance, isUrgent, timeStr };
+      return { ...request, distance, isUrgent, deadlineText: getRequestDeadlineText(request) };
     });
   }, [activeRequests, userLat, userLng]);
 
@@ -243,11 +229,7 @@ export default function HomeScreen() {
           <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
             <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />
           </Svg>
-          {unreadCount > 0 && (
-            <View style={styles.notificationDot}>
-              <AppText style={styles.notificationDotText}>{unreadCount > 9 ? '9+' : unreadCount}</AppText>
-            </View>
-          )}
+          <CountBadge count={unreadCount} style={styles.notificationDot} />
         </Pressable>
 
         <Pressable
@@ -279,7 +261,7 @@ export default function HomeScreen() {
             </AppText>
             {bloodGroup && (
               <AppText style={styles.availabilitySubtext}>
-                · {formatBloodGroup(bloodGroup)} · within 10 km
+                {formatBloodGroup(bloodGroup)} · within 10 km
               </AppText>
             )}
           </View>
@@ -299,82 +281,15 @@ export default function HomeScreen() {
             Post a request in under a minute. We will notify matching donors nearby — you stay in
             control of who contacts you.
           </AppText>
-          <View style={styles.urgentButtons}>
-            <Pressable
-              style={styles.urgentButtonPrimary}
-              onPress={navigateToCreateRequest}
-              accessibilityRole="button"
-            >
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
-                <Path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
-              </Svg>
-              <AppText style={styles.urgentButtonTextPrimary}>Request blood</AppText>
-            </Pressable>
-            <Pressable
-              style={styles.urgentButtonSecondary}
-              onPress={navigateToDonors}
-              accessibilityRole="button"
-            >
-              <AppText style={styles.urgentButtonTextSecondary}>Find donors</AppText>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Quick Actions Grid */}
-        <View style={styles.quickActionsGrid}>
           <Pressable
-            style={styles.quickAction}
-            onPress={navigateToDonors}
-            accessibilityRole="button"
-          >
-            <View style={styles.quickActionIcon}>
-              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={1.8}>
-                <Circle cx="11" cy="11" r="7" />
-                <Path d="m20 20-3.5-3.5" />
-              </Svg>
-            </View>
-            <AppText style={styles.quickActionLabel}>Find donors</AppText>
-          </Pressable>
-
-          <Pressable
-            style={styles.quickAction}
+            style={styles.urgentButtonPrimary}
             onPress={navigateToCreateRequest}
             accessibilityRole="button"
           >
-            <View style={styles.quickActionIcon}>
-              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#D62839" strokeWidth={1.8}>
-                <Path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
-                <Path d="M12 11v6M9 14h6" />
-              </Svg>
-            </View>
-            <AppText style={styles.quickActionLabel}>Request blood</AppText>
-          </Pressable>
-
-          <Pressable
-            style={styles.quickAction}
-            onPress={navigateToMyRequests}
-            accessibilityRole="button"
-          >
-            <View style={[styles.quickActionIcon, { backgroundColor: '#E8EDF5' }]}>
-              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#172B4D" strokeWidth={1.8}>
-                <Path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
-              </Svg>
-            </View>
-            <AppText style={styles.quickActionLabel}>My requests</AppText>
-          </Pressable>
-
-          <Pressable
-            style={styles.quickAction}
-            onPress={navigateToHistory}
-            accessibilityRole="button"
-          >
-            <View style={[styles.quickActionIcon, { backgroundColor: '#E8EDF5' }]}>
-              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#172B4D" strokeWidth={1.8}>
-                <Circle cx="12" cy="12" r="9" />
-                <Path d="M12 7v5l3 2" />
-              </Svg>
-            </View>
-            <AppText style={styles.quickActionLabel}>History</AppText>
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8}>
+              <Path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
+            </Svg>
+            <AppText style={styles.urgentButtonTextPrimary}>Request blood</AppText>
           </Pressable>
         </View>
 
@@ -446,14 +361,15 @@ export default function HomeScreen() {
               {bloodGroupStats.map((group) => (
                 <Pressable
                   key={group.bloodGroup}
-                  style={[styles.bloodGroupChip, group.low && styles.bloodGroupChipLow]}
+                  style={[styles.bloodGroupChip, group.count === 0 && styles.bloodGroupChipEmpty]}
                   onPress={() => handleBloodGroupPress(group.bloodGroup)}
                   accessibilityRole="button"
+                  accessibilityLabel={`${group.type}, ${group.count} ${group.count === 1 ? 'donor' : 'donors'}`}
                 >
-                  <AppText style={styles.bloodGroupType}>{group.type}</AppText>
-                  <AppText style={[styles.bloodGroupCount, group.low && styles.bloodGroupCountLow]}>
-                    {group.low ? `${group.count} · low` : group.count}
+                  <AppText style={[styles.bloodGroupType, group.count === 0 && styles.bloodGroupTypeEmpty]}>
+                    {group.type}
                   </AppText>
+                  <AppText style={styles.bloodGroupCount}>{group.count}</AppText>
                 </Pressable>
               ))}
             </View>
@@ -567,7 +483,7 @@ export default function HomeScreen() {
                         <Circle cx="12" cy="12" r="9" />
                         <Path d="M12 7v5l3 2" />
                       </Svg>
-                      <AppText style={styles.requestTimeText}>By {request.timeStr}</AppText>
+                      <AppText style={styles.requestTimeText}>{request.deadlineText}</AppText>
                     </View>
                     <View style={[styles.statusBadge, request.status === 'ACCEPTED' && styles.statusBadgeSuccess]}>
                       <AppText style={styles.statusBadgeText}>
@@ -600,9 +516,9 @@ export default function HomeScreen() {
             </View>
             <View style={styles.impactStat}>
               <AppText style={styles.impactValue}>
-                up to {(profile?.totalDonations ?? 0) * PATIENTS_PER_DONATION}
+                {(profile?.totalDonations ?? 0) * PATIENTS_PER_DONATION}
               </AppText>
-              <AppText style={styles.impactLabel}>Patients helped (estimate)</AppText>
+              <AppText style={styles.impactLabel}>Patients helped, at most</AppText>
             </View>
           </View>
           <AppText style={styles.impactNote}>
@@ -611,16 +527,6 @@ export default function HomeScreen() {
           </AppText>
         </View>
       </ScrollView>
-
-      {/* FAB */}
-      <FAB
-        icon={
-          <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.textInverse} strokeWidth={2}>
-            <Path d="M12 5v14M5 12h14" />
-          </Svg>
-        }
-        onPress={navigateToCreateRequest}
-      />
     </View>
   );
 }
@@ -668,20 +574,8 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   notificationDot: {
-    position: 'absolute',
-    top: spacing.sm,
-    right: spacing.sm,
-    width: 18,
-    height: 18,
-    borderRadius: radii.full,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notificationDotText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.textInverse,
+    top: -spacing.xs,
+    right: -spacing.xs,
   },
   avatar: {
     width: components.touchTarget.min,
@@ -699,7 +593,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: 100,
+    paddingBottom: spacing.xxl,
     gap: spacing.base,
   },
   availabilityCard: {
@@ -734,9 +628,7 @@ const styles = StyleSheet.create({
   },
   availabilityContent: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.xxs,
   },
   availabilityTitle: {
     ...typography.body,
@@ -747,7 +639,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   availabilitySubtext: {
-    ...typography.body,
+    ...typography.caption,
     color: colors.textSecondary,
   },
   urgentCard: {
@@ -787,12 +679,7 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.textDisabled,
   },
-  urgentButtons: {
-    flexDirection: 'row',
-    gap: spacing['sm+'],
-  },
   urgentButtonPrimary: {
-    flex: 1,
     height: components.touchTarget.comfortable,
     borderRadius: components.input.radius,
     backgroundColor: colors.primary,
@@ -805,42 +692,6 @@ const styles = StyleSheet.create({
     ...typography.body,
     fontWeight: '600',
     color: colors.textInverse,
-  },
-  urgentButtonSecondary: {
-    height: components.touchTarget.comfortable,
-    borderRadius: components.input.radius,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  urgentButtonTextSecondary: {
-    ...typography.body,
-    fontWeight: '600',
-    color: colors.textInverse,
-  },
-  quickActionsGrid: {
-    flexDirection: 'row',
-    gap: spacing['sm+'],
-  },
-  quickAction: {
-    flex: 1,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  quickActionIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: radii.xl,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickActionLabel: {
-    ...typography.caption,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    textAlign: 'center',
   },
   section: {
     gap: spacing.md,
@@ -884,23 +735,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xxs,
   },
-  bloodGroupChipLow: {
-    backgroundColor: colors.primaryLight,
-    borderColor: colors.primaryMuted,
+  bloodGroupChipEmpty: {
+    backgroundColor: colors.background,
   },
   bloodGroupType: {
     ...typography.h3,
     color: colors.navy,
   },
+  bloodGroupTypeEmpty: {
+    color: colors.textSecondary,
+  },
   bloodGroupCount: {
     ...typography.caption,
     fontWeight: '500',
     color: colors.textSecondary,
-  },
-  bloodGroupCountLow: {
-    ...typography.caption,
-    fontWeight: '600',
-    color: colors.primaryDark,
   },
   list: {
     gap: spacing.md,
@@ -1031,16 +879,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
     paddingTop: spacing.md,
     borderTopWidth: components.border.default,
     borderTopColor: colors.border,
   },
   requestTime: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing['xs+'],
   },
   requestTimeText: {
+    flexShrink: 1,
     ...typography.bodySmall,
     color: colors.textSecondary,
   },

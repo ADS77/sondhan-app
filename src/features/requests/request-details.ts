@@ -69,3 +69,27 @@ export function getRequestPlace(request: {
 }): string {
   return request.hospitalName || request.location.address || request.location.city;
 }
+
+const DAYS_WITH_CLEAR_WEEKDAY = 6;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "Fri 12:22 AM" in the coming days, otherwise with the date: "Dec 28, 12:22 AM". */
+function formatDeadline(deadline: Date, now: Date): string {
+  const msAhead = deadline.getTime() - now.getTime();
+  const isWeekdayClear = msAhead >= 0 && msAhead < DAYS_WITH_CLEAR_WEEKDAY * DAY_MS;
+  return deadline.toLocaleString('en-US', {
+    ...(isWeekdayClear ? { weekday: 'short' } : { month: 'short', day: 'numeric' }),
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+/** When the blood is needed. Older requests only know how long they stay open. */
+export function getRequestDeadlineText(
+  request: Pick<BloodRequestView, 'neededBy' | 'expiresAt'>,
+  now: Date = new Date(),
+): string {
+  return request.neededBy
+    ? `Needed by ${formatDeadline(new Date(request.neededBy), now)}`
+    : `Open until ${formatDeadline(new Date(request.expiresAt), now)}`;
+}

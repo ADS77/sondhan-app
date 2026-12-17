@@ -3,16 +3,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { AppHeader, AppText, ErrorState } from '@/components/ui';
+import { AppHeader, AppText, ErrorState, FilterCarousel } from '@/components/ui';
 import { conversationHref } from '@/features/chat/request-chats';
-import {
-  getDisputeNoticeText,
-  getDocumentNoticeText,
-  getBadgeNoticeText,
-  getPointsNoticeText,
-  getRatingNoticeText,
-} from '@/features/notifications/notice-texts';
-import { getClosedNoticeText } from '@/features/requests/request-rules';
+import { getNotificationText } from '@/features/notifications/notification-text';
+import { formatBloodGroup } from '@/features/profile/blood-group';
 import {
   useNotifications,
   useMarkAsRead,
@@ -29,14 +23,19 @@ import { colors, components, radii, spacing, typography } from '@/theme';
  * Notification center showing grouped notifications with filters.
  */
 
-type FilterType = 'All' | 'Requests' | 'Chats' | 'Donations' | 'Reminders';
+type FilterType = 'All' | 'Requests' | 'Donations' | 'Reminders';
+
+const FILTERS: { value: FilterType }[] = [
+  { value: 'All' },
+  { value: 'Requests' },
+  { value: 'Donations' },
+  { value: 'Reminders' },
+];
 
 /** Map server notification type to filter category */
 function getFilterCategory(type: NotificationType): FilterType {
   switch (type) {
-    case 'CHAT_MESSAGE':
     case 'CHAT_OPENED':
-      return 'Chats';
     case 'REQUEST_ACCEPTED':
     case 'DONOR_ALERT':
     case 'URGENT_REQUEST_ALERT':
@@ -112,86 +111,6 @@ function getIconConfig(type: NotificationType): { color: string; path: string } 
   }
 }
 
-/** Generate notification text based on type and payload */
-function getNotificationText(notification: Notification): string {
-  const payload = notification.payload as Record<string, string>;
-
-  switch (notification.type) {
-    case 'CHAT_MESSAGE':
-      return payload.senderName
-        ? `${payload.senderName}: "${payload.preview || 'Sent a message'}"`
-        : 'You have a new message';
-    case 'CHAT_OPENED':
-      return payload.initiatorName
-        ? `Chat with ${payload.initiatorName} is now open`
-        : 'A chat has been opened';
-    case 'REQUEST_ACCEPTED':
-      return payload.donorName
-        ? `${payload.donorName} accepted your request${payload.requestId ? ` ${payload.requestId}` : ''}. Chat is now open.`
-        : 'A donor accepted your request';
-    case 'DONOR_ALERT':
-    case 'URGENT_REQUEST_ALERT':
-      return payload.message || `New ${payload.bloodGroup || ''} request near you`;
-    case 'DONATION_COMPLETED':
-      return payload.donorName
-        ? `${payload.donorName} marked the donation as completed. Please confirm.`
-        : 'A donation was marked as completed';
-    case 'DONATION_APPROVED':
-      return payload.message || 'Your donation was confirmed. Thank you! You can now rate the requester.';
-    case 'RATING_RECEIVED':
-      return getRatingNoticeText(notification.payload);
-    case 'POINTS_EARNED':
-      return getPointsNoticeText(notification.payload);
-    case 'BADGE_EARNED':
-      return getBadgeNoticeText(notification.payload);
-    case 'DONATION_DISPUTED':
-      return 'The requester reported a problem with your donation. Tap for details.';
-    case 'LOCATION_RECONFIRMATION':
-      return "It's been a while since you updated your location. Update availability?";
-    case 'DIGEST':
-      return payload.message || 'You have new activity in your area';
-    case 'DOCUMENT_VERIFIED':
-      return getDocumentNoticeText(notification.payload);
-    // V1 Release - New notification types
-    case 'INVITATION_RECEIVED':
-      return payload.requesterName
-        ? `${payload.requesterName} needs ${payload.bloodGroup || 'blood'}. Can you help?`
-        : `New ${payload.bloodGroup || 'blood'} donation request for you`;
-    case 'INVITATION_DECLINED':
-      return payload.donorName
-        ? `${payload.donorName} declined your invitation${payload.reason ? ` - ${payload.reason}` : ''}`
-        : 'A donor declined your invitation';
-    case 'INVITATION_EXPIRED':
-      return payload.donorName
-        ? `Invitation to ${payload.donorName} has expired`
-        : 'An invitation has expired';
-    case 'DONOR_QUESTION':
-      return `${payload.donorName || 'A donor'} asked: "${payload.question || 'Tap to read the question'}"`;
-    case 'QUESTION_ANSWERED':
-      return `${payload.requesterName || 'The requester'} answered: "${payload.answer || 'Tap to read the answer'}"`;
-    case 'DONATION_SCHEDULED':
-      return payload.scheduledTime
-        ? `Donation scheduled for ${new Date(payload.scheduledTime).toLocaleDateString()}`
-        : 'A donation has been scheduled';
-    case 'DONATION_REMINDER':
-      return payload.scheduledTime
-        ? `Reminder: Donation scheduled for ${new Date(payload.scheduledTime).toLocaleString()}`
-        : 'Reminder: You have a scheduled donation soon';
-    case 'REQUEST_EXPIRED':
-      return 'Your blood request has expired. Create a new one if still needed.';
-    case 'REQUEST_CLOSED':
-      return getClosedNoticeText(payload);
-    case 'DONOR_WITHDREW':
-      return payload.donorName
-        ? `${payload.donorName} withdrew from your request${payload.reason ? ` - ${payload.reason}` : ''}`
-        : 'A donor withdrew from your request';
-    case 'DISPUTE_RESOLVED':
-      return getDisputeNoticeText(notification.payload);
-    default:
-      return payload.message || 'You have a new notification';
-  }
-}
-
 /** Get navigation href based on notification type and payload */
 function getNotificationHref(notification: Notification): string {
   const refId = notification.referenceId;
@@ -261,9 +180,9 @@ function getNotificationHref(notification: Notification): string {
 }
 
 /** Extract blood group from payload if available */
-function getBloodGroup(notification: Notification): string | undefined {
+function getBloodGroup(notification: Notification): string | null {
   const payload = notification.payload as Record<string, string>;
-  return payload.bloodGroup;
+  return formatBloodGroup(payload.bloodGroup);
 }
 
 /** Format timestamp for display */
@@ -302,8 +221,6 @@ export default function NotificationsScreen() {
   const { data: notifications, isLoading, error, refetch, isRefetching } = useNotifications();
   const markAsReadMutation = useMarkAsRead();
   const markAllAsReadMutation = useMarkAllAsRead();
-
-  const filters: FilterType[] = ['All', 'Requests', 'Chats', 'Donations', 'Reminders'];
 
   // Memoize filtered and grouped notifications to avoid recomputation on every render
   const { todayNotifications, earlierNotifications, filteredCount } = useMemo(() => {
@@ -421,19 +338,7 @@ export default function NotificationsScreen() {
         }
       />
 
-      {/* Filter pills */}
-      <View style={styles.filterContainer}>
-        {filters.map((f) => (
-          <Pressable
-            key={f}
-            style={[styles.filterPill, filter === f && styles.filterPillActive]}
-            onPress={() => setFilter(f)}
-            accessibilityRole="button"
-          >
-            <AppText style={[styles.filterPillText, filter === f && styles.filterPillTextActive]}>{f}</AppText>
-          </Pressable>
-        ))}
-      </View>
+      <FilterCarousel options={FILTERS} selected={filter} onSelect={setFilter} />
 
       <ScrollView
         style={styles.scrollView}
@@ -507,39 +412,12 @@ const styles = StyleSheet.create({
   markReadButtonText: {
     fontWeight: '600',
   },
-  filterContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
-  filterPill: {
-    paddingHorizontal: spacing['md+'],
-    paddingVertical: spacing['sm+'],
-    borderRadius: radii.full,
-    backgroundColor: colors.surface,
-    borderWidth: components.border.default,
-    borderColor: colors.border,
-  },
-  filterPillActive: {
-    backgroundColor: colors.navy,
-    borderColor: colors.navy,
-  },
-  filterPillText: {
-    ...typography.body,
-    fontWeight: '600',
-    color: colors.navy,
-  },
-  filterPillTextActive: {
-    color: colors.textInverse,
-  },
   scrollView: {
     flex: 1,
   },
   body: {
     padding: spacing.lg,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.base,
     paddingBottom: spacing.xxl,
     gap: spacing.sm,
   },
@@ -622,8 +500,9 @@ const styles = StyleSheet.create({
     gap: spacing['xs+'],
   },
   bloodGroupBadgeTiny: {
-    width: 30,
+    minWidth: 30,
     height: 20,
+    paddingHorizontal: spacing.xs,
     borderRadius: radii.xs,
     backgroundColor: colors.primary,
     alignItems: 'center',

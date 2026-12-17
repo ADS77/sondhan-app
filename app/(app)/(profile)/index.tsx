@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
-import { AppText } from '@/components/ui';
+import { AppText, CountBadge } from '@/components/ui';
 import { isSystemAdmin } from '@/features/admin/admin-rules';
 import { formatBloodGroup } from '@/features/profile/blood-group';
 import { ProfileLink } from '@/features/profile/profile-link';
@@ -99,11 +99,7 @@ export default function ProfileScreen() {
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
             <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4" />
           </Svg>
-          {unreadCount > 0 && (
-            <View style={styles.notificationBadge}>
-              <AppText style={styles.notificationBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</AppText>
-            </View>
-          )}
+          <CountBadge count={unreadCount} style={styles.notificationBadge} />
         </Pressable>
       </View>
 
@@ -388,20 +384,8 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   notificationBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 18,
-    height: 18,
-    borderRadius: 999,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notificationBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.surface,
+    top: 2,
+    right: 2,
   },
   scrollView: {
     flex: 1,

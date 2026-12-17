@@ -11,6 +11,7 @@ import {
   useInvitationDetail,
   useWithdrawInvitation,
 } from '@/features/invitations/use-invitations';
+import { formatBloodGroup } from '@/features/profile/blood-group';
 import { ReportBlockLink } from '@/features/safety/report-block-link';
 import { colors } from '@/theme';
 
@@ -103,7 +104,10 @@ export default function DonorResponseScreen() {
           </View>
 
           {/* Request reference */}
-          <AppText style={styles.requestRef}>For request {invitation.requestId.slice(0, 8)}</AppText>
+          <AppText style={styles.requestRef}>
+            For your {formatBloodGroup(invitation.bloodGroup) ?? 'blood'} request
+            {invitation.hospitalName ? ` · ${invitation.hospitalName}` : ''}
+          </AppText>
 
           {/* Messages */}
           <View style={styles.messagesContainer}>

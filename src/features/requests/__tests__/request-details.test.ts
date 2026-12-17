@@ -1,4 +1,4 @@
-import { getHospitalError, getRequestPlace, toCreateRequestPayload, type RequestFormParams } from '../request-details';
+import { getHospitalError, getRequestDeadlineText, getRequestPlace, toCreateRequestPayload, type RequestFormParams } from '../request-details';
 
 const form: RequestFormParams = {
   bloodGroup: 'A_POSITIVE',
@@ -68,5 +68,26 @@ describe('getRequestPlace', () => {
     expect(getRequestPlace({ hospitalName: 'Square Hospital', location })).toBe('Square Hospital');
     expect(getRequestPlace({ hospitalName: null, location })).toBe('Panthapath');
     expect(getRequestPlace({ location: { city: 'Dhaka', address: '' } })).toBe('Dhaka');
+  });
+});
+
+describe('getRequestDeadlineText', () => {
+  const now = new Date(2026, 11, 17, 20, 0);
+  const expiresAt = new Date(2026, 11, 20, 20, 0).toISOString();
+  // Intl may put a narrow no-break space before AM/PM
+  const textFor = (neededBy: Date | null) =>
+    getRequestDeadlineText({ neededBy: neededBy?.toISOString() ?? null, expiresAt }, now).replace(/\s/g, ' ');
+
+  test('shows when the blood is needed, not when the request expires', () => {
+    expect(textFor(new Date(2026, 11, 18, 0, 22))).toBe('Needed by Fri 12:22 AM');
+  });
+
+  test('shows the date when the weekday alone would be unclear', () => {
+    expect(textFor(new Date(2026, 11, 28, 9, 0))).toBe('Needed by Dec 28, 9:00 AM');
+    expect(textFor(new Date(2026, 11, 16, 9, 0))).toBe('Needed by Dec 16, 9:00 AM');
+  });
+
+  test('shows how long an older request without a needed time is open', () => {
+    expect(textFor(null)).toBe('Open until Sun 8:00 PM');
   });
 });

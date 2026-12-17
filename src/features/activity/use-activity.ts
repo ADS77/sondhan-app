@@ -146,7 +146,7 @@ function requestToDonorActivity(request: BloodRequestView): ActivityItem {
     title: `${request.requester.name} · ${request.hospitalName || request.location.address || locationStr}`,
     subtitle: request.status === 'ACCEPTED'
       ? 'Chat active'
-      : `Request ${request.status.toLowerCase()}`,
+      : `Request ${request.status.toLowerCase().replace('_', ' ')}`,
     status: getStatusText(request.status, 'donor'),
     statusColor: getStatusColor(request.status),
     time: formatRelativeTime(request.requestTime),
@@ -157,18 +157,17 @@ function requestToDonorActivity(request: BloodRequestView): ActivityItem {
 
 /** Convert blood request to activity item for requester view */
 function requestToRequesterActivity(request: BloodRequestView): ActivityItem {
-  const shortId = request.id.slice(0, 8).toUpperCase();
   const locationStr = getRequestPlace(request);
 
   return {
     id: request.id,
     bloodGroup: request.bloodGroup.replace('_POSITIVE', '+').replace('_NEGATIVE', '−'),
-    title: `${shortId} · ${locationStr}`,
+    title: `${request.requiredQuantity} ${request.requiredQuantity === 1 ? 'unit' : 'units'} · ${locationStr}`,
     subtitle: request.status === 'PENDING'
       ? 'Searching for donors'
       : request.status === 'ACCEPTED'
       ? 'Donor accepted'
-      : `Status: ${request.status.toLowerCase()}`,
+      : `Status: ${request.status.toLowerCase().replace('_', ' ')}`,
     status: getStatusText(request.status, 'requester'),
     statusColor: getStatusColor(request.status),
     time: formatRelativeTime(request.requestTime),

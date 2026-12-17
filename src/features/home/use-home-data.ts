@@ -36,7 +36,6 @@ export type BloodGroupStats = {
   type: string;
   bloodGroup: BloodGroup;
   count: number;
-  low: boolean;
 };
 
 export type HomeDashboardData = {
@@ -74,7 +73,6 @@ export function useHomeDashboard() {
           type: BLOOD_GROUP_LABELS[bloodGroup],
           bloodGroup,
           count,
-          low: count < 5,
         };
       });
 
@@ -164,7 +162,6 @@ export function useBloodGroupStats() {
         type: BLOOD_GROUP_LABELS[bloodGroup],
         bloodGroup,
         count: countsByGroup[bloodGroup],
-        low: countsByGroup[bloodGroup] < 5,
       }));
     },
     enabled: !!latitude && !!longitude,

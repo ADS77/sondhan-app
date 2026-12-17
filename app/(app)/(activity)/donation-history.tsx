@@ -102,7 +102,6 @@ export default function DonationHistoryScreen() {
                     <AppText style={styles.recordTitle}>
                       {formatBloodGroup(donation.bloodGroup)} donation
                     </AppText>
-                    <AppText style={styles.recordDetails}>Request {donation.requestId.slice(0, 8)}</AppText>
                     <View style={[styles.statusBadge, styles.statusBadgeVerified]}>
                       <AppText style={[styles.statusBadgeText, styles.statusBadgeTextVerified]}>Verified</AppText>
                     </View>

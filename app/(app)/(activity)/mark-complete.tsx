@@ -158,7 +158,7 @@ export default function MarkCompleteScreen() {
             <View style={styles.requestContent}>
               <AppText style={styles.requestTitle}>{request.requester?.name || 'Requester'}&apos;s request</AppText>
               <AppText style={styles.requestSubtitle}>
-                {request.id.slice(0, 8)} · {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {request.location?.address || request.location?.city || 'Unknown'}
+                {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {request.location?.address || request.location?.city || 'Unknown'}
               </AppText>
             </View>
           </View>

@@ -5,9 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { toApiError } from '@/api/errors';
-import { AppText, ErrorState } from '@/components/ui';
+import { AppText, CountBadge, ErrorState, FilterCarousel } from '@/components/ui';
 import { useDonorActivity, useRequesterActivity } from '@/features/activity/use-activity';
-import { colors } from '@/theme';
+import { useUnreadMessageCount } from '@/features/chat/use-chat';
+import { colors, spacing } from '@/theme';
 
 /**
  * 19 Activity Screen
@@ -19,12 +20,15 @@ import { colors } from '@/theme';
 type Role = 'donor' | 'requester';
 type FilterType = 'All' | 'Pending' | 'Accepted' | 'Verification' | 'Completed' | 'Closed';
 
+const FILTERS: FilterType[] = ['All', 'Pending', 'Accepted', 'Verification', 'Completed', 'Closed'];
+
 export default function ActivityScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [role, setRole] = useState<Role>('donor');
   const [filter, setFilter] = useState<FilterType>('All');
 
+  const { data: unreadMessageCount = 0 } = useUnreadMessageCount(true);
   const donorQuery = useDonorActivity();
   const requesterQuery = useRequesterActivity();
 
@@ -35,8 +39,6 @@ export default function ActivityScreen() {
     () => role === 'donor' ? (donorQuery.data ?? []) : (requesterQuery.data ?? []),
     [role, donorQuery.data, requesterQuery.data]
   );
-
-  const filters: FilterType[] = ['All', 'Pending', 'Accepted', 'Verification', 'Completed', 'Closed'];
 
   const filteredActivities = useMemo(() => {
     if (filter === 'All') return activities;
@@ -80,11 +82,12 @@ export default function ActivityScreen() {
           style={styles.chatButton}
           onPress={() => router.push('/(activity)/chat' as any)}
           accessibilityRole="button"
-          accessibilityLabel="Chats"
+          accessibilityLabel={`Chats${unreadMessageCount > 0 ? `, ${unreadMessageCount} unread` : ''}`}
         >
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
             <Path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4.5A8 8 0 1 1 21 12z" />
           </Svg>
+          <CountBadge count={unreadMessageCount} style={styles.chatCount} />
         </Pressable>
       </View>
 
@@ -112,26 +115,11 @@ export default function ActivityScreen() {
         </View>
       </View>
 
-      {/* Filter pills */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filtersScrollView}
-        contentContainerStyle={styles.filters}
-      >
-        {filters.map((f) => (
-          <Pressable
-            key={f}
-            style={[styles.filterPill, filter === f && styles.filterPillActive]}
-            onPress={() => setFilter(f)}
-            accessibilityRole="button"
-          >
-            <AppText style={[styles.filterPillText, filter === f && styles.filterPillTextActive]}>
-              {f} <AppText style={styles.filterCount}>{getFilterCount(f)}</AppText>
-            </AppText>
-          </Pressable>
-        ))}
-      </ScrollView>
+      <FilterCarousel
+        options={FILTERS.map((value) => ({ value, count: getFilterCount(value) }))}
+        selected={filter}
+        onSelect={setFilter}
+      />
 
       {/* Activity list */}
       <ScrollView
@@ -231,6 +219,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
+  chatCount: {
+    top: -spacing.xs,
+    right: -spacing.xs,
+  },
   segmentContainer: {
     paddingHorizontal: 20,
     paddingBottom: 4,
@@ -259,37 +251,6 @@ const styles = StyleSheet.create({
   segmentTextActive: {
     fontWeight: '600',
     color: colors.navy,
-  },
-  filtersScrollView: {
-    maxHeight: 50,
-  },
-  filters: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-  },
-  filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  filterPillActive: {
-    backgroundColor: colors.navy,
-    borderColor: colors.navy,
-  },
-  filterPillText: {
-    fontSize: 14,
-    color: colors.navy,
-  },
-  filterPillTextActive: {
-    color: colors.surface,
-  },
-  filterCount: {
-    opacity: 0.7,
   },
   scrollView: {
     flex: 1,
