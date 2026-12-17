@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { RewardRule } from '@/api/admin-api';
+import type { RewardRule } from '@/features/admin/admin-api';
 import { AppCard, AppText } from '@/components/ui';
 import { AdminList } from '@/features/admin/admin-list';
 import { formatMinutes } from '@/features/admin/admin-rules';

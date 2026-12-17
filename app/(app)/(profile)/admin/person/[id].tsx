@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { LedgerEntry, RewardPerson } from '@/api/admin-api';
+import type { LedgerEntry, RewardPerson } from '@/features/admin/admin-api';
 import {
   AppCard,
   AppHeader,

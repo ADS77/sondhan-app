@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
-import type { PendingDocument } from '@/api/admin-api';
+import type { PendingDocument } from '@/features/admin/admin-api';
 import { AppCard, AppText, EmptyState, LoadingState, PrimaryButton, SecondaryButton } from '@/components/ui';
 import { AdminForm, ReasonInput } from '@/features/admin/admin-form';
 import { formatDate, formatDocumentType } from '@/features/admin/admin-rules';

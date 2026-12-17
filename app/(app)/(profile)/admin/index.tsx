@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Circle, Path } from 'react-native-svg';
 
-import { PENDING_DOCUMENTS_LIMIT } from '@/api/admin-api';
+import { PENDING_DOCUMENTS_LIMIT } from '@/features/admin/admin-api';
 import { AppHeader } from '@/components/ui';
 import {
   useDisputes,

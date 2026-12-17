@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 
-import type { RewardRule } from '@/api/admin-api';
+import type { RewardRule } from '@/features/admin/admin-api';
 import { AppInput, AppText, EmptyState, LoadingState, PrimaryButton, ToggleRow } from '@/components/ui';
 import { AdminForm } from '@/features/admin/admin-form';
 import { MAX_RULE_MINUTES, MAX_RULE_POINTS, parseWholeNumber } from '@/features/admin/admin-rules';

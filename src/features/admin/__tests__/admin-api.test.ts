@@ -13,7 +13,7 @@ const mockGet = jest.fn<Promise<{ data: unknown }>, unknown[]>();
 const mockPost = jest.fn<Promise<{ data: unknown }>, unknown[]>();
 const mockPut = jest.fn<Promise<{ data: unknown }>, unknown[]>();
 
-jest.mock('../client', () => ({
+jest.mock('@/api/client', () => ({
   apiClient: {
     get: (...args: unknown[]) => mockGet(...args),
     post: (...args: unknown[]) => mockPost(...args),

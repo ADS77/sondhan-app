@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import { apiClient } from './client';
-import { parsePayload, unwrapEnvelope } from './envelope';
+import { apiClient } from '@/api/client';
+import { parsePayload, unwrapEnvelope } from '@/api/envelope';
 
 /**
  * Admin API; the server refuses everyone but system admins.

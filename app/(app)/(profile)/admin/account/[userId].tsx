@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import type { AccountStatus, Suspension } from '@/api/admin-api';
+import type { AccountStatus, Suspension } from '@/features/admin/admin-api';
 import { AppCard, AppText, ErrorState, LoadingState, PrimaryButton, StatusBadge } from '@/components/ui';
 import { AdminForm, ReasonInput } from '@/features/admin/admin-form';
 import { formatDate } from '@/features/admin/admin-rules';

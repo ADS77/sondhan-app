@@ -19,7 +19,7 @@ import {
   getSuspendedPeople,
   reverseEntry,
   updateRewardRule,
-} from '@/api/admin-api';
+} from './admin-api';
 import { getDocumentUrl } from '@/api/documents-api';
 
 const adminKeys = {

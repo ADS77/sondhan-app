@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import type { UserReport } from '@/api/admin-api';
+import type { UserReport } from '@/features/admin/admin-api';
 import {
   AppCard,
   AppInput,
