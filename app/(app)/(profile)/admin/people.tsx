@@ -6,7 +6,7 @@ import { AdminForm } from '@/features/admin/admin-form';
 import { useFindPerson } from '@/features/admin/use-admin';
 import { isValidIdentifier, normalizeIdentifier } from '@/features/auth/identifier';
 
-/** Finds the person whose points an admin wants to see. */
+/** Finds the person whose points or account an admin wants to see. */
 export default function PeopleScreen() {
   const router = useRouter();
   const search = useFindPerson();
@@ -22,7 +22,7 @@ export default function PeopleScreen() {
   };
 
   return (
-    <AdminForm title="Someone's points" error={search.error}>
+    <AdminForm title="Find someone" error={search.error}>
       <AppInput
         label="Email or phone number"
         value={text}

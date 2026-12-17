@@ -1,4 +1,13 @@
-import { correctPoints, decideReport, findRewardPerson, getLedger, getPendingDocuments, getReports, updateRewardRule } from '../admin-api';
+import {
+  changeSuspension,
+  correctPoints,
+  decideReport,
+  findRewardPerson,
+  getLedger,
+  getPendingDocuments,
+  getReports,
+  updateRewardRule,
+} from '../admin-api';
 
 const mockGet = jest.fn<Promise<{ data: unknown }>, unknown[]>();
 const mockPost = jest.fn<Promise<{ data: unknown }>, unknown[]>();
@@ -86,5 +95,17 @@ describe('admin api', () => {
       justified: true,
       note: undefined,
     });
+  });
+
+  it('suspends an account and lifts that again', async () => {
+    const suspension = { id: 's1', reason: 'Spam', suspendedBy: 'The Admin', suspendedAtEpochMs: 1 };
+    const status = { userId: 'u1', name: 'Test User', suspended: true, history: [suspension] };
+    mockPost.mockResolvedValue(envelope(status));
+
+    await expect(changeSuspension({ userId: 'u1', suspend: true, reason: 'Spam' })).resolves.toEqual(status);
+    expect(mockPost).toHaveBeenLastCalledWith('/api/admin/accounts/u1/suspend', { reason: 'Spam' });
+
+    await changeSuspension({ userId: 'u1', suspend: false, reason: 'A mistake' });
+    expect(mockPost).toHaveBeenLastCalledWith('/api/admin/accounts/u1/lift', { reason: 'A mistake' });
   });
 });

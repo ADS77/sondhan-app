@@ -71,6 +71,7 @@ export default function PersonScreen() {
           <PersonHeader
             person={person.data}
             onCorrect={() => router.push(`/(profile)/admin/correct/${id}` as any)}
+            onOpenAccount={() => router.push(`/(profile)/admin/account/${id}` as any)}
           />
         }
         ListEmptyComponent={<EmptyState title="No points yet" />}
@@ -89,7 +90,13 @@ export default function PersonScreen() {
   );
 }
 
-function PersonHeader({ person, onCorrect }: { person: RewardPerson; onCorrect: () => void }) {
+type PersonHeaderProps = {
+  person: RewardPerson;
+  onCorrect: () => void;
+  onOpenAccount: () => void;
+};
+
+function PersonHeader({ person, onCorrect, onOpenAccount }: PersonHeaderProps) {
   const bloodGroup = formatBloodGroup(person.bloodGroup);
 
   return (
@@ -102,6 +109,7 @@ function PersonHeader({ person, onCorrect }: { person: RewardPerson; onCorrect: 
         {person.points.toLocaleString('en-US')} points
       </AppText>
       <PrimaryButton label="Add or take away points" onPress={onCorrect} fullWidth />
+      <SecondaryButton label="Open account" onPress={onOpenAccount} fullWidth />
     </AppCard>
   );
 }

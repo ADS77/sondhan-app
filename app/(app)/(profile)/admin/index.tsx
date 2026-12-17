@@ -4,7 +4,13 @@ import { Circle, Path } from 'react-native-svg';
 
 import { PENDING_DOCUMENTS_LIMIT } from '@/api/admin-api';
 import { AppHeader } from '@/components/ui';
-import { useDisputes, usePendingDocuments, useRepeatedPairs, useReports } from '@/features/admin/use-admin';
+import {
+  useDisputes,
+  usePendingDocuments,
+  useRepeatedPairs,
+  useReports,
+  useSuspendedPeople,
+} from '@/features/admin/use-admin';
 import { ProfileLink } from '@/features/profile/profile-link';
 import { colors, components, spacing } from '@/theme';
 
@@ -13,6 +19,7 @@ export default function AdminScreen() {
   const { data: documents } = usePendingDocuments();
   const { data: disputes } = useDisputes();
   const { data: reports } = useReports();
+  const { data: suspended } = useSuspendedPeople();
   const { data: pairs } = useRepeatedPairs();
   const open = (screen: string) => router.push(`/(profile)/admin/${screen}` as any);
 
@@ -40,13 +47,24 @@ export default function AdminScreen() {
             icon={<Path d="M5 21V4M5 4h12l-2 4 2 4H5" />}
           />
           <ProfileLink
+            label="Suspended accounts"
+            onPress={() => open('suspended')}
+            value={suspended?.length}
+            icon={
+              <>
+                <Circle cx="12" cy="12" r="9" />
+                <Path d="m5.6 5.6 12.8 12.8" />
+              </>
+            }
+          />
+          <ProfileLink
             label="Repeated donations"
             onPress={() => open('repeated-pairs')}
             value={pairs?.length}
             icon={<Path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />}
           />
           <ProfileLink
-            label="Someone's points"
+            label="Find someone"
             onPress={() => open('people')}
             icon={
               <>

@@ -15,6 +15,8 @@ import { parsePayload, unwrapEnvelope } from './envelope';
  * - POST /api/admin/rewards/entries/:id/reversal - Undo one entry
  * - GET /api/admin/disputes, POST /api/admin/disputes/:requestId/decision - Disputed donations
  * - GET /api/admin/reports, POST /api/admin/reports/:source/:id/decision - Reports about people
+ * - GET /api/admin/accounts/suspended - People who can't sign in at the moment
+ * - GET /api/admin/accounts/:id, POST /suspend and /lift - Suspend an account or lift that again
  * - GET /api/admin/donations/repeated-pairs - Same donor and requester within a year
  */
 
@@ -119,6 +121,46 @@ const reportSchema = z.object({
 
 export type UserReport = z.infer<typeof reportSchema>;
 
+const suspendedPersonSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  reason: z.string(),
+  suspendedAtEpochMs: z.number(),
+});
+
+export type SuspendedPerson = z.infer<typeof suspendedPersonSchema>;
+
+const suspensionSchema = z.object({
+  id: z.string(),
+  reason: z.string(),
+  suspendedBy: z.string(),
+  suspendedAtEpochMs: z.number(),
+  /** Empty while the suspension is in force. */
+  liftReason: z.string().nullish(),
+  liftedBy: z.string().nullish(),
+  liftedAtEpochMs: z.number().nullish(),
+});
+
+export type Suspension = z.infer<typeof suspensionSchema>;
+
+const accountStatusSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  suspended: z.boolean(),
+  /** Every suspension so far, newest first. */
+  history: z.array(suspensionSchema),
+});
+
+export type AccountStatus = z.infer<typeof accountStatusSchema>;
+
+export type SuspensionChange = {
+  userId: string;
+  /** Whether to suspend the account or to lift its suspension. */
+  suspend: boolean;
+  /** The person reads why they are suspended. Why that is lifted is for admins only. */
+  reason: string;
+};
+
 export type DisputeDecision = {
   requestId: string;
   /** Whether the donation counts. */
@@ -220,4 +262,20 @@ export async function getReports(): Promise<UserReport[]> {
 
 export async function decideReport({ report, justified, note }: ReportDecision): Promise<void> {
   await apiClient.post(`/api/admin/reports/${report.source}/${report.id}/decision`, { justified, note });
+}
+
+export async function getSuspendedPeople(): Promise<SuspendedPerson[]> {
+  const response = await apiClient.get('/api/admin/accounts/suspended');
+  return parsePayload(unwrapEnvelope(response.data), z.array(suspendedPersonSchema));
+}
+
+export async function getAccountStatus(userId: string): Promise<AccountStatus> {
+  const response = await apiClient.get(`/api/admin/accounts/${userId}`);
+  return parsePayload(unwrapEnvelope(response.data), accountStatusSchema);
+}
+
+export async function changeSuspension({ userId, suspend, reason }: SuspensionChange): Promise<AccountStatus> {
+  const action = suspend ? 'suspend' : 'lift';
+  const response = await apiClient.post(`/api/admin/accounts/${userId}/${action}`, { reason });
+  return parsePayload(unwrapEnvelope(response.data), accountStatusSchema);
 }

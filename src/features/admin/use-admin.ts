@@ -2,11 +2,13 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Linking } from 'react-native';
 
 import {
+  changeSuspension,
   correctPoints,
   decideDispute,
   decideDocument,
   decideReport,
   findRewardPerson,
+  getAccountStatus,
   getDisputes,
   getLedger,
   getPendingDocuments,
@@ -14,6 +16,7 @@ import {
   getReports,
   getRewardPerson,
   getRewardRules,
+  getSuspendedPeople,
   reverseEntry,
   updateRewardRule,
 } from '@/api/admin-api';
@@ -27,6 +30,9 @@ const adminKeys = {
   pairs: ['admin', 'pairs'] as const,
   people: ['admin', 'people'] as const,
   person: (userId: string) => [...adminKeys.people, userId] as const,
+  accounts: ['admin', 'accounts'] as const,
+  suspended: () => [...adminKeys.accounts, 'suspended'] as const,
+  account: (userId: string) => [...adminKeys.accounts, userId] as const,
   ledger: (userId: string) => [...adminKeys.person(userId), 'ledger'] as const,
 };
 
@@ -137,4 +143,25 @@ export function useReverseEntry() {
 
 export function useRepeatedPairs() {
   return useQuery({ queryKey: adminKeys.pairs, queryFn: getRepeatedPairs, refetchOnMount: 'always' });
+}
+
+export function useSuspendedPeople() {
+  return useQuery({ queryKey: adminKeys.suspended(), queryFn: getSuspendedPeople, refetchOnMount: 'always' });
+}
+
+export function useAccountStatus(userId: string) {
+  return useQuery({
+    queryKey: adminKeys.account(userId),
+    queryFn: () => getAccountStatus(userId),
+    refetchOnMount: 'always',
+  });
+}
+
+export function useChangeSuspension() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: changeSuspension,
+    // Also after a failure: another admin may have been faster
+    onSettled: () => queryClient.invalidateQueries({ queryKey: adminKeys.accounts }),
+  });
 }

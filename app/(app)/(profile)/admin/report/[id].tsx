@@ -56,6 +56,13 @@ function DecisionForm({ report }: { report: UserReport }) {
           Other reports about this person: {report.otherReports}
         </AppText>
       </AppCard>
+      {report.reportedUserId && (
+        <SecondaryButton
+          label="Open account"
+          onPress={() => router.push(`/(profile)/admin/account/${report.reportedUserId}` as any)}
+          fullWidth
+        />
+      )}
       <AppInput
         label="Note (optional)"
         value={note}
@@ -77,7 +84,7 @@ function DecisionForm({ report }: { report: UserReport }) {
         fullWidth
       />
       <AppText variant="bodySmall" color="textSecondary">
-        Both answers close the report and are kept. They do not block or suspend anyone.
+        Both answers close the report and are kept. Neither suspends anyone; that is done on the account screen.
       </AppText>
     </AdminForm>
   );

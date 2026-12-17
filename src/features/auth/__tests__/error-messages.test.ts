@@ -33,6 +33,13 @@ describe('loginErrorMessage', () => {
     ).toContain('locked');
   });
 
+  it('shows why an account is suspended', () => {
+    const message = 'Your account is suspended. Reason: Asked donors for money';
+    expect(loginErrorMessage(new ApiError(message, { status: 403, code: 'ACCOUNT_SUSPENDED', kind: 'http' }))).toBe(
+      message,
+    );
+  });
+
   it('maps rate limits and network failures', () => {
     expect(loginErrorMessage(new ApiError('x', { status: 429, kind: 'http' }))).toContain(
       'Too many sign-in attempts',
