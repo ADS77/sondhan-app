@@ -1,8 +1,10 @@
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { RewardEntry } from '@/api/rewards-api';
+import type { RewardEntry, RewardSummary } from '@/api/rewards-api';
 import { AppCard, AppHeader, AppText, EmptyState, ErrorState, LoadingState, SecondaryButton } from '@/components/ui';
+import { getLevelProgress, getNextLevelText } from '@/features/rewards/level-progress';
+import { ProgressBar } from '@/features/rewards/progress-bar';
 import { getRewardTitle, WAYS_TO_EARN } from '@/features/rewards/reward-texts';
 import { useRewardHistory, useRewardSummary } from '@/features/rewards/use-rewards';
 import { colors, spacing } from '@/theme';
@@ -52,7 +54,7 @@ export default function PointsScreen() {
             tintColor={colors.primary}
           />
         }
-        ListHeaderComponent={<PointsHeader points={summary.data.points} />}
+        ListHeaderComponent={<PointsHeader summary={summary.data} />}
         ListEmptyComponent={
           <EmptyState title="No points yet" description="They appear here soon after you help someone." />
         }
@@ -71,7 +73,9 @@ export default function PointsScreen() {
   );
 }
 
-function PointsHeader({ points }: { points: number }) {
+function PointsHeader({ summary }: { summary: RewardSummary }) {
+  const { points, level } = summary;
+
   return (
     <View style={styles.header}>
       <AppCard style={styles.total}>
@@ -80,6 +84,15 @@ function PointsHeader({ points }: { points: number }) {
             {points.toLocaleString('en-US')}
           </AppText>
           <AppText color="textSecondary">points</AppText>
+        </View>
+      </AppCard>
+      <AppCard>
+        <View accessible style={styles.level}>
+          <AppText variant="h3">{`Level ${level.number}: ${level.title}`}</AppText>
+          <ProgressBar progress={getLevelProgress(points, level)} />
+          <AppText variant="bodySmall" color="textSecondary">
+            {getNextLevelText(points, level)}
+          </AppText>
         </View>
       </AppCard>
       <AppCard style={styles.ways}>
@@ -137,6 +150,9 @@ const styles = StyleSheet.create({
   },
   total: {
     alignItems: 'center',
+  },
+  level: {
+    gap: spacing.sm,
   },
   ways: {
     gap: spacing.sm,

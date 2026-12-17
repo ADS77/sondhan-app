@@ -1,4 +1,4 @@
-import { getDisputeNoticeText, getDocumentNoticeText, getPointsNoticeText, getRatingNoticeText } from '../notice-texts';
+import { getBadgeNoticeText, getDisputeNoticeText, getDocumentNoticeText, getPointsNoticeText, getRatingNoticeText } from '../notice-texts';
 
 describe('getRatingNoticeText', () => {
   it('names the person who gave the stars, not the reader', () => {
@@ -14,6 +14,19 @@ describe('getRatingNoticeText', () => {
 describe('getPointsNoticeText', () => {
   it('names the number of points', () => {
     expect(getPointsNoticeText({ points: 175 })).toBe('You earned 175 points. Thank you!');
+  });
+
+  it('names a new level', () => {
+    expect(getPointsNoticeText({ points: 100, level: 'Helper' })).toBe(
+      'You earned 100 points and reached level Helper. Thank you!'
+    );
+  });
+});
+
+describe('getBadgeNoticeText', () => {
+  it('names the badges and still makes sense without them', () => {
+    expect(getBadgeNoticeText({ badges: 'First Donation, Reliable', count: 2 })).toBe('You earned: First Donation, Reliable');
+    expect(getBadgeNoticeText({})).toBe('You earned a badge');
   });
 });
 

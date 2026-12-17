@@ -27,18 +27,12 @@ function formatMemberSince(isoString: string | null | undefined): string {
   return `Member since ${date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
 }
 
-/** Build badges based on donor data */
-function buildBadges(donor: { totalDonations?: number | null; isVerified?: boolean; documentVerified?: boolean }) {
-  const badges: { label: string; color: 'red' | 'navy' | 'green' }[] = [];
-
-  const donations = donor.totalDonations ?? 0;
-  if (donations >= 10) {
-    badges.push({ label: '10+ donations', color: 'red' });
-  } else if (donations >= 5) {
-    badges.push({ label: '5+ donations', color: 'red' });
-  } else if (donations >= 1) {
-    badges.push({ label: `${donations} donation${donations > 1 ? 's' : ''}`, color: 'red' });
-  }
+/** Earned badges first, then what has been checked about the donor */
+function buildBadges(donor: { badges: string[]; isVerified?: boolean; documentVerified?: boolean }) {
+  const badges: { label: string; color: 'red' | 'navy' | 'green' }[] = donor.badges.map((label) => ({
+    label,
+    color: 'red',
+  }));
 
   if (donor.isVerified) {
     badges.push({ label: 'Verified donor', color: 'green' });

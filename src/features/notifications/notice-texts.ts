@@ -9,7 +9,15 @@ export function getRatingNoticeText(payload: Payload): string {
 }
 
 export function getPointsNoticeText(payload: Payload): string {
-  return typeof payload.points === 'number' ? `You earned ${payload.points} points. Thank you!` : 'You earned points. Thank you!';
+  const earned = typeof payload.points === 'number' ? `${payload.points} points` : 'points';
+  return typeof payload.level === 'string'
+    ? `You earned ${earned} and reached level ${payload.level}. Thank you!`
+    : `You earned ${earned}. Thank you!`;
+}
+
+/** `badges` are the titles, already joined by the server. */
+export function getBadgeNoticeText(payload: Payload): string {
+  return typeof payload.badges === 'string' ? `You earned: ${payload.badges}` : 'You earned a badge';
 }
 
 /** Sent for approved and for rejected documents. */

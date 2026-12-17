@@ -11,7 +11,7 @@ import { ProfileLink } from '@/features/profile/profile-link';
 import { ProfilePhoto } from '@/features/profile/profile-photo';
 import { useAvailabilityToggle } from '@/features/profile/use-profile-edit';
 import { useUnreadCount } from '@/features/notifications/use-notifications';
-import { useRewardSummary } from '@/features/rewards/use-rewards';
+import { useBadges, useRewardSummary } from '@/features/rewards/use-rewards';
 import { useSessionStore } from '@/stores/session-store';
 import { colors } from '@/theme';
 
@@ -50,6 +50,7 @@ export default function ProfileScreen() {
   const signOut = useSessionStore((state) => state.signOut);
   const { data: unreadCount = 0 } = useUnreadCount(true);
   const { data: rewards } = useRewardSummary();
+  const { data: badges } = useBadges();
   const availabilityToggle = useAvailabilityToggle();
 
   const isAvailable = profile?.isAvailable ?? false;
@@ -255,6 +256,18 @@ export default function ProfileScreen() {
                 onPress={() => router.push('/(profile)/points' as any)}
                 value={rewards?.points}
                 icon={<Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />}
+              />
+
+              <ProfileLink
+                label="Badges"
+                onPress={() => router.push('/(profile)/badges' as any)}
+                value={badges?.filter((badge) => badge.earnedAtEpochMs != null).length}
+                icon={
+                  <>
+                    <Circle cx="12" cy="9" r="6" />
+                    <Path d="m8.5 14-1.5 8 5-3 5 3-1.5-8" />
+                  </>
+                }
               />
 
               <ProfileLink

@@ -115,6 +115,8 @@ const donorDetailSchema = z.object({
   rating: z.number().nullish(),
   ratingCount: z.number().nullish(),
   totalDonations: z.number().nullish(),
+  /** Titles; empty when the donor keeps the donation count private. */
+  badges: z.array(z.string()).default([]),
   city: z.string().nullish(),
   district: z.string().nullish(),
   country: z.string().nullish(),

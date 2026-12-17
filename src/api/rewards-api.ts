@@ -7,13 +7,38 @@ import { parsePayload, unwrapEnvelope } from './envelope';
  * Rewards API
  *
  * Server endpoints (/api/rewards/me), always about the caller:
- * - GET / - Total points
+ * - GET / - Total points and the level they add up to
+ * - GET /badges - Every badge, with how far the caller got
  * - GET /history - What the points were for, newest first
  */
 
-const rewardSummarySchema = z.object({ points: z.number() });
+const rewardLevelSchema = z.object({
+  number: z.number(),
+  title: z.string(),
+  /** Where this level starts. */
+  fromPoints: z.number(),
+  /** Missing, like `nextPoints`, at the highest level. */
+  nextTitle: z.string().nullish(),
+  nextPoints: z.number().nullish(),
+});
+
+export type RewardLevel = z.infer<typeof rewardLevelSchema>;
+
+const rewardSummarySchema = z.object({ points: z.number(), level: rewardLevelSchema });
 
 export type RewardSummary = z.infer<typeof rewardSummarySchema>;
+
+const badgeSchema = z.object({
+  code: z.string(),
+  title: z.string(),
+  description: z.string(),
+  /** Missing while the person does not have the badge. */
+  earnedAtEpochMs: z.number().nullish(),
+  progress: z.number(),
+  target: z.number(),
+});
+
+export type Badge = z.infer<typeof badgeSchema>;
 
 const rewardEntrySchema = z.object({
   id: z.string(),
@@ -38,6 +63,11 @@ export type RewardHistoryPage = z.infer<typeof rewardHistorySchema>;
 export async function getRewardSummary(): Promise<RewardSummary> {
   const response = await apiClient.get('/api/rewards/me');
   return parsePayload(unwrapEnvelope(response.data), rewardSummarySchema);
+}
+
+export async function getBadges(): Promise<Badge[]> {
+  const response = await apiClient.get('/api/rewards/me/badges');
+  return parsePayload(unwrapEnvelope(response.data), z.array(badgeSchema));
 }
 
 /** @param page - Starts at 0 */
