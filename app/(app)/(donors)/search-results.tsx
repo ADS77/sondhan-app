@@ -4,8 +4,10 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
+import type { DonorSearchDocument } from '@/api/donors-api';
 import { toApiError } from '@/api/errors';
 import { AppText, ErrorState } from '@/components/ui';
+import { describeDonorRecord } from '@/features/donors/donor-filters';
 import { getDonorInitials } from '@/features/donors/donor-name';
 import { DEFAULT_RADIUS_KM, toSearchRequest, type DonorSearchParams } from '@/features/donors/search-params';
 import { useDonorSearch } from '@/features/donors/use-donor-search';
@@ -43,6 +45,7 @@ export default function SearchResultsScreen() {
   const locationName = params.locationName || 'you';
   const donors = data?.donors || [];
   const totalHits = data?.totalHits || 0;
+  const compatibleDonors = data?.compatibleDonors ?? [];
 
   const showNotice = (message: string, isSuccess: boolean) => {
     setToast({ message, isSuccess });
@@ -78,6 +81,92 @@ export default function SearchResultsScreen() {
     } as any);
   };
 
+  const renderDonorCard = (donor: DonorSearchDocument) => {
+    const isRequestSent = sentRequests.has(donor.id);
+    const donorLocation = donor.location;
+    const distance = donorLocation && request
+      ? calculateDistance(request.latitude, request.longitude, donorLocation.latitude, donorLocation.longitude)
+      : null;
+    const area = donorLocation?.city || donorLocation?.district || 'Unknown area';
+    const initials = getDonorInitials(donor.name);
+    const record = describeDonorRecord(donor);
+
+    return (
+      <View key={donor.id} style={styles.donorCard}>
+        {/* Main row: Avatar + Info + Blood Group */}
+        <View style={styles.donorCardMain}>
+          {/* Avatar with availability indicator */}
+          <View style={styles.avatarWrapper}>
+            <View style={styles.avatar}>
+              <AppText style={styles.avatarText}>{initials}</AppText>
+            </View>
+            <View style={[styles.availabilityDot, !donor.isAvailable && styles.availabilityDotInactive]} />
+          </View>
+
+          {/* Info */}
+          <View style={styles.donorInfo}>
+            {/* Name row with blood group */}
+            <View style={styles.nameRow}>
+              <AppText style={styles.donorName} numberOfLines={1}>{donor.name}</AppText>
+              <View style={styles.bloodGroupBadgeSmall}>
+                <AppText style={styles.bloodGroupBadgeSmallText}>
+                  {donor.bloodGroup ? formatBloodGroup(donor.bloodGroup) : '?'}
+                </AppText>
+              </View>
+              {donor.isVerified && (
+                <Svg width={16} height={16} viewBox="0 0 24 24" fill="#3B82F6" stroke="#3B82F6" strokeWidth={1.5}>
+                  <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
+                  <Path d="m9 12 2 2 4-4" stroke="#fff" strokeWidth={2} />
+                </Svg>
+              )}
+            </View>
+
+            {/* Location + availability */}
+            <AppText style={styles.locationText} numberOfLines={1}>
+              {distance !== null ? `~${distance.toFixed(1)} km · ` : ''}{area} · {donor.isAvailable ? 'Available' : 'Unavailable'}
+            </AppText>
+            {record !== '' && (
+              <AppText style={styles.locationText} numberOfLines={1}>
+                {record}
+              </AppText>
+            )}
+          </View>
+        </View>
+
+        {/* Action buttons */}
+        <View style={styles.donorCardBottom}>
+          <Pressable
+            style={styles.secondaryButton}
+            onPress={() => handleViewProfile(donor.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${donor.name}'s profile`}
+          >
+            <AppText style={styles.secondaryButtonText}>View profile</AppText>
+          </Pressable>
+          <Pressable
+            style={[styles.primaryButton, (isRequestSent || sendInvitationsMutation.isPending) && styles.primaryButtonDisabled]}
+            onPress={() => handleSendRequest(donor.id)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isRequestSent ? 'Request already sent' : `Send request to ${donor.name}`
+            }
+            disabled={isRequestSent || sendInvitationsMutation.isPending}
+          >
+            {sendInvitationsMutation.isPending && !isRequestSent ? (
+              <ActivityIndicator size="small" color={colors.textSecondary} />
+            ) : (
+              <AppText
+                style={[styles.primaryButtonText, isRequestSent && styles.primaryButtonTextDisabled]}
+              >
+                {isRequestSent ? 'Sent' : params.requestId ? 'Invite' : 'Send request'}
+              </AppText>
+            )}
+          </Pressable>
+        </View>
+      </View>
+    );
+  };
+
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -97,7 +186,8 @@ export default function SearchResultsScreen() {
             {bloodGroup ? `${formatBloodGroup(bloodGroup)} donors` : 'Available donors'} near {locationName.split(',')[0]}
           </AppText>
           <AppText style={styles.headerSubtitle}>
-            {data ? `${totalHits} found · ` : ''}within {radiusKm} km
+            {data ? `${totalHits} found · ` : ''}
+            {compatibleDonors.length > 0 ? `${compatibleDonors.length} compatible · ` : ''}within {radiusKm} km
           </AppText>
         </View>
       </View>
@@ -150,7 +240,7 @@ export default function SearchResultsScreen() {
           )}
 
           {/* Empty state */}
-          {data && donors.length === 0 && (
+          {data && donors.length === 0 && compatibleDonors.length === 0 && (
             <View style={styles.emptyContainer}>
               <AppText style={styles.emptyTitle}>No donors found</AppText>
               <AppText style={styles.emptyText}>
@@ -160,85 +250,20 @@ export default function SearchResultsScreen() {
           )}
 
           {/* Donor cards */}
-          {donors.map((donor) => {
-            const isRequestSent = sentRequests.has(donor.id);
-            const donorLocation = donor.location;
-            const distance = donorLocation && request
-              ? calculateDistance(request.latitude, request.longitude, donorLocation.latitude, donorLocation.longitude)
-              : null;
-            const area = donorLocation?.city || donorLocation?.district || 'Unknown area';
-            const initials = getDonorInitials(donor.name);
+          {donors.map(renderDonorCard)}
 
-            return (
-              <View key={donor.id} style={styles.donorCard}>
-                {/* Main row: Avatar + Info + Blood Group */}
-                <View style={styles.donorCardMain}>
-                  {/* Avatar with availability indicator */}
-                  <View style={styles.avatarWrapper}>
-                    <View style={styles.avatar}>
-                      <AppText style={styles.avatarText}>{initials}</AppText>
-                    </View>
-                    <View style={[styles.availabilityDot, !donor.isAvailable && styles.availabilityDotInactive]} />
-                  </View>
-
-                  {/* Info */}
-                  <View style={styles.donorInfo}>
-                    {/* Name row with blood group */}
-                    <View style={styles.nameRow}>
-                      <AppText style={styles.donorName} numberOfLines={1}>{donor.name}</AppText>
-                      <View style={styles.bloodGroupBadgeSmall}>
-                        <AppText style={styles.bloodGroupBadgeSmallText}>
-                          {donor.bloodGroup ? formatBloodGroup(donor.bloodGroup) : '?'}
-                        </AppText>
-                      </View>
-                      {donor.isVerified && (
-                        <Svg width={16} height={16} viewBox="0 0 24 24" fill="#3B82F6" stroke="#3B82F6" strokeWidth={1.5}>
-                          <Path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
-                          <Path d="m9 12 2 2 4-4" stroke="#fff" strokeWidth={2} />
-                        </Svg>
-                      )}
-                    </View>
-
-                    {/* Location + availability */}
-                    <AppText style={styles.locationText} numberOfLines={1}>
-                      {distance !== null ? `~${distance.toFixed(1)} km · ` : ''}{area} · {donor.isAvailable ? 'Available' : 'Unavailable'}
-                    </AppText>
-                  </View>
-                </View>
-
-                {/* Action buttons */}
-                <View style={styles.donorCardBottom}>
-                  <Pressable
-                    style={styles.secondaryButton}
-                    onPress={() => handleViewProfile(donor.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`View ${donor.name}'s profile`}
-                  >
-                    <AppText style={styles.secondaryButtonText}>View profile</AppText>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.primaryButton, (isRequestSent || sendInvitationsMutation.isPending) && styles.primaryButtonDisabled]}
-                    onPress={() => handleSendRequest(donor.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      isRequestSent ? 'Request already sent' : `Send request to ${donor.name}`
-                    }
-                    disabled={isRequestSent || sendInvitationsMutation.isPending}
-                  >
-                    {sendInvitationsMutation.isPending && !isRequestSent ? (
-                      <ActivityIndicator size="small" color={colors.textSecondary} />
-                    ) : (
-                      <AppText
-                        style={[styles.primaryButtonText, isRequestSent && styles.primaryButtonTextDisabled]}
-                      >
-                        {isRequestSent ? 'Sent' : params.requestId ? 'Invite' : 'Send request'}
-                      </AppText>
-                    )}
-                  </Pressable>
-                </View>
-              </View>
-            );
-          })}
+          {compatibleDonors.length > 0 && (
+            <View style={styles.compatibleHeading}>
+              <AppText style={styles.compatibleTitle}>
+                {bloodGroup ? `Other groups that can give to ${formatBloodGroup(bloodGroup)}` : 'Other compatible donors'}
+              </AppText>
+              <AppText style={styles.noteText}>
+                {donors.length === 0 ? 'Nobody of the group itself was found, ' : 'Only a few of the group itself were found, '}
+                so these donors are shown too. A patient can safely receive their blood.
+              </AppText>
+            </View>
+          )}
+          {compatibleDonors.map(renderDonorCard)}
 
           {/* Widen search button */}
           <Pressable
@@ -318,6 +343,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     gap: 10,
+  },
+  compatibleHeading: {
+    gap: 4,
+    paddingTop: 8,
+  },
+  compatibleTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.navy,
   },
   noteIcon: {
     marginTop: 2,

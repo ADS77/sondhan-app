@@ -17,7 +17,7 @@ import { chatHref } from '@/features/chat/request-chats';
 import { canAskQuestion, getClosedInvitationText } from '@/features/invitations/invitation-rules';
 import { ReportBlockLink } from '@/features/safety/report-block-link';
 import { useBloodRequestDetail, useAcceptBloodRequest } from '@/features/requests/use-blood-requests';
-import { formatBloodGroup } from '@/features/profile/blood-group';
+import { formatBloodGroup, getDonationBlockReason } from '@/features/profile/blood-group';
 import { formatRequestTime } from '@/features/requests/request-details';
 import { useSessionStore } from '@/stores/session-store';
 import { colors, components, radii, spacing, typography } from '@/theme';
@@ -92,6 +92,7 @@ export default function IncomingRequestScreen() {
 
   // Get current user ID to check if they've already accepted
   const currentUserId = useSessionStore((s) => s.profile?.id);
+  const ownBloodGroup = useSessionStore((s) => s.profile?.bloodGroup);
 
   // Check if the current user has already accepted this request
   const userAlreadyAccepted = useMemo(() => {
@@ -247,6 +248,7 @@ export default function IncomingRequestScreen() {
 
   // Check if the request still needs donors
   const needsMoreDonors = displayData ? displayData.remainingUnits > 0 : true;
+  const blockReason = getDonationBlockReason(ownBloodGroup, displayData?.bloodGroup);
 
   // Calculate time remaining
   // Note: This recalculates on each render which is acceptable since it's a simple calculation
@@ -446,6 +448,11 @@ export default function IncomingRequestScreen() {
             <>
               <View style={{ flex: 1 }} />
               <View style={styles.actionsContainer}>
+                {needsMoreDonors && blockReason && (
+                  <View style={styles.note}>
+                    <AppText style={styles.noteText}>{blockReason}</AppText>
+                  </View>
+                )}
                 {/* Show message if no more donors needed */}
                 {!needsMoreDonors && (
                   <View style={styles.fullyMetBanner}>
@@ -461,11 +468,12 @@ export default function IncomingRequestScreen() {
                 <Pressable
                   style={[
                     styles.acceptButton,
-                    (acceptMutation.isPending || !needsMoreDonors) && styles.buttonDisabled,
+                    (acceptMutation.isPending || !needsMoreDonors || !!blockReason) && styles.buttonDisabled,
                   ]}
                   onPress={handleAccept}
                   accessibilityRole="button"
-                  disabled={acceptMutation.isPending || !needsMoreDonors}
+                  accessibilityState={{ disabled: acceptMutation.isPending || !needsMoreDonors || !!blockReason }}
+                  disabled={acceptMutation.isPending || !needsMoreDonors || !!blockReason}
                 >
                   {acceptMutation.isPending ? (
                     <ActivityIndicator color="#fff" size="small" />

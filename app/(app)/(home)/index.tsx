@@ -496,7 +496,11 @@ export default function HomeScreen() {
             </View>
           ) : (
             <View style={styles.emptyCard}>
-              <AppText style={styles.emptyText}>No active requests nearby</AppText>
+              <AppText style={styles.emptyText}>
+                {bloodGroup && bloodGroup !== 'UNKNOWN'
+                  ? 'No requests you can help with right now'
+                  : 'Add your blood group to your profile to see requests you can help with'}
+              </AppText>
             </View>
           )}
         </View>

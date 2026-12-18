@@ -258,6 +258,7 @@ export default function RequestDetailsScreen() {
       params: {
         bloodGroup: request.bloodGroup,
         requestId: id,
+        requiredUnits: String(request.requiredQuantity),
       },
     } as any);
   };

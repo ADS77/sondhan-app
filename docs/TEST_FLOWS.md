@@ -14,6 +14,9 @@ Each flow lists the steps and what you should see. Flows 1 to 5 build on each ot
 1. Copy `.env.example` to `.env` in the server folder and fill in the values.
 2. Start the services: `cd Docker && docker compose --env-file ../.env up -d`
 3. Start the server from the server folder: `./mvnw spring-boot:run -DskipTests`
+4. After a server update that adds search fields, refresh the donor search once as an admin:
+   `POST /sondhan/es/users/reindex`. Donors indexed before then lack ratings, donation counts and checked
+   reports until they change.
 
 The server listens on `http://localhost:8088/sondhan`. It starts in development mode unless told otherwise.
 
@@ -101,17 +104,21 @@ Signed in as Rita.
 | 2.7 | As Dan, wait up to a minute and open the notifications | There is an alert for the request |
 | 2.8 | As Dan, open the request | Blood group, hospital and time are shown. The patient's name is not |
 | 2.9 | As Rita, create two more requests, then a fourth | The fourth is refused: 3 active requests is the limit. Cancel the two extra ones |
+| 2.10 | As Rita, create an A+ request | Dora (O+) gets an alert, Dan (B+) does not. On Dan's Home the request is not listed. Keep it for 3.7 |
 
 ### Flow 3: Find and invite a donor
 
 | # | Do | Expect |
 |---|---|---|
 | 3.1 | As Rita, open **Donors**, choose B+ and a 10 km radius | Dan is listed. Rita is not |
+| 3.1a | Search again with **Include compatible groups** on, then off | On: Dora (O+) appears under "Other groups that can give to B+", because fewer than 3 B+ donors were found (**Units needed** 1, plus 2). Off: only Dan. The switch is not shown for O−. Opened with **Find donors** from a 2-unit request, **Units needed** shows 2, cannot be changed, and the limit is 4 |
+| 3.1b | Open **More filters**, pick **Most donations**, then **3+**, then **Clear filters** | The label counts the choices. With 3+, only donors with at least 3 donations who show their count are found. Cards show stars and donations where known |
 | 3.2 | Open Dan's profile | Donations, rating and badges are shown. No phone number or email |
 | 3.3 | Send the request to Dan | The profile shows that he was invited |
 | 3.4 | As Dan, open **Blood request for you** from the notification and tap **Ask for info** | The question is sent. A second one is not possible until Rita answers |
 | 3.5 | As Rita, open **Donor response** and answer | Dan is notified and sees the answer |
 | 3.6 | Invite Dora as well. As Dora, tap **Decline** and choose a reason | Rita sees the invitation as declined |
+| 3.7 | As Rita, open Dan's profile and send him the A+ request from 2.10 | Refused: "B+ blood cannot be given to a patient who needs A+." Cancel the A+ request |
 
 ### Flow 4: Accept, chat and schedule
 
@@ -211,6 +218,7 @@ Dan's level is now **Helper**, and **First Donation** is on the Badges screen wi
 | 11.3 | Try a file over 20 MB and a file of another type | Both are refused with a clear message |
 | 11.4 | As Adam, open **Check documents**, open the file and reject it with a reason | The donor is notified and sees the reason |
 | 11.5 | Upload again and accept it | The report is approved. 150 points |
+| 11.5a | As Rita, search for the donor's group with **More filters → Blood group confirmed** | Only donors with an approved report are found, this donor among them, with "Blood group confirmed" on the card |
 | 11.6 | Change the blood group | The report is "No longer valid" |
 
 ### Flow 12: Levels and badges

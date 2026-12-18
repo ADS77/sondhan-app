@@ -2,7 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, FilterPill, FormError, PrimaryButton, ToggleRow } from '@/components/ui';
-import { parseBloodGroup, RADIUS_OPTIONS_KM } from '@/features/donors/search-params';
+import { getMinDonors, MAX_UNITS, parseBloodGroup, RADIUS_OPTIONS_KM } from '@/features/donors/search-params';
+import { Stepper } from '@/components/ui/stepper';
+import { MoreFilters } from '@/features/donors/more-filters';
 import { useFindDonors } from '@/features/donors/use-find-donors';
 import { PlaceFields } from '@/features/location/place-fields';
 import { BLOOD_GROUP_OPTIONS, formatBloodGroup } from '@/features/profile/blood-group';
@@ -14,7 +16,11 @@ import type { BloodGroup } from '@/types/domain';
  * Design reference: FindDonors.dc.html
  */
 export default function FindDonorsScreen() {
-  const { bloodGroup, requestId } = useLocalSearchParams<{ bloodGroup?: string; requestId?: string }>();
+  const { bloodGroup, requestId, requiredUnits } = useLocalSearchParams<{
+    bloodGroup?: string;
+    requestId?: string;
+    requiredUnits?: string;
+  }>();
 
   // The tab stays mounted, so remount the form when it is opened for another request
   return (
@@ -22,6 +28,7 @@ export default function FindDonorsScreen() {
       key={requestId ?? 'no-request'}
       initialBloodGroup={parseBloodGroup(bloodGroup)}
       requestId={requestId}
+      requiredUnits={requestId ? requiredUnits : undefined}
     />
   );
 }
@@ -30,10 +37,12 @@ interface FindDonorsFormProps {
   initialBloodGroup?: BloodGroup;
   /** When set, found donors are invited to this request. */
   requestId?: string;
+  /** Units the request needs; sets how many donors are wanted before other groups are added. */
+  requiredUnits?: string;
 }
 
-function FindDonorsForm({ initialBloodGroup = 'O_NEGATIVE', requestId }: FindDonorsFormProps) {
-  const form = useFindDonors(initialBloodGroup, requestId);
+function FindDonorsForm({ initialBloodGroup = 'O_NEGATIVE', requestId, requiredUnits }: FindDonorsFormProps) {
+  const form = useFindDonors(initialBloodGroup, requestId, requiredUnits);
 
   return (
     <View style={styles.container}>
@@ -53,6 +62,23 @@ function FindDonorsForm({ initialBloodGroup = 'O_NEGATIVE', requestId }: FindDon
               />
             ))}
           </View>
+        </View>
+
+        <View style={styles.field}>
+          <AppText variant="label">Units needed</AppText>
+          <Stepper
+            value={form.units}
+            min={1}
+            max={MAX_UNITS}
+            onChange={form.setUnits}
+            suffix={form.units === 1 ? 'unit' : 'units'}
+            disabled={form.unitsFromRequest}
+          />
+          <AppText variant="bodySmall" color="textSecondary">
+            {form.unitsFromRequest
+              ? 'Set by your request.'
+              : `Some donors will say no, so we look for at least ${getMinDonors(String(form.units))}.`}
+          </AppText>
         </View>
 
         <View style={styles.field}>
@@ -85,7 +111,17 @@ function FindDonorsForm({ initialBloodGroup = 'O_NEGATIVE', requestId }: FindDon
             value={form.availableOnly}
             onChange={form.setAvailableOnly}
           />
+          {form.bloodGroup !== 'O_NEGATIVE' && (
+            <ToggleRow
+              label="Include compatible groups"
+              help={`If fewer than ${getMinDonors(String(form.units))} ${formatBloodGroup(form.bloodGroup)} donors are found, also show donors whose blood a ${formatBloodGroup(form.bloodGroup)} patient can receive.`}
+              value={form.includeCompatible}
+              onChange={form.setIncludeCompatible}
+            />
+          )}
         </View>
+
+        <MoreFilters filters={form.filters} onChange={form.updateFilters} onClear={form.clearFilters} />
 
         {form.searchError && <FormError message={form.searchError} />}
         <PrimaryButton
@@ -109,7 +145,7 @@ function RequestBanner() {
         Inviting donors to your request
       </AppText>
       <Pressable
-        onPress={() => router.setParams({ requestId: undefined, bloodGroup: undefined } as any)}
+        onPress={() => router.setParams({ requestId: undefined, bloodGroup: undefined, requiredUnits: undefined } as any)}
         accessibilityRole="button"
         accessibilityLabel="Stop inviting to this request"
         hitSlop={spacing.md}

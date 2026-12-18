@@ -37,3 +37,41 @@ export function parseBloodGroup(label: string): BloodGroup | null {
   const entry = Object.entries(LABELS).find(([_, v]) => v === label);
   return entry ? (entry[0] as BloodGroup) : null;
 }
+
+type KnownBloodGroup = Exclude<BloodGroup, 'UNKNOWN'>;
+
+/** The groups a patient of each group can receive, as the server decides. */
+const PATIENT_RECEIVES: Record<KnownBloodGroup, readonly KnownBloodGroup[]> = {
+  O_NEGATIVE: ['O_NEGATIVE'],
+  O_POSITIVE: ['O_NEGATIVE', 'O_POSITIVE'],
+  A_NEGATIVE: ['O_NEGATIVE', 'A_NEGATIVE'],
+  A_POSITIVE: ['O_NEGATIVE', 'O_POSITIVE', 'A_NEGATIVE', 'A_POSITIVE'],
+  B_NEGATIVE: ['O_NEGATIVE', 'B_NEGATIVE'],
+  B_POSITIVE: ['O_NEGATIVE', 'O_POSITIVE', 'B_NEGATIVE', 'B_POSITIVE'],
+  AB_NEGATIVE: ['O_NEGATIVE', 'A_NEGATIVE', 'B_NEGATIVE', 'AB_NEGATIVE'],
+  AB_POSITIVE: ['O_NEGATIVE', 'O_POSITIVE', 'A_NEGATIVE', 'A_POSITIVE', 'B_NEGATIVE', 'B_POSITIVE', 'AB_NEGATIVE', 'AB_POSITIVE'],
+};
+
+function isKnown(group: string | null | undefined): group is KnownBloodGroup {
+  return !!group && group in PATIENT_RECEIVES;
+}
+
+/**
+ * Why this donor cannot give blood to a patient of the needed group, or null
+ * when they can. An unknown needed group is left to the server.
+ */
+export function getDonationBlockReason(
+  donorGroup: string | null | undefined,
+  neededGroup: string | null | undefined,
+): string | null {
+  if (!isKnown(neededGroup)) {
+    return null;
+  }
+  if (!isKnown(donorGroup)) {
+    return 'Add your blood group to your profile before accepting requests.';
+  }
+  if (PATIENT_RECEIVES[neededGroup].includes(donorGroup)) {
+    return null;
+  }
+  return `Your blood group (${LABELS[donorGroup]}) can't be given to a patient who needs ${LABELS[neededGroup]}.`;
+}

@@ -25,6 +25,16 @@ export type NearbyDonorSearchRequest = {
   maxRadiusKm?: number;
   maxExpansions?: number;
   maxLocationAgeDays?: number;
+  /** Also find donors of groups the patient can receive when fewer than minDonors of the group are found */
+  includeCompatible?: boolean;
+  minDonors?: number;
+  /** Stars; unrated donors are left out */
+  minRating?: number;
+  /** Donors who keep their count private are left out */
+  minDonations?: number;
+  /** Only donors whose blood report an admin approved */
+  documentVerifiedOnly?: boolean;
+  sort?: 'NEAREST' | 'RATING' | 'DONATIONS';
   length?: number;
 };
 
@@ -56,6 +66,11 @@ const donorSearchDocumentSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   geoUpdatedAt: z.number().optional(),
+  rating: z.number().nullish(),
+  ratingCount: z.number().nullish(),
+  /** Missing when the donor keeps the count private */
+  totalDonations: z.number().nullish(),
+  documentVerified: z.boolean().nullish(),
 });
 
 export type DonorSearchDocument = z.infer<typeof donorSearchDocumentSchema>;
@@ -69,6 +84,8 @@ const nearbyDonorSearchResponseSchema = z.object({
   longitude: z.number(),
   searchRadiusKm: z.number(),
   expansions: z.number(),
+  /** Other groups the patient can receive, same radius; empty unless asked for */
+  compatibleDonors: z.array(donorSearchDocumentSchema).default([]),
 });
 
 export type NearbyDonorSearchResponse = z.infer<typeof nearbyDonorSearchResponseSchema>;
