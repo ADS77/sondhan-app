@@ -5,7 +5,12 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { getRequestPlace } from '@/features/requests/request-details';
+import {
+  getDefaultDonationTime,
+  getDonationTimeError,
+  isAfterNeededTime,
+} from '@/features/requests/donation-time';
+import { formatRequestTime, getRequestPlace } from '@/features/requests/request-details';
 import { toApiError } from '@/api/errors';
 import { AppText, ErrorState, FormError } from '@/components/ui';
 import { chatHref } from '@/features/chat/request-chats';
@@ -17,8 +22,8 @@ import { colors } from '@/theme';
 /**
  * Schedule Donation Screen
  *
- * Screen for donors to schedule a donation date/time after accepting a request.
- * The backend identifies the donor from the authenticated session - no donorId needed.
+ * Donors choose when they donate after accepting a request. The requester can also open it for
+ * one of their donors; only then the route has a donorId, and requesterName is the donor's name.
  */
 
 export default function ScheduleDonationScreen() {
@@ -33,21 +38,23 @@ export default function ScheduleDonationScreen() {
   const requestId = params.requestId;
   const requesterName = params.requesterName || 'Requester';
 
-  // Set default to tomorrow at 10 AM
-  const getDefaultDate = () => {
-    const date = new Date();
-    date.setDate(date.getDate() + 1);
-    date.setHours(10, 0, 0, 0);
-    return date;
-  };
-
-  const [scheduledDate, setScheduledDate] = useState<Date>(getDefaultDate());
+  const [chosenDate, setChosenDate] = useState<Date | null>(null);
+  const [timeError, setTimeError] = useState<string | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
 
   const { data: request, isLoading, isError, refetch } = useBloodRequestDetail(requestId);
   const scheduleMutation = useScheduleRequest();
   const scheduled = scheduleMutation.isSuccess;
+
+  const neededBy = request?.neededBy;
+  const defaultDate = useMemo(() => getDefaultDonationTime({ neededBy }), [neededBy]);
+  const scheduledDate = chosenDate ?? defaultDate;
+
+  const setScheduledDate = (date: Date) => {
+    setChosenDate(date);
+    setTimeError(null);
+  };
 
   const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (Platform.OS === 'android') {
@@ -76,8 +83,15 @@ export default function ScheduleDonationScreen() {
   const handleSchedule = () => {
     if (!requestId) return;
 
-    // No donorId needed - backend uses authenticated user
-    scheduleMutation.mutate({ requestId, scheduledTime: scheduledDate.toISOString() });
+    const error = getDonationTimeError(scheduledDate);
+    setTimeError(error);
+    if (error) return;
+
+    scheduleMutation.mutate({
+      requestId,
+      scheduledTime: scheduledDate.toISOString(),
+      donorId: params.donorId,
+    });
   };
 
   const formatDate = (date: Date): string => {
@@ -148,10 +162,15 @@ export default function ScheduleDonationScreen() {
                     <AppText style={styles.bloodGroupBadgeText}>{formatBloodGroup(request.bloodGroup)}</AppText>
                   </View>
                   <View style={styles.requestContent}>
-                    <AppText style={styles.requestTitle}>{requesterName}&apos;s request</AppText>
+                    <AppText style={styles.requestTitle}>
+                      {params.donorId ? `Donation by ${requesterName}` : `${requesterName}'s request`}
+                    </AppText>
                     <AppText style={styles.requestSubtitle}>
                       {request.requiredQuantity} {request.requiredQuantity === 1 ? 'unit' : 'units'} · {request.location?.city || 'Unknown'}
                     </AppText>
+                    {neededBy && (
+                      <AppText style={styles.neededBy}>Needed by {formatRequestTime(neededBy)}</AppText>
+                    )}
                   </View>
                 </View>
               )}
@@ -163,7 +182,11 @@ export default function ScheduleDonationScreen() {
                   <Path d="M12 8v5M12 16h.01" />
                 </Svg>
                 <AppText style={styles.infoNoteText}>
-                  Choose a date and time that works for you. The requester will be notified of your availability.
+                  {params.donorId
+                    ? `Choose a date and time for the donation. ${requesterName} will be notified.`
+                    : neededBy
+                      ? 'We filled in the time the requester needs the blood. Change it if another time works better for you. The requester will be notified.'
+                      : 'Choose a date and time that works for you. The requester will be notified of your availability.'}
                 </AppText>
               </View>
 
@@ -230,6 +253,14 @@ export default function ScheduleDonationScreen() {
                 </View>
               </View>
 
+              {isAfterNeededTime(scheduledDate, { neededBy }) && (
+                <View style={styles.lateNote} accessibilityLiveRegion="polite">
+                  <AppText style={styles.lateNoteText}>
+                    This is later than the blood is needed. You can still choose it, but please agree on it in the chat first.
+                  </AppText>
+                </View>
+              )}
+
               {/* Location info */}
               {request?.location && (
                 <View style={styles.locationCard}>
@@ -249,6 +280,7 @@ export default function ScheduleDonationScreen() {
                 </View>
               )}
 
+              {timeError && <FormError message={timeError} />}
               {scheduleMutation.error && <FormError message={toApiError(scheduleMutation.error).message} />}
 
               {/* Schedule button */}
@@ -290,7 +322,7 @@ export default function ScheduleDonationScreen() {
                 </View>
                 <AppText style={styles.successTitle}>Donation scheduled</AppText>
                 <AppText style={styles.successText}>
-                  {requesterName} has been notified that you&apos;ll donate on:
+                  {requesterName} has been notified. {params.donorId ? 'The donation is planned for:' : "You'll donate on:"}
                 </AppText>
                 <View style={styles.scheduleSummary}>
                   <View style={styles.summaryRow}>
@@ -487,6 +519,23 @@ const styles = StyleSheet.create({
   requestSubtitle: {
     fontSize: 12,
     color: colors.textSecondary,
+  },
+  neededBy: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  lateNote: {
+    backgroundColor: colors.warningLight,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.warning,
+  },
+  lateNoteText: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.navy,
   },
   infoNote: {
     flexDirection: 'row',
