@@ -71,7 +71,9 @@ For the next flow, either create a new donor or move the old donation back with 
 | # | Do | Expect |
 |---|---|---|
 | 1.1 | Open the app, tap **Get started**, try to continue with empty fields | The missing fields are marked |
-| 1.2 | Enter a weak password such as `password` | Refused. It needs 6 to 72 characters with a capital, a small letter, a digit and a special character, and no spaces |
+| 1.2 | Enter a weak password such as `password` | While you type, a line under the field names only the rules still missing, and it disappears once all are met. It turns red when you leave the field too early. It needs 8 to 72 characters with a capital, a small letter, a digit and a special character, and no spaces |
+| 1.2a | Tap **Terms of Use** and **Privacy Policy** above the button, then go back | Each page opens. The box stays as it was and the form keeps what you entered. Both pages also open from **Profile → Help & support** |
+| 1.2b | Open **District**, search `cumil`, pick **Comilla**. Open **City/Upazila** and scroll to the end | The search finds the district by its official name too. The last row stays above the phone's buttons and can be tapped |
 | 1.3 | Fill in everything but leave the 18+ and Terms box empty | The account is not created |
 | 1.4 | Tick the box and tap **Create account** | The code screen opens |
 | 1.5 | Enter a wrong code | "OTP is incorrect" or a similar message |
@@ -123,7 +125,7 @@ Signed in as Rita.
 | 4.5a | Send a message while the other person is on another page | The number appears on the **Activity** tab and on the chat button there. The message is not in the notification list |
 | 4.6 | Share a phone number from the chat | The app asks first. The number appears only after **Share number** |
 | 4.7 | Turn off Wi-Fi and mobile data, send a message, turn them on again | A clear error or a retry, and no lost or doubled message |
-| 4.8 | Tap **Schedule** and choose a time within 24 hours | Both see the appointment. The reminder arrives within the hour |
+| 4.8 | Tap **Schedule**. Change the time to one within 24 hours | The form starts with the time the requester needs the blood. A later time shows a warning, a past time is refused. Both see the appointment. The reminder arrives within the hour |
 
 ### Flow 5: Donate, confirm and rate
 

@@ -1,17 +1,13 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from './app-text';
 import { BottomSheet } from './bottom-sheet';
-import { colors, components, radii, spacing } from '@/theme';
+import { filterOptions, type PickerOption } from './picker-options';
+import { colors, components, radii, spacing, typography } from '@/theme';
 
-type PickerOption<T> = {
-  /** Unique value for the option */
-  value: T;
-  /** Display label for the option */
-  label: string;
-};
+const SHEET_HEIGHT_PERCENT = 80;
 
 type PickerModalProps<T> = {
   /** Whether the picker is visible */
@@ -35,21 +31,19 @@ type PickerModalProps<T> = {
   /** Optional cancel button label (default: 'Cancel') */
   cancelLabel?: string;
 
-  /** Search placeholder (if searchable in future) */
-  searchPlaceholder?: string;
-
-  /** Snap point as percentage of screen height (default: 60%) */
-  snapPoint?: number;
+  /** Text in the empty search field */
+  searchPlaceholder: string;
 };
 
 /**
- * Picker modal for selecting from a list of options.
+ * Picker modal for selecting from a searchable list of options.
  *
  * @example
  * <PickerModal
  *   visible={showDistrictPicker}
  *   onClose={() => setShowDistrictPicker(false)}
  *   title="Select District"
+ *   searchPlaceholder="Search district"
  *   options={districts.map(d => ({ value: d, label: d }))}
  *   selectedValue={district}
  *   onSelect={(value) => {
@@ -66,18 +60,10 @@ export function PickerModal<T extends string | number>({
   selectedValue,
   onSelect,
   cancelLabel = 'Cancel',
-  snapPoint = 60,
+  searchPlaceholder,
 }: PickerModalProps<T>) {
-  const insets = useSafeAreaInsets();
-
   return (
-    <BottomSheet
-      visible={visible}
-      onClose={onClose}
-      snapPoint={snapPoint}
-      scrollable={false}
-      style={{ paddingBottom: Math.max(insets.bottom, spacing.lg) }}
-    >
+    <BottomSheet visible={visible} onClose={onClose} snapPoint={SHEET_HEIGHT_PERCENT} scrollable={false} style={styles.sheet}>
       {/* Header */}
       <View style={styles.header}>
         <Pressable
@@ -96,53 +82,97 @@ export function PickerModal<T extends string | number>({
         <View style={styles.headerSpacer} />
       </View>
 
-      {/* Options list */}
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {options.map((option) => {
-          const isSelected = option.value === selectedValue;
-
-          return (
-            <Pressable
-              key={String(option.value)}
-              style={[styles.option, isSelected && styles.optionSelected]}
-              onPress={() => onSelect(option.value)}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: isSelected }}
-              accessibilityLabel={option.label}
-            >
-              <AppText
-                variant="body"
-                color={isSelected ? 'primary' : 'textPrimary'}
-                style={isSelected && styles.optionTextSelected}
-              >
-                {option.label}
-              </AppText>
-              {isSelected && (
-                <Svg
-                  width={components.icon.default}
-                  height={components.icon.default}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke={colors.primary}
-                  strokeWidth={2}
-                >
-                  <Path d="M5 12l5 5L20 7" />
-                </Svg>
-              )}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <SearchableOptions
+        options={options}
+        selectedValue={selectedValue}
+        onSelect={onSelect}
+        searchPlaceholder={searchPlaceholder}
+      />
     </BottomSheet>
   );
 }
 
+type SearchableOptionsProps<T> = Pick<
+  PickerModalProps<T>,
+  'options' | 'selectedValue' | 'onSelect' | 'searchPlaceholder'
+>;
+
+/** Lives inside the sheet, so every opening starts with an empty search. */
+function SearchableOptions<T extends string | number>({
+  options,
+  selectedValue,
+  onSelect,
+  searchPlaceholder,
+}: SearchableOptionsProps<T>) {
+  const [query, setQuery] = useState('');
+
+  return (
+    <>
+      <TextInput
+        style={styles.search}
+        value={query}
+        onChangeText={setQuery}
+        placeholder={searchPlaceholder}
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel={searchPlaceholder}
+        autoCorrect={false}
+        returnKeyType="search"
+      />
+      <FlatList
+        style={styles.list}
+        data={filterOptions(options, query)}
+        keyExtractor={(option) => String(option.value)}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          <AppText color="textSecondary" align="center" style={styles.empty} accessibilityLiveRegion="polite">
+            Nothing found for “{query.trim()}”. Check the spelling or try a shorter word.
+          </AppText>
+        }
+        renderItem={({ item }) => (
+          <OptionRow label={item.label} isSelected={item.value === selectedValue} onPress={() => onSelect(item.value)} />
+        )}
+      />
+    </>
+  );
+}
+
+function OptionRow({ label, isSelected, onPress }: { label: string; isSelected: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      style={[styles.option, isSelected && styles.optionSelected]}
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: isSelected }}
+      accessibilityLabel={label}
+    >
+      <AppText
+        variant="body"
+        color={isSelected ? 'primary' : 'textPrimary'}
+        style={isSelected && styles.optionTextSelected}
+      >
+        {label}
+      </AppText>
+      {isSelected && (
+        <Svg
+          width={components.icon.default}
+          height={components.icon.default}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={colors.primary}
+          strokeWidth={2}
+        >
+          <Path d="M5 12l5 5L20 7" />
+        </Svg>
+      )}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  sheet: {
+    // Fixed, so the sheet does not jump while searching
+    height: `${SHEET_HEIGHT_PERCENT}%`,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -159,8 +189,22 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: 50, // Balance the cancel button width
   },
-  scrollView: {
-    maxHeight: 400,
+  search: {
+    ...typography.body,
+    height: components.input.height,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    paddingHorizontal: components.input.horizontalPadding,
+    borderRadius: components.input.radius,
+    borderWidth: components.input.borderWidth,
+    borderColor: colors.border,
+    color: colors.textPrimary,
+  },
+  list: {
+    flexShrink: 1,
+  },
+  empty: {
+    padding: spacing.lg,
   },
   option: {
     flexDirection: 'row',

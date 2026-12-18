@@ -1,4 +1,5 @@
 import {
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -7,6 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { ReactNode } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, components, shadows, spacing } from '@/theme';
 
@@ -45,6 +47,7 @@ type BottomSheetProps = {
  * - Optional title header
  * - Scrollable content support
  * - Configurable snap point (height)
+ * - Stays above the phone's navigation buttons and the keyboard
  *
  * Used for filters, action sheets, confirmations, and form inputs.
  *
@@ -67,6 +70,7 @@ export function BottomSheet({
   scrollable = true,
   style,
 }: BottomSheetProps) {
+  const insets = useSafeAreaInsets();
   const maxHeight = `${snapPoint}%`;
 
   return (
@@ -81,34 +85,36 @@ export function BottomSheet({
         {/* Backdrop */}
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
 
-        {/* Sheet content */}
-        <View style={[styles.sheetContainer, { maxHeight }, style]}>
-          {/* Handle indicator */}
-          <View style={styles.handleContainer}>
-            <View style={styles.handle} />
-          </View>
-
-          {/* Title header */}
-          {title && (
-            <View style={styles.titleContainer}>
-              <AppText variant="h2">{title}</AppText>
+        <KeyboardAvoidingView style={styles.keyboardArea} behavior="padding" pointerEvents="box-none">
+          {/* Sheet content */}
+          <View style={[styles.sheetContainer, { maxHeight, paddingBottom: insets.bottom + spacing.sm }, style]}>
+            {/* Handle indicator */}
+            <View style={styles.handleContainer}>
+              <View style={styles.handle} />
             </View>
-          )}
 
-          {/* Content */}
-          {scrollable ? (
-            <ScrollView
-              style={styles.contentScroll}
-              contentContainerStyle={styles.contentScrollContainer}
-              showsVerticalScrollIndicator={false}
-              bounces={false}
-            >
-              {children}
-            </ScrollView>
-          ) : (
-            <View style={styles.contentStatic}>{children}</View>
-          )}
-        </View>
+            {/* Title header */}
+            {title && (
+              <View style={styles.titleContainer}>
+                <AppText variant="h2">{title}</AppText>
+              </View>
+            )}
+
+            {/* Content */}
+            {scrollable ? (
+              <ScrollView
+                style={styles.contentScroll}
+                contentContainerStyle={styles.contentScrollContainer}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+              >
+                {children}
+              </ScrollView>
+            ) : (
+              <View style={styles.contentStatic}>{children}</View>
+            )}
+          </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -116,6 +122,9 @@ export function BottomSheet({
 
 const styles = StyleSheet.create({
   modalOverlay: {
+    flex: 1,
+  },
+  keyboardArea: {
     flex: 1,
     justifyContent: 'flex-end',
   },
@@ -131,7 +140,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: components.modal.radius,
     borderTopRightRadius: components.modal.radius,
-    paddingBottom: spacing.xl,
     ...shadows.lg,
   },
   handleContainer: {
@@ -151,7 +159,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   contentScroll: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 1,
   },
   contentScrollContainer: {
     paddingHorizontal: components.modal.padding,
@@ -159,6 +168,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
   },
   contentStatic: {
+    // Long content shrinks to the sheet instead of running below the screen
+    flexShrink: 1,
     paddingHorizontal: components.modal.padding,
     paddingTop: spacing.base,
     paddingBottom: spacing.lg,

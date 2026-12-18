@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, FormError, PickerModal, SecondaryButton, SelectInput } from '@/components/ui';
-import { getCitiesByDistrict, getDistrictNames } from '@/data/bangladesh-locations';
+import { getCitiesByDistrict, getDistrictNames, getOtherName } from '@/data/bangladesh-locations';
 import { spacing } from '@/theme';
 
 import type { PlaceErrors } from './place';
 import type { usePlace } from './use-place';
 
-const DISTRICT_OPTIONS = getDistrictNames().map((name) => ({ value: name, label: name }));
+const toOption = (name: string) => ({ value: name, label: name, otherName: getOtherName(name) });
+const DISTRICT_OPTIONS = getDistrictNames().map(toOption);
 
 interface PlaceFieldsProps {
   value: ReturnType<typeof usePlace>;
@@ -60,6 +61,7 @@ export function PlaceFields({ value, detectLabel, detectedText, errors = {} }: P
         onClose={closePicker}
         title="Select District"
         options={DISTRICT_OPTIONS}
+        searchPlaceholder="Search district"
         selectedValue={place.district || null}
         onSelect={(district) => {
           selectDistrict(district);
@@ -70,7 +72,8 @@ export function PlaceFields({ value, detectLabel, detectedText, errors = {} }: P
         visible={openPicker === 'city'}
         onClose={closePicker}
         title="Select City/Upazila"
-        options={getCitiesByDistrict(place.district).map((name) => ({ value: name, label: name }))}
+        options={getCitiesByDistrict(place.district).map(toOption)}
+        searchPlaceholder={`Search in ${place.district}`}
         selectedValue={place.city || null}
         onSelect={(city) => {
           selectCity(city);

@@ -21,6 +21,11 @@ const RENAMED: Record<string, string> = {
   bogura: 'Bogra',
   jashore: 'Jessore',
   barisal: 'Barishal',
+  'chapai nawabganj': 'Chapainawabganj',
+  netrakona: 'Netrokona',
+  jhalakathi: 'Jhalokati',
+  zianagar: 'Indurkani',
+  'dakshin sunamganj': 'Shantiganj',
 };
 
 const COORDINATE_SCALE = 1_000_000;
