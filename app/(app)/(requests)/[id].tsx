@@ -4,7 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { getRequestPlace } from '@/features/requests/request-details';
+import { formatRequestTime, getRequestPlace } from '@/features/requests/request-details';
 import { toApiError } from '@/api/errors';
 import type { AcceptanceView } from '@/api/requests-api';
 import { AppText, FormError } from '@/components/ui';
@@ -379,16 +379,21 @@ export default function RequestDetailsScreen() {
             </View>
 
             <View style={styles.twoColumnGrid}>
+              {request.neededBy && (
+                <View style={styles.gridItem}>
+                  <AppText style={styles.gridLabel}>Needed by</AppText>
+                  <AppText style={styles.gridValue}>{formatRequestTime(request.neededBy)}</AppText>
+                </View>
+              )}
               <View style={styles.gridItem}>
-                <AppText style={styles.gridLabel}>Expires</AppText>
-                <AppText style={styles.gridValue}>
-                  {new Date(request.expiresAt).toLocaleString()}
-                </AppText>
+                <AppText style={styles.gridLabel}>{request.status === 'EXPIRED' ? 'Expired' : 'Request expires'}</AppText>
+                <AppText style={styles.gridValue}>{formatRequestTime(request.expiresAt)}</AppText>
               </View>
-              <View style={styles.gridItem}>
-                <AppText style={styles.gridLabel}>{request.hospitalName ? 'Hospital' : 'Location'}</AppText>
-                <AppText style={styles.gridValue}>{getRequestPlace(request)}</AppText>
-              </View>
+            </View>
+
+            <View style={styles.messageSection}>
+              <AppText style={styles.gridLabel}>{request.hospitalName ? 'Hospital' : 'Location'}</AppText>
+              <AppText style={styles.gridValue}>{getRequestPlace(request)}</AppText>
             </View>
 
             {request.hospitalName && request.location.address && (

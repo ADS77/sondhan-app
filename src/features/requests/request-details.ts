@@ -73,6 +73,17 @@ export function getRequestPlace(request: {
 const DAYS_WITH_CLEAR_WEEKDAY = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** With weekday and date: "Fri, Dec 18, 12:22 AM". */
+export function formatRequestTime(isoTime: string): string {
+  return new Date(isoTime).toLocaleString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 /** "Fri 12:22 AM" in the coming days, otherwise with the date: "Dec 28, 12:22 AM". */
 function formatDeadline(deadline: Date, now: Date): string {
   const msAhead = deadline.getTime() - now.getTime();

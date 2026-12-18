@@ -1,4 +1,4 @@
-import { getHospitalError, getRequestDeadlineText, getRequestPlace, toCreateRequestPayload, type RequestFormParams } from '../request-details';
+import { formatRequestTime, getHospitalError, getRequestDeadlineText, getRequestPlace, toCreateRequestPayload, type RequestFormParams } from '../request-details';
 
 const form: RequestFormParams = {
   bloodGroup: 'A_POSITIVE',
@@ -69,6 +69,11 @@ describe('getRequestPlace', () => {
     expect(getRequestPlace({ hospitalName: null, location })).toBe('Panthapath');
     expect(getRequestPlace({ location: { city: 'Dhaka', address: '' } })).toBe('Dhaka');
   });
+});
+
+test('formatRequestTime shows weekday, date and time', () => {
+  const time = formatRequestTime(new Date(2026, 11, 18, 0, 22).toISOString());
+  expect(time.replace(/\s/g, ' ')).toBe('Fri, Dec 18, 12:22 AM');
 });
 
 describe('getRequestDeadlineText', () => {

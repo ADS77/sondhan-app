@@ -18,6 +18,7 @@ import { canAskQuestion, getClosedInvitationText } from '@/features/invitations/
 import { ReportBlockLink } from '@/features/safety/report-block-link';
 import { useBloodRequestDetail, useAcceptBloodRequest } from '@/features/requests/use-blood-requests';
 import { formatBloodGroup } from '@/features/profile/blood-group';
+import { formatRequestTime } from '@/features/requests/request-details';
 import { useSessionStore } from '@/stores/session-store';
 import { colors, components, radii, spacing, typography } from '@/theme';
 
@@ -213,6 +214,7 @@ export default function IncomingRequestScreen() {
         message: invitation.message,
         createdAt: invitation.createdAt || invitation.invitedAt,
         expiresAt: invitation.expiresAt,
+        neededBy: invitation.neededBy,
         requestId: invitation.requestId,
         // Multi-donor fields (not available from invitation, default to full quantity needed)
         acceptedCount: 0,
@@ -233,6 +235,7 @@ export default function IncomingRequestScreen() {
         message: directRequest.message,
         createdAt: directRequest.requestTime,
         expiresAt: directRequest.expiresAt,
+        neededBy: directRequest.neededBy,
         requestId: directRequest.id,
         // Multi-donor fields from blood request
         acceptedCount: directRequest.acceptedCount ?? 0,
@@ -338,6 +341,21 @@ export default function IncomingRequestScreen() {
                 </View>
               )}
             </View>
+
+            {displayData.neededBy && (
+              <View style={styles.listItem}>
+                <View style={styles.iconContainer}>
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.navy} strokeWidth={1.8}>
+                    <Circle cx="12" cy="12" r="9" />
+                    <Path d="M12 7v5l3 2" />
+                  </Svg>
+                </View>
+                <View style={styles.listItemContent}>
+                  <AppText style={styles.listItemTitle}>{formatRequestTime(displayData.neededBy)}</AppText>
+                  <AppText style={styles.listItemSubtitle}>When the blood is needed</AppText>
+                </View>
+              </View>
+            )}
 
             {/* Hospital info */}
             <View style={styles.listItem}>

@@ -57,6 +57,8 @@ const invitationSchema = z.object({
   district: z.string().nullish(),
   approxDistanceKm: z.number().nullish(),
   expiresAt: z.string().nullish(),
+  /** When the blood is needed. Null on older requests. */
+  neededBy: z.string().nullish(),
   createdAt: z.string().nullish(),
   invitedAt: z.string().nullish(),
   /** What the donor last asked, with the requester's answer once there is one */
