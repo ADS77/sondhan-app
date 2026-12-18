@@ -173,8 +173,11 @@ export default function HelpScreen() {
               </Svg>
             </Pressable>
 
-            {/* Terms & privacy */}
-            <Pressable style={[styles.contactItem, styles.contactItemLast]} accessibilityRole="button">
+            <Pressable
+              style={styles.contactItem}
+              onPress={() => router.push('/terms')}
+              accessibilityRole="button"
+            >
               <View style={styles.contactIcon}>
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
                   <Path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
@@ -182,7 +185,26 @@ export default function HelpScreen() {
                 </Svg>
               </View>
               <View style={styles.contactContent}>
-                <AppText style={styles.contactTitle}>Terms, privacy policy & licences</AppText>
+                <AppText style={styles.contactTitle}>Terms of Use</AppText>
+              </View>
+              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                <Path d="m9 18 6-6-6-6" />
+              </Svg>
+            </Pressable>
+
+            <Pressable
+              style={[styles.contactItem, styles.contactItemLast]}
+              onPress={() => router.push('/privacy-policy')}
+              accessibilityRole="button"
+            >
+              <View style={styles.contactIcon}>
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
+                  <Path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+                  <Path d="M14 3v6h6" />
+                </Svg>
+              </View>
+              <View style={styles.contactContent}>
+                <AppText style={styles.contactTitle}>Privacy Policy</AppText>
               </View>
               <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth={1.8}>
                 <Path d="m9 18 6-6-6-6" />
