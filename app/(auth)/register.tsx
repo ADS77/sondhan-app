@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Controller } from 'react-hook-form';
+import { Controller, useWatch } from 'react-hook-form';
 import {
   Pressable,
   ScrollView,
@@ -18,6 +18,7 @@ import {
   SegmentedControl,
 } from '@/components/ui';
 import { formatBloodGroup } from '@/features/profile/blood-group';
+import { PasswordHint } from '@/features/auth/password-hint';
 import { useRegister } from '@/features/auth/use-register';
 import { DEFAULT_COUNTRY, type SelectedCountry } from '@/features/auth/phone';
 import { PhoneNumberInput } from '@/features/auth/phone-number-input';
@@ -53,11 +54,13 @@ export default function RegisterScreen() {
   const showPassword = false;
   const showConfirmPassword = false;
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const toggleTerms = () => setTermsAccepted((accepted) => !accepted);
 
   const {
     control,
     formState: { errors },
   } = form;
+  const password = useWatch({ control, name: 'password' });
 
   return (
     <View style={styles.container}>
@@ -267,6 +270,7 @@ export default function RegisterScreen() {
             )}
           />
         </View>
+        <PasswordHint password={password} hasError={!!errors.password} />
 
         {/* Blood group selector */}
         <Controller
@@ -362,26 +366,34 @@ export default function RegisterScreen() {
           </AppText>
         </View>
 
-        {/* Terms and conditions checkbox */}
-        <Pressable
-          style={styles.checkboxRow}
-          onPress={() => setTermsAccepted(!termsAccepted)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: termsAccepted }}
-        >
-          <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
+        {/* The links are outside the checkbox, so screen readers can reach them */}
+        <View style={styles.checkboxRow}>
+          <Pressable
+            onPress={toggleTerms}
+            hitSlop={12}
+            accessibilityRole="checkbox"
+            accessibilityLabel="I am at least 18 years old and agree to the Terms of Use and Privacy Policy"
+            accessibilityState={{ checked: termsAccepted }}
+            style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}
+          >
             {termsAccepted && (
               <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3}>
                 <Path d="M5 12l5 5L20 7" />
               </Svg>
             )}
-          </View>
-          <AppText style={styles.checkboxText}>
-            I am at least 18 years old. I agree to the <AppText style={styles.linkInline}>Terms</AppText> and{' '}
-            <AppText style={styles.linkInline}>Privacy Policy</AppText>, and understand my
-            contact details are shared only when I choose.
+          </Pressable>
+          <AppText style={styles.checkboxText} onPress={toggleTerms}>
+            I am at least 18 years old. I agree to the{' '}
+            <AppText style={styles.linkInline} accessibilityRole="link" onPress={() => router.push('/terms')}>
+              Terms of Use
+            </AppText>{' '}
+            and{' '}
+            <AppText style={styles.linkInline} accessibilityRole="link" onPress={() => router.push('/privacy-policy')}>
+              Privacy Policy
+            </AppText>
+            , including the use of my blood group to match donors.
           </AppText>
-        </Pressable>
+        </View>
 
         {submitError && (
           <AppText variant="body" color="error" align="center">

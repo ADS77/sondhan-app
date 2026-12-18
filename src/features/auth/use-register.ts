@@ -43,7 +43,7 @@ export function useRegister(countryCode: CountryCode = DEFAULT_COUNTRY.code) {
       confirmPassword: '',
       bloodGroup: '',
     },
-    mode: 'onBlur',
+    mode: 'onTouched',
   });
 
   const clearSubmitError = () => setSubmitError(null);

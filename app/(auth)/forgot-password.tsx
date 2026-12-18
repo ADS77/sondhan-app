@@ -1,4 +1,4 @@
-import { Controller } from 'react-hook-form';
+import { Controller, useWatch } from 'react-hook-form';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { OTP_LENGTH } from '@/features/auth/schemas';
+import { PasswordHint } from '@/features/auth/password-hint';
 import { usePasswordReset } from '@/features/auth/use-password-reset';
 import { colors, spacing } from '@/theme';
 
@@ -76,6 +77,7 @@ function AccountStep({ reset }: { reset: PasswordReset }) {
 function NewPasswordStep({ reset }: { reset: PasswordReset }) {
   const { control, formState } = reset.passwordForm;
   const { errors } = formState;
+  const password = useWatch({ control, name: 'password' });
 
   return (
     <View style={styles.form}>
@@ -111,13 +113,13 @@ function NewPasswordStep({ reset }: { reset: PasswordReset }) {
             onChangeText={onChange}
             onBlur={onBlur}
             error={errors.password?.message}
-            helperText="At least 8 characters, with uppercase, lowercase, a number and one of @$!%*?&#"
             secureTextEntry
             autoCapitalize="none"
             autoComplete="new-password"
           />
         )}
       />
+      <PasswordHint password={password} hasError={!!errors.password} />
       <Controller
         control={control}
         name="confirmPassword"

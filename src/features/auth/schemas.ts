@@ -3,6 +3,7 @@ import type { CountryCode } from 'react-native-country-picker-modal';
 
 import { isValidIdentifier, normalizeIdentifier } from './identifier';
 import { isValidPhoneNumber } from './phone';
+import { meetsPasswordRules } from './password-rules';
 
 export const loginSchema = z.object({
   identifier: z
@@ -31,20 +32,11 @@ export const otpSchema = z.object({
 
 export type OtpValues = z.infer<typeof otpSchema>;
 
-/** Minimum password length to match common backend policies. */
-const MIN_PASSWORD_LENGTH = 8;
-
-/** Password must contain: uppercase, lowercase, digit, special char. */
-const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]+$/;
-
 const newPasswordSchema = z
   .string()
-  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+  .min(1, 'Enter a password')
   .max(72, 'Password is too long')
-  .refine(
-    (value) => PASSWORD_PATTERN.test(value),
-    'Password must include uppercase, lowercase, number, and special character',
-  );
+  .refine(meetsPasswordRules, 'Not strong enough yet');
 
 const PASSWORDS_DIFFER = { message: 'Passwords do not match', path: ['confirmPassword'] };
 

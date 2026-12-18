@@ -1,8 +1,9 @@
-import { Controller, type Control } from 'react-hook-form';
+import { Controller, useWatch, type Control } from 'react-hook-form';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader, AppInput, AppText, FormError, PrimaryButton } from '@/components/ui';
+import { PasswordHint } from '@/features/auth/password-hint';
 import type { ChangePasswordValues } from '@/features/auth/schemas';
 import { useChangePassword } from '@/features/auth/use-change-password';
 import { colors, spacing } from '@/theme';
@@ -11,6 +12,7 @@ import { colors, spacing } from '@/theme';
 export default function SecurityScreen() {
   const insets = useSafeAreaInsets();
   const { form, onSubmit, submitError } = useChangePassword();
+  const newPassword = useWatch({ control: form.control, name: 'password' });
 
   return (
     <View style={styles.container}>
@@ -24,12 +26,8 @@ export default function SecurityScreen() {
           Every other device is signed out. Do this if you lost a phone or someone else may know your password.
         </AppText>
         <PasswordField control={form.control} name="currentPassword" label="Current password" />
-        <PasswordField
-          control={form.control}
-          name="password"
-          label="New password"
-          helperText="At least 8 characters, with uppercase, lowercase, a number and one of @$!%*?&#"
-        />
+        <PasswordField control={form.control} name="password" label="New password" />
+        <PasswordHint password={newPassword} hasError={!!form.formState.errors.password} />
         <PasswordField control={form.control} name="confirmPassword" label="Repeat new password" />
         {submitError && <FormError message={submitError} />}
         <PrimaryButton
@@ -47,10 +45,9 @@ interface PasswordFieldProps {
   control: Control<ChangePasswordValues>;
   name: keyof ChangePasswordValues;
   label: string;
-  helperText?: string;
 }
 
-function PasswordField({ control, name, label, helperText }: PasswordFieldProps) {
+function PasswordField({ control, name, label }: PasswordFieldProps) {
   return (
     <Controller
       control={control}
@@ -62,7 +59,6 @@ function PasswordField({ control, name, label, helperText }: PasswordFieldProps)
           onChangeText={onChange}
           onBlur={onBlur}
           error={fieldState.error?.message}
-          helperText={helperText}
           secureTextEntry
           autoCapitalize="none"
           autoComplete={name === 'currentPassword' ? 'current-password' : 'new-password'}
